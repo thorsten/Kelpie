@@ -24,7 +24,7 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
         case let .unknownSpace(space): "unknown space '\(space)'"
         case let .busy(space): "'\(space)' is busy; confirm to stop it anyway"
         case let .inProgress(space): "'\(space)' is already being toggled"
-        case let .noFreeShell(space): "no free shell tab in '\(space)'"
+        case let .noFreeShell(space): "no free shell tab in '\(space)': every shell runs a program"
         case let .stillWorking(terminal, status):
             "\(terminal) is still \(status ?? "working") after the interrupt; '/exit' was not sent"
         case let .partial(space, problems):
@@ -103,7 +103,14 @@ public actor SpaceController {
         guard let command = config.agentCommand(for: space.name, fallback: fallbackAgent()) else {
             return "no agent configured for '\(space.name)'"
         }
-        guard let shell = space.firstFreeShell else {
+        // `hc ls` lists a shell that runs a program as a free shell too; only
+        // `hc get` shows whether it sits at the prompt.
+        var target: HcTerminal?
+        for shell in space.freeShells where try await hc.get(shell.address).isAtPrompt {
+            target = shell
+            break
+        }
+        guard let shell = target else {
             throw SpaceError.noFreeShell(space.name)
         }
         try await hc.send(shell.address, text: command)

@@ -7,6 +7,7 @@ import KelpieKit
 public actor FakeHcClient: HcClient {
     public enum Call: Sendable, Equatable {
         case list
+        case get(String)
         case send(String, String)
         case interrupt(String)
         case wait(String)
@@ -19,6 +20,8 @@ public actor FakeHcClient: HcClient {
     public var listError: HcError?
     /// Terminals whose `wait` reports `ended: false`.
     public var neverEnding: Set<String> = []
+    /// Shells that run a foreground program, so they are not at the prompt.
+    public var occupiedShells: Set<String> = []
     /// Name of the agent that a sent command starts.
     public var startedAgent = "claude-code"
 
@@ -33,11 +36,19 @@ public actor FakeHcClient: HcClient {
     public func setTerminals(_ terminals: [HcTerminal]) { self.terminals = terminals }
     public func setSendError(_ error: HcError?, for terminal: String) { sendErrors[terminal] = error }
     public func setListError(_ error: HcError?) { listError = error }
+    public func setOccupiedShells(_ terminals: Set<String>) { occupiedShells = terminals }
     public func setNeverEnding(_ terminals: Set<String>) { neverEnding = terminals }
     public func setStatus(_ status: String?, of terminal: String) { update(terminal) { $0.status = status } }
 
-    /// Everything except `list`, which the monitor calls all the time.
-    public var actions: [Call] { calls.filter { $0 != .list } }
+    /// Only the calls that change something: no `list`, no `get`.
+    public var actions: [Call] {
+        calls.filter {
+            switch $0 {
+            case .list, .get: false
+            case .send, .interrupt, .wait: true
+            }
+        }
+    }
 
     private func update(_ address: String, _ change: (inout HcTerminal) -> Void) {
         guard let index = terminals.firstIndex(where: { $0.address == address }) else { return }
@@ -54,6 +65,16 @@ public actor FakeHcClient: HcClient {
         calls.append(.list)
         if let listError { throw listError }
         return terminals
+    }
+
+    public func get(_ terminal: String) async throws -> HcTerminalDetail {
+        calls.append(.get(terminal))
+        try require(terminal, command: "get")
+        let occupied = occupiedShells.contains(terminal)
+        return HcTerminalDetail(
+            address: terminal, pid: 100,
+            foreground: .init(pid: occupied ? 200 : 100, name: occupied ? "sleep" : "zsh")
+        )
     }
 
     public func send(_ terminal: String, text: String) async throws {

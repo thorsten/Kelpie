@@ -27,6 +27,39 @@ public struct HcWaitResult: Codable, Sendable, Equatable {
     }
 }
 
+/// The part of `hc get --json` that tells whether a shell sits at its prompt.
+/// `hc ls` cannot tell: it lists a shell that runs `sleep 60` as `zsh` all the same.
+public struct HcTerminalDetail: Codable, Sendable, Equatable {
+    public struct Foreground: Codable, Sendable, Equatable {
+        public var pid: Int
+        public var name: String
+
+        public init(pid: Int, name: String) {
+            self.pid = pid
+            self.name = name
+        }
+    }
+
+    public var address: String
+    /// The program the terminal was started with, for a tab the login shell.
+    public var pid: Int?
+    /// What runs in the foreground right now.
+    public var foreground: Foreground?
+
+    public init(address: String, pid: Int?, foreground: Foreground?) {
+        self.address = address
+        self.pid = pid
+        self.foreground = foreground
+    }
+
+    /// True when the terminal's own program is the foreground process, which for a
+    /// shell tab means it waits at the prompt. Unknown counts as not at the prompt.
+    public var isAtPrompt: Bool {
+        guard let pid, let foreground else { return false }
+        return foreground.pid == pid
+    }
+}
+
 public enum HcError: Error, Equatable, Sendable, LocalizedError {
     /// The `hc` binary could not be started.
     case notRunnable(path: String, reason: String)
@@ -55,6 +88,7 @@ public enum HcError: Error, Equatable, Sendable, LocalizedError {
 /// (SPEC.md 5.3): ending the login shell would close the tab in the space.
 public protocol HcClient: Sendable {
     func listTerminals() async throws -> [HcTerminal]
+    func get(_ terminal: String) async throws -> HcTerminalDetail
     /// Pastes text and presses enter. Never forces a blocked program.
     func send(_ terminal: String, text: String) async throws
     func interrupt(_ terminal: String) async throws -> HcInterruptResult

@@ -29,8 +29,9 @@ public struct ProcessHcClient: HcClient {
         let path = path()
         let command = arguments.first ?? ""
         var environment = ProcessInfo.processInfo.environment
-        // Kelpie is not a terminal of hc; do not let hc treat it as one when the app
-        // happens to be started from inside a Herdr tab.
+        // Kelpie is not a terminal of hc. With this variable set (the app was started
+        // from inside a Herdr tab), hc wraps every sent text in <hc from="…">…</hc>,
+        // which a shell cannot run (docs/findings.md, point 6).
         environment.removeValue(forKey: "HC_TERMINAL_ID")
         let output: ProcessOutput
         do {
@@ -70,6 +71,11 @@ public struct ProcessHcClient: HcClient {
         } catch {
             throw HcError.unexpectedOutput(command: "ls", reason: String(describing: error))
         }
+    }
+
+    public func get(_ terminal: String) async throws -> HcTerminalDetail {
+        let data = try await run(["get", "--json", "--", terminal], timeout: Self.quickTimeout)
+        return try decode(HcTerminalDetail.self, data, command: "get")
     }
 
     public func send(_ terminal: String, text: String) async throws {

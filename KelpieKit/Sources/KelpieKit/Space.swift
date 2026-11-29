@@ -31,8 +31,12 @@ public struct Space: Sendable, Equatable {
 
     public var agents: [HcTerminal] { tabs.map(\.terminal).filter(\.isAgent) }
 
+    /// The shells without an agent, lowest tab number first. Whether one of them
+    /// runs a plain program is not visible in `hc ls`.
+    public var freeShells: [HcTerminal] { tabs.map(\.terminal).filter { !$0.isAgent } }
+
     /// The free shell with the lowest tab number.
-    public var firstFreeShell: HcTerminal? { tabs.map(\.terminal).first { !$0.isAgent } }
+    public var firstFreeShell: HcTerminal? { freeShells.first }
 
     /// Working directory of the tab with the lowest number.
     public var cwd: String? { tabs.first?.terminal.cwd }

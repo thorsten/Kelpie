@@ -91,6 +91,30 @@ struct Rig {
         #expect(await rig.hc.actions.isEmpty)
     }
 
+    @Test func skipsAShellThatRunsAProgram() async throws {
+        let rig = try Rig()
+        await rig.hc.setOccupiedShells(["t9"])
+        let message = try await rig.controller.up(space: "Voltopia")
+        #expect(await rig.hc.actions == [.send("t9b", "sandbox run claude")])
+        #expect(message == "started 'sandbox run claude' in t9b")
+    }
+
+    @Test func failsWhenEveryShellRunsAProgram() async throws {
+        let rig = try Rig()
+        await rig.hc.setOccupiedShells(["t9", "t9b"])
+        await #expect(throws: SpaceError.noFreeShell("Voltopia")) { try await rig.controller.up(space: "Voltopia") }
+        #expect(await rig.hc.actions.isEmpty)
+    }
+
+    @Test func detailFromTheRealHcGet() throws {
+        let atPrompt = #"{"address":"t9","argv":["/bin/zsh","-l"],"foreground":{"argv":["/bin/zsh","-l"],"cwd":"/x","name":"zsh","pid":11163},"pid":11163,"status":null}"#
+        let sleeping = #"{"address":"t9","argv":["/bin/zsh","-l"],"foreground":{"argv":["sleep","60"],"cwd":"/x","name":"sleep","pid":41282},"pid":11163,"status":null}"#
+        let decoder = JSONDecoder()
+        #expect(try decoder.decode(HcTerminalDetail.self, from: Data(atPrompt.utf8)).isAtPrompt)
+        #expect(try decoder.decode(HcTerminalDetail.self, from: Data(sleeping.utf8)).isAtPrompt == false)
+        #expect(HcTerminalDetail(address: "t", pid: nil, foreground: nil).isAtPrompt == false)
+    }
+
     @Test func anUnknownSpaceFails() async throws {
         let rig = try Rig()
         await #expect(throws: SpaceError.unknownSpace("Nowhere")) { try await rig.controller.up(space: "Nowhere") }
@@ -220,7 +244,7 @@ struct Rig {
         }
         for call in await rig.hc.calls {
             switch call {
-            case .list, .interrupt, .wait: break
+            case .list, .get, .interrupt, .wait: break
             case let .send(_, text): #expect(["sandbox run claude", "/exit"].contains(text))
             }
         }

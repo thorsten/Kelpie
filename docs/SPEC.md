@@ -175,13 +175,14 @@ Rules:
 
 ### 5.1 `HcClient`
 
-- Protocol `HcClient` with `listTerminals()`, `send(_:text:)`, `interrupt(_:)`, `wait(_:)`;
+- Protocol `HcClient` with `listTerminals()`, `get(_:)`, `send(_:text:)`, `interrupt(_:)`, `wait(_:)`;
   the real implementation uses `Process` with an argument array, **never** a shell line.
 - Path to `hc`: a setting, defaulting to the result of `command -v hc` in the user's
   login shell (`/bin/zsh -lic`) on first launch, because an app started from the Finder
   does not have the shell's `PATH`; show errors clearly.
 - `hc wait` is called with `--timeout 30`. `HC_TERMINAL_ID` is removed from the
-  environment of every `hc` call, so `hc` never takes Kelpie for one of its terminals.
+  environment of every `hc` call. With it set, `hc send` wraps the text in
+  `<hc from="…">…</hc>`, which a shell cannot run (observed, see `docs/findings.md`).
 - A second implementation `FakeHcClient` for tests.
 
 ### 5.2 Starting a space (`up`)
@@ -189,8 +190,10 @@ Rules:
 1. If an agent already runs in the space (`agent != "zsh"`): do nothing, report success.
 2. Run the space's optional `up` hook (see 5.4).
 3. Determine the agent command; if it is `none`, stop here.
-4. The target is the free shell (`agent == "zsh"`) with the lowest tab number.
-   If there is none: error "no free shell tab".
+4. The target is the free shell (`agent == "zsh"`) with the lowest tab number that sits
+   at its prompt. `hc ls` lists a shell that runs a program (`sleep`, `vim`) as `zsh`
+   too, so each candidate is checked with `hc get <t> --json`: it is at the prompt when
+   `foreground.pid == pid`. If there is none: error "no free shell tab".
 5. `hc send <t> "<agent command>"`.
 
 ### 5.3 Stopping a space (`down`)
@@ -364,12 +367,9 @@ Acceptance on the device (together with the user, on a non-critical space such a
    description in `Info.plist`.
 5. Does `/exit` end Claude Code cleanly inside the Box as well, and does the shell return
    to the prompt? Does the Box shut down with it?
-6. Can you tell whether a `zsh` sits at the prompt or runs a foreground program?
-   If so, pick only shells at the prompt in 5.2. Related and also open: what does
-   `hc ls` report as `agent` for a shell that runs a plain program (`vim`, `sleep`)?
-   If it is the program name, the rule `agent != "zsh"` from 2.2 would count that tab as
-   an agent. `hc get --json` has `foreground.name` and `status`, which could tell the
-   two apart.
+6. ~~Can you tell whether a `zsh` sits at the prompt or runs a foreground program?~~
+   Answered: not from `hc ls`, but from `hc get` (see 5.2, step 4). A plain program does
+   not change `agent`, so the rule from 2.2 holds.
 7. If the agent's input field holds a draft, `/exit` is appended instead of executed.
    Check whether `hc keys` (for example `ctrl+c` or `esc` first) solves that reliably.
 8. May a self-signed, non-notarized app launch on the target Mac? Otherwise plan

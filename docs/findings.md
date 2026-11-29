@@ -61,13 +61,8 @@ when set), `turn`, `where`. The API type `Terminal` (`hc get --json`, `hc events
 `cwd` in JSON is the launch folder; the current folder is `foreground.cwd` (`hc get`
 only). Example: t1j has `cwd: …/phpMyFAQ` but `foreground.cwd: …/Kelpie`.
 
-**Not verified (belongs to point 6):** what `agent` says for a shell that runs a plain
-foreground program (`vim`, `docker compose up`, `sleep`). No terminal was in that state.
-If `ls` falls back to `foreground.name`, such a tab has `agent != "zsh"` and no `status`,
-so SPEC.md 2.2 would count it as an agent and 4 would show the space as `busy`, and `down`
-would interrupt it and type `/exit` into it. Checking this needs one state-changing
-command (for example `hc send t9 "sleep 60"` in Voltopia) and therefore the user's
-go-ahead.
+What `agent` says for a shell that runs a plain program: see point 6 below. It stays
+`"zsh"`.
 
 ### Other `hc` facts that matter for Kelpie
 
@@ -188,3 +183,35 @@ Still open until the iPad is plugged in (step 5): the real `Attached` plist, a s
 **Not verified.** Needs the device. One piece of evidence the user can supply:
 `ipad_server.py` binds `127.0.0.1` unless started with `--all`. If the test in SPEC.md 2.5
 ran without `--all`, the answer is already yes.
+
+## Point 6: a shell at the prompt versus a shell that runs a program
+
+**Verified** on 2026-11-29 with the user's go-ahead: `hc send t9 "sleep 60"` in Voltopia,
+then `hc ls --json` and `hc get t9 --json` while it ran.
+
+| | at the prompt | while `sleep 60` runs |
+|---|---|---|
+| `hc ls`: `agent` | `"zsh"` | `"zsh"` (unchanged, no `status`) |
+| `hc get`: `foreground.name` | `"zsh"` | `"sleep"` |
+| `hc get`: `foreground.pid` | 11163, equal to `pid` | 41282, different from `pid` 11163 |
+| `hc get`: `title` | `thorsten@…:~/htdocs/Voltopia` | `sleep 60` |
+
+- The rule `agent != "zsh"` from SPEC.md 2.2 is safe: a plain program does not turn a
+  tab into an agent, so the space stays `off` and `down` never touches such a tab.
+- `hc ls` cannot tell a shell at the prompt from one that runs a program; `hc get` can.
+  Kelpie's test is `foreground.pid == pid` (the tab's own shell is the foreground
+  process). It does not depend on the shell's name.
+- The only event for the tab during the test was `title`; there is no foreground event.
+- The send took 5.2 s (the quiet pause) and returned
+  `{"started":false,"status":null,"turn":0}`: for a shell, `started` says nothing.
+
+### Side finding: `hc` tags text that comes from one of its own terminals
+
+The first attempt ran from a Claude Code session inside Herdr, with `HC_TERMINAL_ID=t1j`
+in the environment. hc then typed `<hc from="t1j">sleep 60</hc>` into the shell, which
+answered `zsh: parse error near '\n'`; nothing ran. With the variable removed
+(`env -u HC_TERMINAL_ID hc send …`) the plain text arrived.
+
+Kelpie removes `HC_TERMINAL_ID` from the environment of every `hc` call, so this cannot
+happen even if the app is started from a Herdr tab. A second way to get the same effect
+is `notes = false` in `~/.config/herdr-core/config.toml`; Kelpie does not rely on it.
