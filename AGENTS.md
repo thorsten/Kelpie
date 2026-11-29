@@ -32,7 +32,9 @@ Run them after every step. `Kelpie.xcodeproj` is generated and not checked in.
 For screenshots without real project names, a Debug build has a demo mode with invented
 spaces instead of the real `hc` (`KelpieMac/Demo.swift`):
 `open -n --env KELPIE_DEMO=1 Kelpie.app --args -language en`. It connects to no iPad.
-With `--env KELPIE_DEMO_HOOK=1` as well, the menu shows the note of a failed hook.
+With `--env KELPIE_DEMO_HOOK=1` as well, the menu shows the note of a failed hook; with
+`--env KELPIE_DEMO_HC_VERSION=0.2.0` the note for an `hc` version that was not checked.
+When Kelpie has been checked against a new `hc`, add the version to `HcVersion.tested`.
 
 GitHub Actions runs the same on every push to `main` and on pull requests
 (`.github/workflows/ci.yml`, runner image `xcode-27`). It builds without signing and

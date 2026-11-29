@@ -116,6 +116,8 @@ public enum HcError: Error, Equatable, Sendable, LocalizedError {
 /// The part of `hc` that Kelpie uses. There is deliberately no `kill` and no `rm`
 /// (SPEC.md 5.3): ending the login shell would close the tab in the space.
 public protocol HcClient: Sendable {
+    /// The version `hc --version` reports, as in "0.1.22".
+    func version() async throws -> String
     func listTerminals() async throws -> [HcTerminal]
     func get(_ terminal: String) async throws -> HcTerminalDetail
     /// Pastes text and presses enter. Never forces a blocked program.

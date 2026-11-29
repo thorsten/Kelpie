@@ -1,4 +1,5 @@
 import KelpieKit
+import KelpieMacCore
 import ServiceManagement
 import SwiftUI
 
@@ -88,6 +89,19 @@ struct GeneralSettingsView: View {
                     .onSubmit { model.hcPathChanged() }
                 if let hcProblem {
                     Text(hcProblem).font(.callout).foregroundStyle(.red)
+                } else if let version = model.hcVersion {
+                    if model.uncheckedHcVersion == nil {
+                        Text(l.pick("Gefunden: hc \(version)", "Found: hc \(version)"))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(l.pick(
+                            "Gefunden: hc \(version). Kelpie wurde mit hc \(HcVersion.testedList) geprüft, nicht mit dieser Version.",
+                            "Found: hc \(version). Kelpie was checked with hc \(HcVersion.testedList), not with this version."
+                        ))
+                            .font(.callout)
+                            .foregroundStyle(.orange)
+                    }
                 }
             }
             Section {

@@ -37,6 +37,7 @@ is the older TUI). Kelpie was built and checked against `hc` 0.1.22. It uses:
 | `hc interrupt <t>` | press the stop key, report what happened |
 | `hc wait <t>` | wait until the program stops working |
 | `hc events` | follow changes live |
+| `hc --version` | tell whether this is a version Kelpie was checked against |
 
 It never uses `hc kill` or `hc rm` (see 5.3), nor `hc keys` or `hc read`.
 
@@ -256,8 +257,8 @@ Rules:
 
 ### 5.1 `HcClient`
 
-- The protocol `HcClient` has `listTerminals()`, `get(_:)`, `send(_:text:)`,
-  `interrupt(_:)` and `wait(_:)`. There is deliberately no `kill` and no `rm`.
+- The protocol `HcClient` has `version()`, `listTerminals()`, `get(_:)`,
+  `send(_:text:)`, `interrupt(_:)` and `wait(_:)`. There is deliberately no `kill` and no `rm`.
 - `ProcessHcClient` runs `hc` through `Process` with an argument array, **never** a
   shell line, and puts `--` before the terminal and the text.
 - The path to `hc` is a setting. On first launch it is the result of `command -v hc` in
@@ -266,6 +267,12 @@ Rules:
 - `hc wait` is called with `--timeout 30`. `HC_TERMINAL_ID` is removed from the
   environment of every `hc` call (see 2.1).
 - `FakeHcClient` is the in-memory implementation the tests use.
+- The versions Kelpie was checked against are listed in the code (`HcVersion.tested`,
+  so far 0.1.22). The Mac app reads `hc --version` at its start, when the path changes
+  and every 30 minutes, because `hc` may be updated while Kelpie runs. The version is
+  the first word of the first line that starts with a digit. For any other version than
+  a listed one the app shows a notice (see 5.6) and works as usual: nothing is switched
+  off. If `hc --version` fails or prints no version, there is no notice.
 
 ### 5.2 Starting a space (`up`)
 
@@ -401,6 +408,10 @@ settings; a device on the cable comes first.
   Below the spaces, "Alle bereiten Spaces beenden …" (see 5.3), with a confirmation
   that names them; without an idle space the item is disabled.
   Problems (no `hc`, failing `hc ls`, invalid `spaces.json`) are shown above the list.
+  For an `hc` version Kelpie was not checked against (see 5.1), a note above the list,
+  "⚠️ hc <version> ist nicht mit Kelpie geprüft"; its submenu says which version was
+  checked and has "Hinweis für hc <version> ausblenden", which is remembered for that
+  version only, so a later version brings the note back.
   A failed hook leaves a note above the list, "⚠️ <space>: Hook fehlgeschlagen (<time>)",
   whoever asked for the toggle (the menu, the iPad, a notification). Its submenu shows
   the hook's command and the lines it printed last, cut to 100 characters, with "Ausgabe
@@ -409,7 +420,9 @@ settings; a device on the cable comes first.
   A toggle that failed is reported in an alert, and like a failing `hc ls` in the
   chosen language where Kelpie knows the kind of failure (see section 4); what `hc` or
   a hook said itself is quoted as it is.
-- Settings, tab "Allgemein" ("General"): language, path to `hc`, agent command, launch
+- Settings, tab "Allgemein" ("General"): language, path to `hc` with the version found
+  there (and, whether or not the note in the menu was dismissed, that Kelpie was not
+  checked with it), agent command, launch
   at login (`SMAppService`), "Aktive Spaces zuerst anzeigen", notifications, the
   simulator switch, and a line with version, git commit and copyright.
 - Language: German, English, or the same as the system (the default: German if the
@@ -568,7 +581,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   only in the states it was allowed for; no path can call `kill` or `rm`), which
   problem each error becomes, hooks, the lines kept of a failed hook and how long the
   note stays, stopping all idle spaces (only the named, shown and still idle ones),
-  writing `spaces.json`, the event line parser, since when a space has its state (from
+  writing `spaces.json`, the version in the output of `hc --version`, the event line
+  parser, since when a space has its state (from
   `status_ms` and from the Mac's own stamps), and
   the usbmux client against a fake usbmuxd on a temporary socket.
 - `KelpiePadCoreTests`: `DeckModel` against an in-memory connection (pending toggles,

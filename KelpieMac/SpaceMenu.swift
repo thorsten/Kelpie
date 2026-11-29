@@ -66,6 +66,26 @@ struct SpaceMenu: View {
             Text(store.listProblem?.text(l) ?? problem)
             Divider()
         }
+        if let version = model.hcVersionNotice {
+            Menu(l.pick(
+                "⚠️ hc \(version) ist nicht mit Kelpie geprüft",
+                "⚠️ hc \(version) was not checked with Kelpie"
+            )) {
+                Text(l.pick(
+                    "Diese Kelpie-Version wurde mit hc \(HcVersion.testedList) geprüft.",
+                    "This version of Kelpie was checked with hc \(HcVersion.testedList)."
+                ))
+                Text(l.pick(
+                    "Verhält sich etwas falsch, kann es an der anderen Version liegen.",
+                    "If something misbehaves, the other version may be the reason."
+                ))
+                Divider()
+                Button(l.pick("Hinweis für hc \(version) ausblenden", "Hide this note for hc \(version)")) {
+                    model.dismissHcVersionNotice()
+                }
+            }
+            Divider()
+        }
         if let problem = model.configFile.problem {
             Text(problem)
             Divider()

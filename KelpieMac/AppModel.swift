@@ -15,6 +15,8 @@ enum SettingsKey {
     static let activeFirst = "activeFirst"
     /// "de", "en" or "system".
     static let language = "language"
+    /// The `hc` version whose "not checked" notice was dismissed in the menu.
+    static let dismissedHcVersion = "dismissedHcVersion"
 }
 
 /// The language chosen in the settings, for code outside of views.
@@ -33,6 +35,42 @@ final class AppModel {
     let configFile = SpacesConfigFile()
     /// True while `hc` has not been found; the menu says so.
     private(set) var hcNotFound = false
+    /// What `hc --version` said last; nil while unknown.
+    private(set) var hcVersion: String?
+    private var dismissedHcVersion = UserDefaults.standard.string(forKey: SettingsKey.dismissedHcVersion)
+    @ObservationIgnored private let hc: any HcClient
+    /// How often the version is read again: `hc` may be updated while Kelpie runs.
+    private static let versionCheckInterval: Duration = .seconds(30 * 60)
+
+    /// The installed `hc` version if Kelpie was never checked against it.
+    var uncheckedHcVersion: String? {
+        guard let hcVersion, !HcVersion.isTested(hcVersion) else { return nil }
+        return hcVersion
+    }
+
+    /// The same, until the notice for exactly that version was dismissed.
+    var hcVersionNotice: String? {
+        uncheckedHcVersion == dismissedHcVersion ? nil : uncheckedHcVersion
+    }
+
+    func dismissHcVersionNotice() {
+        dismissedHcVersion = uncheckedHcVersion
+        UserDefaults.standard.set(dismissedHcVersion, forKey: SettingsKey.dismissedHcVersion)
+    }
+
+    private func checkHcVersion() async {
+        // No answer says nothing about the version; a missing hc is reported elsewhere.
+        hcVersion = try? await hc.version()
+    }
+
+    private func watchHcVersion() {
+        Task {
+            while !Task.isCancelled {
+                await checkHcVersion()
+                try? await Task.sleep(for: Self.versionCheckInterval)
+            }
+        }
+    }
     #if DEBUG
     /// Set in demo mode (see Demo.swift): the invented spaces.
     private var demoClient: FakeHcClient?
@@ -60,6 +98,7 @@ final class AppModel {
         #else
         let isDemo = false
         #endif
+        self.hc = hc
         let controller = SpaceController(
             hc: hc,
             hooks: Self.hookRunner(isDemo: isDemo),
@@ -110,6 +149,8 @@ final class AppModel {
         #if DEBUG
         if let demoClient {
             await Demo.fill(demoClient)
+            if let version = Demo.hcVersion { await demoClient.setReportedVersion(version) }
+            watchHcVersion()
             store.start()
             link.start()
             if Demo.showsFailedHook {
@@ -131,6 +172,7 @@ final class AppModel {
         let configFile = configFile
         // An unreadable spaces.json leaves only the switch in the settings.
         notifier.watch(store, config: { (try? configFile.current()) ?? SpacesConfig() })
+        watchHcVersion()
         store.start()
         link.start()
         #if DEBUG
@@ -158,7 +200,10 @@ final class AppModel {
 
     func hcPathChanged() {
         hcNotFound = false
-        Task { await store.refresh() }
+        Task {
+            await checkHcVersion()
+            await store.refresh()
+        }
     }
 
     /// A click in the menu: asks before stopping a busy space, shows errors as an alert.

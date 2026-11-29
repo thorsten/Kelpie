@@ -64,6 +64,15 @@ public struct ProcessHcClient: HcClient {
         }
     }
 
+    public func version() async throws -> String {
+        let data = try await run(["--version"], timeout: Self.quickTimeout)
+        let text = String(decoding: data, as: UTF8.self)
+        guard let version = HcVersion.parse(text) else {
+            throw HcError.unexpectedOutput(command: "--version", reason: "no version in \"\(text.prefix(80))\"")
+        }
+        return version
+    }
+
     public func listTerminals() async throws -> [HcTerminal] {
         let data = try await run(["ls", "--json"], timeout: Self.quickTimeout)
         do {

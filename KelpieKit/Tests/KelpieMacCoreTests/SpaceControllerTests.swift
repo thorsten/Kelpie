@@ -370,7 +370,7 @@ struct Rig {
         }
         for call in await rig.hc.calls {
             switch call {
-            case .list, .get, .interrupt, .wait: break
+            case .version, .list, .get, .interrupt, .wait: break
             case let .send(_, text): #expect(["sandbox run claude", "/exit"].contains(text))
             }
         }
@@ -412,6 +412,24 @@ struct Rig {
         await rig.hc.setStatusDetail(.init(state: "working", msg: String(repeating: "a", count: 5000)), of: "t1")
         let space = try #require(try await rig.controller.spacesWithDetails().first { $0.name == "phpMyFAQ" })
         #expect(space.status.agents[0].msg?.count == SpaceController.maxMessageLength)
+    }
+
+    @Test func readsTheVersionFromWhatHcPrints() async throws {
+        #expect(HcVersion.parse("hc 0.1.22\n") == "0.1.22")
+        #expect(HcVersion.parse("hc 0.2.0-beta.1 (abc123)\nmore\n") == "0.2.0-beta.1")
+        #expect(HcVersion.parse("0.1.23") == "0.1.23")
+        #expect(HcVersion.parse("") == nil)
+        #expect(HcVersion.parse("hc: unknown option\n") == nil)
+        #expect(HcVersion.isTested("0.1.22"))
+        #expect(HcVersion.isTested("0.1.23") == false)
+        #expect(HcVersion.testedList == "0.1.22")
+
+        let rig = try Rig()
+        #expect(HcVersion.isTested(try await rig.hc.version()))
+        await rig.hc.setReportedVersion("0.2.0")
+        #expect(try await rig.hc.version() == "0.2.0")
+        // Asking for the version changes nothing.
+        #expect(await rig.hc.actions.isEmpty)
     }
 
     @Test func decodesTheStatusOfTheRealHcGet() throws {

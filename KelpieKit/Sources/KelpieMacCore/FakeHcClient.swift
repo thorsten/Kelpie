@@ -6,6 +6,7 @@ import KelpieKit
 /// `/exit` turns it back, `interrupt` plus `wait` end a turn.
 public actor FakeHcClient: HcClient {
     public enum Call: Sendable, Equatable {
+        case version
         case list
         case get(String)
         case send(String, String)
@@ -26,6 +27,8 @@ public actor FakeHcClient: HcClient {
     public var statusDetails: [String: HcTerminalDetail.Status] = [:]
     /// What `get` reports as `status_ms`, per terminal.
     public var statusTimes: [String: Int] = [:]
+    /// What `version` reports; by default a version Kelpie was checked against.
+    public var reportedVersion = "0.1.22"
     /// Name of the agent that a sent command starts.
     public var startedAgent = "claude-code"
 
@@ -47,6 +50,7 @@ public actor FakeHcClient: HcClient {
     }
 
     public func setStatusTime(_ milliseconds: Int?, of terminal: String) { statusTimes[terminal] = milliseconds }
+    public func setReportedVersion(_ version: String) { reportedVersion = version }
     public func setNeverEnding(_ terminals: Set<String>) { neverEnding = terminals }
     public func setStatus(_ status: String?, of terminal: String) { update(terminal) { $0.status = status } }
 
@@ -54,7 +58,7 @@ public actor FakeHcClient: HcClient {
     public var actions: [Call] {
         calls.filter {
             switch $0 {
-            case .list, .get: false
+            case .version, .list, .get: false
             case .send, .interrupt, .wait: true
             }
         }
@@ -69,6 +73,12 @@ public actor FakeHcClient: HcClient {
         guard terminals.contains(where: { $0.address == address }) else {
             throw HcError.failed(command: command, exitCode: 3, kind: "not_found", message: "no terminal \"\(address)\"")
         }
+    }
+
+    public func version() async throws -> String {
+        calls.append(.version)
+        if let listError { throw listError }
+        return reportedVersion
     }
 
     public func listTerminals() async throws -> [HcTerminal] {
