@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.8 – 2026-11-29
+
+### Added
+
+- **Restart a space.** One action instead of a tap, a wait and another tap. On the iPad
+  a long press on the button of a running space offers "Restart"; in the Mac menu there
+  is a submenu "Restart" below the spaces. Kelpie stops the space as usual (`/exit`,
+  then the `down` hook), waits until a shell of the space is back at its prompt, and
+  starts it again (the `up` hook, then the agent command).
+  - A space that works or waits for you asks first, as before a stop.
+  - If the stop fails, nothing is started. If no shell comes back to its prompt within
+    30 s, nothing is typed anywhere, and the message says that the space was stopped
+    but not started again.
+  - On the iPad the button shows "…" for the whole restart, not only until the agent
+    is gone.
+
+Both apps changed, and the protocol version is still 2. On the iPad the restart needs
+both apps of 0.4.8: the iPad offers it only when the Mac says it can. In the Mac menu it
+needs only the Mac app of 0.4.8.
+
 ## 0.4.7 – 2026-11-29
 
 ### Added

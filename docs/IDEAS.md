@@ -60,7 +60,6 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 |---|---|---|
 | Stop agents that have been idle for long | "Shut down an agent that has been ready for more than n hours", per space or as a default. Frees the Box. Off by default, and never applied to a working or blocked agent. | M |
 | Start at a time | "Start these spaces on weekdays at 8:00." A small schedule in `spaces.json`. | M |
-| Restart a space | Stop, wait for the shell prompt, start again. One action instead of two taps with a wait in between. | S |
 | Conditions for hooks | Run the `down` hook only when no other space of the same group still runs, for projects that share containers. | M |
 
 ## 6. History
@@ -102,10 +101,10 @@ the menu bar icon with the overall state in 0.4.0, the tone on the iPad in 0.4.1
 reasons for a failed toggle in both languages in 0.4.2, the stop button on the Mac's
 notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4, interrupt
 without stopping in 0.4.5, stop all ready spaces in 0.4.6, the `hc` version check in
-0.4.7. Next in line, small and touching no line:
+0.4.7, restarting a space in 0.4.8. Next in line, small and touching no line:
 
-1. Restart a space: stop, wait for the shell prompt, start again.
-2. Global keyboard shortcut for the Mac menu.
+1. Global keyboard shortcut for the Mac menu.
+2. Night dimming of the iPad's screen.
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the
