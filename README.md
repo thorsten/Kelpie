@@ -67,6 +67,9 @@ your developer account.
 3. Tap a gray button to start the agent, a green one to stop it. An orange or red one
    asks first, because the agent is interrupted before it is stopped.
 
+Which build is running is shown at the bottom of the Mac app's settings and in the iPad
+app's menu, as version and git commit, for example `Kelpie 0.1.0 (998acc4)`.
+
 Both apps have to speak the same protocol version; after an update that changes it,
 update the Mac app and the iPad app together. Until then both show a notice and toggle
 nothing.
@@ -93,6 +96,7 @@ To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switc
 | `KelpieMac/` | menu bar app (user interface only) |
 | `KelpiePad/` | iPad app (user interface only) |
 | `Scripts/make-icons.swift` | draws the app icons |
+| `Scripts/stamp-commit.sh` | build phase: writes the git commit into each app |
 | `Scripts/release-mac.sh` | builds, signs and notarizes the Mac app for another Mac |
 | `docs/SPEC.md` | the specification |
 | `docs/findings.md` | what was verified on a real machine, and how |

@@ -293,7 +293,8 @@ Checked on 2026-11-29 for the `blocked` state and the text under the space name.
 
 **Confirmed by the user** on 2026-11-29, not observed by the agent: with a real agent in
 the space phpMyFAQ that waited for a person, the red state worked. Which parts were
-looked at (button, notification, text, stopping) was not recorded.
+looked at was not recorded in full; stopping the blocked space from Kelpie worked, so
+the interrupt before `/exit` clears the open question well enough for `hc send`.
 
 **Not observed by the agent:** a real agent in the state `blocked`, and therefore neither
 a real `kind` nor what `hc interrupt` does to an open permission question. The red state and

@@ -69,7 +69,9 @@ struct DeckView: View {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? ""
         let copyright = info["NSHumanReadableCopyright"] as? String ?? ""
-        return "Kelpie \(version) · \(copyright)"
+        // Written by Scripts/stamp-commit.sh; tells builds of the same version apart.
+        let commit = (info["KelpieCommit"] as? String).map { " (\($0))" } ?? ""
+        return "Kelpie \(version)\(commit) · \(copyright)"
     }
 
     private func applyIdleTimer() {

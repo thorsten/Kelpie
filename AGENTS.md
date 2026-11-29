@@ -49,6 +49,9 @@ publishes nothing; releases of the Mac app are made locally with
 - User-visible text in both apps is German; code, comments, messages on the wire and
   documentation are English.
 - Personal signing values go in `Config/Local.xcconfig`, which stays out of git.
+- Every build is stamped with its git commit (`Scripts/stamp-commit.sh`, key
+  `KelpieCommit` in the built Info.plist). Both apps show it next to the version; a `+`
+  means the build came from uncommitted changes. Commit before building a release.
 
 ## Commits
 

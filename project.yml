@@ -29,8 +29,14 @@ targets:
         product: KelpieKit
       - package: KelpieKit
         product: KelpieMacCore
+    postBuildScripts:
+      - name: Stamp the git commit into Info.plist
+        script: '"${SRCROOT}/Scripts/stamp-commit.sh"'
+        basedOnDependencyAnalysis: false
     settings:
       base:
+        # The stamp script reads git and writes the built Info.plist.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).KelpieMac
         PRODUCT_NAME: Kelpie
         GENERATE_INFOPLIST_FILE: YES
@@ -53,8 +59,14 @@ targets:
         product: KelpieKit
       - package: KelpieKit
         product: KelpiePadCore
+    postBuildScripts:
+      - name: Stamp the git commit into Info.plist
+        script: '"${SRCROOT}/Scripts/stamp-commit.sh"'
+        basedOnDependencyAnalysis: false
     settings:
       base:
+        # The stamp script reads git and writes the built Info.plist.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).KelpiePad
         PRODUCT_NAME: Kelpie
         GENERATE_INFOPLIST_FILE: YES
