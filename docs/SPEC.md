@@ -236,6 +236,11 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
 - Hooks run through `/bin/zsh -lc` in the `cwd` of the tab with the lowest number.
   Only hooks from this file are ever executed, never text from the iPad.
 - Reload the file when it changes.
+- The file stays the only place the configuration lives; the settings window writes to
+  it. A save changes only the keys `agent`, `up` and `down` of the one entry being
+  edited: other entries and keys the app does not know are kept, an entry without values
+  is removed. The file is rewritten with sorted keys, so hand-made formatting is lost.
+  The app never overwrites a file it cannot read.
 - A file that exists but is not valid JSON of this shape is an error, not "no file":
   every toggle is rejected with the reason until the file is fixed, and the menu shows it.
 - A hook that fails (exit code other than 0, or no result within 300 s) fails the toggle.
@@ -274,8 +279,13 @@ loopback interface, so the Mac app reaches the simulated iPad app at `127.0.0.1:
 
 - `MenuBarExtra`, no Dock icon. The icon shows connected/disconnected.
 - Menu: list of all spaces with their state, a click toggles (with a confirmation on `busy`).
-- Settings: path to `hc`, agent command, launch at login (`SMAppService`), open the
-  configuration file.
+- Settings, tab "Allgemein": path to `hc`, agent command, launch at login
+  (`SMAppService`), the simulator switch.
+- Settings, tab "Spaces": a form for `spaces.json` (see 5.4). The list shows "Vorgabe für
+  alle" (the entry `defaults`), every space of the current `hc ls`, and under "Nicht
+  aktiv" the entries whose space is not in `hc ls` right now. Per entry: the agent
+  (use the default, own command, or no agent), the `up` hook and the `down` hook.
+  "Konfigurationsdatei öffnen" stays for editing by hand.
 - No App Sandbox (it calls `hc` and opens `/var/run/usbmuxd`), Hardened Runtime on.
 
 ### 5.7 Status source

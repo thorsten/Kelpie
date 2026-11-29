@@ -84,7 +84,9 @@ To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switc
 
 ## Configuration
 
-Optional file `~/.config/kelpie/spaces.json`:
+Per space you can set the agent command and two hooks. The easiest way is the tab
+"Spaces" in the Mac app's settings. It writes the optional file
+`~/.config/kelpie/spaces.json`, which you can also edit by hand:
 
 ```json
 {

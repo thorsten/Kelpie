@@ -4,6 +4,20 @@ import SwiftUI
 
 struct SettingsView: View {
     let model: AppModel
+
+    var body: some View {
+        TabView {
+            GeneralSettingsView(model: model)
+                .tabItem { Label("Allgemein", systemImage: "gearshape") }
+            SpacesSettingsView(model: model)
+                .tabItem { Label("Spaces", systemImage: "square.grid.3x3") }
+        }
+        .frame(width: 640, height: 430)
+    }
+}
+
+struct GeneralSettingsView: View {
+    let model: AppModel
     @AppStorage(SettingsKey.hcPath) private var hcPath = ""
     @AppStorage(SettingsKey.agentCommand) private var agentCommand = ""
     @AppStorage(SettingsKey.useSimulator) private var useSimulator = false
@@ -43,10 +57,9 @@ struct SettingsView: View {
             }
             Section {
                 TextField("Agent-Befehl", text: $agentCommand, prompt: Text(SpacesConfig.builtInAgent))
-                Text("Gilt für Spaces ohne eigenen Eintrag in spaces.json. Leer bedeutet „\(SpacesConfig.builtInAgent)“.")
+                Text("Gilt, wenn weder der Space noch die Vorgabe unter „Spaces“ einen Befehl festlegt. Leer bedeutet „\(SpacesConfig.builtInAgent)“.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Button("Konfigurationsdatei öffnen") { model.openConfigFile() }
             }
             Section {
                 Toggle("Bei der Anmeldung starten", isOn: Binding(
@@ -70,7 +83,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480)
         .onChange(of: hcPath) { model.hcPathChanged() }
     }
 }

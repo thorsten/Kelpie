@@ -56,6 +56,14 @@ final class AppModel {
         }
         store.start()
         link.start()
+        #if DEBUG
+        // For looking at the settings window without clicking through the menu:
+        // KELPIE_OPEN_SETTINGS=1 open -a Kelpie
+        if ProcessInfo.processInfo.environment["KELPIE_OPEN_SETTINGS"] == "1" {
+            NSApp.activate(ignoringOtherApps: true)
+            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        }
+        #endif
     }
 
     func hcPathChanged() {

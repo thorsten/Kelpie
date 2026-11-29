@@ -32,6 +32,17 @@ public struct SpacesConfig: Sendable, Equatable {
             self.up = up
             self.down = down
         }
+
+        /// The same entry with surrounding whitespace removed and empty values unset.
+        public var normalized: Entry {
+            func clean(_ value: String?) -> String? {
+                let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return trimmed.isEmpty ? nil : trimmed
+            }
+            return Entry(agent: clean(agent), up: clean(up), down: clean(down))
+        }
+
+        public var isEmpty: Bool { agent == nil && up == nil && down == nil }
     }
 
     public var entries: [String: Entry]
@@ -76,6 +87,29 @@ public struct SpacesConfig: Sendable, Equatable {
             }
         }
         return nil
+    }
+
+    /// Where a space's agent command comes from.
+    public enum Source: Sendable, Equatable {
+        /// The space's own entry.
+        case space
+        /// The entry `defaults`.
+        case defaults
+        /// Neither: the command from the app's settings, or the built-in one.
+        case fallback
+    }
+
+    public func agentSource(for space: String) -> Source {
+        if entries[space]?.agent != nil { return .space }
+        if space != Self.defaultsKey, entries[Self.defaultsKey]?.agent != nil { return .defaults }
+        return .fallback
+    }
+
+    /// The names with an entry of their own, without `defaults`.
+    public var configuredSpaces: [String] {
+        entries.keys.filter { $0 != Self.defaultsKey }.sorted {
+            $0.caseInsensitiveCompare($1) == .orderedAscending
+        }
     }
 
     /// The command that starts the agent, or nil when the space is configured with `none`.
