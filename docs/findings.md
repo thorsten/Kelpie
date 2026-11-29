@@ -175,8 +175,21 @@ So Apple's service accepts the framing (version 1, type 8, little endian, length
 the header), echoes the tag, needs no special privileges, and answers a bad device with 2.
 The `ListDevices` reply has **no** `MessageType`; a parser must not require it.
 
-Still open until the iPad is plugged in (step 5): the real `Attached` plist, a successful
-`Connect`, and result 3 while the app is not listening.
+### 3a-device. With the iPad mini plugged in: `Attached` and result 3 verified
+
+Same probe on 2026-11-29, iPad mini (6th generation) on the cable, Kelpie not yet
+installed on it:
+
+- `Listen` answered `Result 0` and then, with tag 0, one `Attached`:
+  top-level `DeviceID: 1` and `MessageType`, and `Properties` with `ConnectionType: "USB"`,
+  `DeviceID: 1`, `SerialNumber` (25 characters, with a dash), `USBSerialNumber`
+  (24 characters), `ProductID`, `LocationID`, `ConnectionSpeed`. So `DeviceID` is present
+  both at the top level and in `Properties`; Kelpie reads it from `Properties`, as
+  libusbmuxd does.
+- `Connect` with `DeviceID: 1`, `PortNumber: 41577` answered `Result 3` (connection
+  refused), as expected while no app listens on 27042.
+
+Still open: a successful `Connect` (needs the app on the iPad).
 
 ### 3b. Do usbmux connections arrive on loopback on the iPad?
 
