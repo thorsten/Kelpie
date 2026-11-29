@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.13 – 2026-11-29
+
+### Added
+
+- **Quiet hours for the Mac's notifications.** In the settings under "Notifications" you
+  can set two times of the day, 22:00 to 7:00 unless changed. Between them the Mac posts
+  no notification when a space needs you or an agent finishes, every day, and does not
+  post them afterwards either. The menu bar icon, the menu and the iPad with its tone
+  keep showing how things stand. Off by default.
+
+Only the Mac app changed. The iPad app of 0.4.12 works with it unchanged.
+
 ## 0.4.12 – 2026-11-29
 
 ### Added

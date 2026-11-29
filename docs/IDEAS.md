@@ -48,7 +48,6 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 |---|---|---|
 | Shortcut that toggles a chosen space | The global shortcut of 0.4.9 opens the menu. A second kind could toggle one chosen space directly, without the menu. | S |
 | Shortcuts and App Intents | "Start space", "Stop space", "Spaces that need me" as actions for the Shortcuts app, and with that for Focus modes, automations and Spotlight. | M |
-| Quiet hours | No notifications during a Focus mode of your choice, or between two set hours. | S |
 | Desktop widget | A WidgetKit widget with the same list as the menu. Needs an app group and a shared snapshot file; the app has no sandbox today, so the widget extension would be the first sandboxed part. | M |
 | Update notice | A check against the GitHub releases page, at most once a day and only if switched on, that says a newer version exists. An outgoing request only; still nothing listens. | S |
 
@@ -101,10 +100,11 @@ notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4, interru
 without stopping in 0.4.5, stop all ready spaces in 0.4.6, the `hc` version check in
 0.4.7, restarting a space in 0.4.8, a global shortcut for the Mac menu in 0.4.9,
 dimming the iPad in 0.4.10, a symbol per space in 0.4.11, the warning before the iPad
-app expires in 0.4.12. Next in line, small and touching no line:
+app expires in 0.4.12, quiet hours for the Mac's notifications in 0.4.13. Next in
+line, small and touching no line:
 
-1. Quiet hours for the Mac's notifications.
-2. Update notice: a check against the GitHub releases page.
+1. Update notice: a check against the GitHub releases page.
+2. Shortcut that toggles a chosen space.
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the
