@@ -95,6 +95,24 @@ import Testing
         #expect(try file.current().agentCommand(for: "B") == "sandbox run claude")
     }
 
+    @Test func writesNotifyFinishedInBothDirectionsAndRemovesIt() throws {
+        defer { cleanup() }
+        let file = SpacesConfigFile(url: url)
+        try file.setEntry(.init(notifyFinished: true), for: "A")
+        try file.setEntry(.init(agent: "claude", notifyFinished: false), for: "B")
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: [String: Any]]
+        #expect(raw?["A"]?["notifyFinished"] as? Bool == true)
+        #expect(raw?["B"]?["notifyFinished"] as? Bool == false)
+        #expect(try file.current().notifiesWhenFinished("A", fallback: false))
+        #expect(try file.current().notifiesWhenFinished("B", fallback: true) == false)
+
+        // Back to "as the default says": the key goes, and with it an entry that had nothing else.
+        try file.setEntry(.init(), for: "A")
+        try file.setEntry(.init(agent: "claude"), for: "B")
+        #expect(try json() == ["B": ["agent": "claude"]])
+        #expect(try file.current().notifiesWhenFinished("B", fallback: true))
+    }
+
     @Test func writesTheDefaults() throws {
         defer { cleanup() }
         let file = SpacesConfigFile(url: url)

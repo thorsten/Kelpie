@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1 – 2026-11-29
+
+### Added
+
+- **"Finished" notifications per space.** Whether the Mac notifies when an agent
+  finishes can now be set for each space in the settings tab "Spaces" (yes, no, or as
+  the default says), or with `"notifyFinished": true` in `spaces.json`. The switch in
+  the general settings is what applies to every space that does not say itself. So the
+  long run in one project can report back without every short answer elsewhere doing so.
+
+Only the Mac app changed. The iPad app of 0.3.0 works with it unchanged; its buttons
+pulse for every space as before.
+
 ## 0.3.0 – 2026-11-29
 
 ### Added

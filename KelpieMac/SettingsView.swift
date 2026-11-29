@@ -132,6 +132,12 @@ struct GeneralSettingsView: View {
                     "When a space is waiting for you or reports an error"
                 ), isOn: $notifyNeedsYou)
                 Toggle(l.pick("Wenn ein Agent fertig ist", "When an agent is finished"), isOn: $notifyFinished)
+                Text(l.pick(
+                    "Für einzelne Spaces lässt sich „fertig“ unter „Spaces“ abweichend einstellen.",
+                    "For individual spaces, “finished” can be set differently under “Spaces”."
+                ))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                 if let problem = model.notifier.problem(l), notifyNeedsYou || notifyFinished {
                     Text(problem).font(.callout).foregroundStyle(.red)
                 }

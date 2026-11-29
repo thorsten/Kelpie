@@ -268,7 +268,8 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   "defaults": { "agent": "sandbox run claude" },
   "prospektor": { "up": "docker compose up -d", "down": "docker compose down" },
   "download.phpmyfaq.de": { "agent": "none" },
-  "sandbox": { "hidden": true }
+  "sandbox": { "hidden": true },
+  "phpMyFAQ": { "notifyFinished": true }
 }
 ```
 
@@ -279,13 +280,16 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
 - `"hidden": true` in a space's own entry keeps it out of the Mac menu and off the iPad;
   it then triggers no notifications either. Nothing changes in Herdr, and the space
   stays listed in the settings so it can be shown again. `defaults` cannot hide.
+- `"notifyFinished": true` or `false` decides whether the Mac notifies when this space's
+  agent finishes. A space's own entry wins over `defaults`, and `defaults` over the
+  switch in the settings.
 - Hooks run through `/bin/zsh -lc` in the `cwd` of the tab with the lowest number.
   Only hooks from this file are ever executed, never text from the iPad.
 - A hook that fails (exit code other than 0, or no result within 300 s) fails the toggle.
   A failed `up` hook starts no agent.
 - The file is read again whenever it changed on disk.
 - The file is the only place the configuration lives; the settings window writes to it.
-  A save changes only the keys `agent`, `up`, `down` and `hidden` of the one entry being
+  A save changes only the keys `agent`, `up`, `down`, `hidden` and `notifyFinished` of the one entry being
   edited: other entries and keys the app does not know are kept, an entry without values
   is removed. The file is rewritten with sorted keys, so hand-made formatting is lost.
   The app never overwrites a file it cannot read.
@@ -336,14 +340,16 @@ settings; a device on the cable comes first.
   German texts; each has an English counterpart.
 - Notifications (`UserNotifications`), each with its own switch: when a space becomes
   `blocked` (on by default), and when a space goes from `busy` to `idle`, that is, its
-  agent finished (off by default). Only a change between two consecutive lists counts;
+  agent finished (off by default; a space can decide differently, see 5.4). Only a
+  change between two consecutive lists counts;
   the first list after a start reports nothing. One notification per space, a newer one
   replaces the older. macOS asks for permission when a switch is on.
 - Settings, tab "Spaces": a form for `spaces.json` (see 5.4). The list shows "Vorgabe für
   alle" (the entry `defaults`), every space of the current `hc ls`, and under "Nicht
   aktiv" the entries whose space is not in `hc ls` right now. Per entry: the agent
-  (use the default, own command, or no agent), the `up` hook, the `down` hook, and
-  for a space the switch "In Kelpie ausblenden". "Konfigurationsdatei öffnen" stays for
+  (use the default, own command, or no agent), the `up` hook, the `down` hook, whether
+  to notify when the agent finishes (default, yes, no), and for a space the switch
+  "In Kelpie ausblenden". "Konfigurationsdatei öffnen" stays for
   editing by hand.
 - No App Sandbox (the app runs `hc` and opens `/var/run/usbmuxd`), Hardened Runtime on.
 

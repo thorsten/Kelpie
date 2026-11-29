@@ -134,6 +134,8 @@ Per space you can set the agent command and two hooks. The easiest way is the ta
 - `up` / `down`: hooks run through `/bin/zsh -lc` in the space's folder before the agent
   starts and after it has stopped.
 - `hidden`: `true` keeps a space out of the Mac menu and off the iPad.
+- `notifyFinished`: `true` or `false` decides for this space whether the Mac notifies
+  when its agent finishes; without it the switch in the settings applies.
 
 Active spaces are listed first (needs you, working, ready), the ones that are off below;
 this can be turned off in the Mac app's settings.

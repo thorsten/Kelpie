@@ -9,6 +9,7 @@ struct SpacesSettingsView: View {
     @AppStorage(SettingsKey.language) private var languageSetting = "system"
     private var l: Language { Language(setting: languageSetting) }
     @AppStorage(SettingsKey.agentCommand) private var agentCommand = ""
+    @AppStorage(SettingsKey.notifyFinished) private var notifyFinished = false
     @State private var selection: String? = SpacesConfig.defaultsKey
     /// Counts saves, so the editor starts fresh from the file after each one.
     @State private var revision = 0
@@ -59,7 +60,8 @@ struct SpacesSettingsView: View {
             Divider()
             if let name = selection {
                 SpaceEntryEditor(
-                    name: name, config: config, fallbackAgent: fallbackAgent, l: l,
+                    name: name, config: config, fallbackAgent: fallbackAgent,
+                    fallbackNotifyFinished: notifyFinished, l: l,
                     save: { entry in
                         try model.configFile.setEntry(entry, for: name)
                         revision += 1
@@ -67,7 +69,7 @@ struct SpacesSettingsView: View {
                     },
                     openFile: { model.openConfigFile() }
                 )
-                .id("\(name)#\(revision)#\(l.rawValue)")
+                .id("\(name)#\(revision)#\(l.rawValue)#\(notifyFinished)")
             } else {
                 Text(l.pick("Space auswählen", "Select a space")).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -104,6 +106,7 @@ private struct SpaceEntryEditor: View {
     let name: String
     let config: SpacesConfig
     let fallbackAgent: String
+    let fallbackNotifyFinished: Bool
     let l: Language
     let save: (SpacesConfig.Entry) throws -> Void
     let openFile: () -> Void
@@ -113,15 +116,19 @@ private struct SpaceEntryEditor: View {
     @State private var up: String
     @State private var down: String
     @State private var hidden: Bool
+    /// "inherit", "yes" or "no".
+    @State private var finished: String
     @State private var problem: String?
 
     private let saved: SpacesConfig.Entry
     private var isDefaults: Bool { name == SpacesConfig.defaultsKey }
 
     init(
-        name: String, config: SpacesConfig, fallbackAgent: String, l: Language,
+        name: String, config: SpacesConfig, fallbackAgent: String,
+        fallbackNotifyFinished: Bool, l: Language,
         save: @escaping (SpacesConfig.Entry) throws -> Void, openFile: @escaping () -> Void
     ) {
+        self.fallbackNotifyFinished = fallbackNotifyFinished
         self.l = l
         self.name = name
         self.config = config
@@ -139,6 +146,7 @@ private struct SpaceEntryEditor: View {
         _up = State(initialValue: entry.up ?? "")
         _down = State(initialValue: entry.down ?? "")
         _hidden = State(initialValue: entry.hidden == true)
+        _finished = State(initialValue: entry.notifyFinished.map { $0 ? "yes" : "no" } ?? "inherit")
     }
 
     /// What the form would write.
@@ -149,7 +157,10 @@ private struct SpaceEntryEditor: View {
         case .none: command = SpacesConfig.noAgent
         case .custom: command = agent
         }
-        return SpacesConfig.Entry(agent: command, up: up, down: down, hidden: hidden).normalized
+        return SpacesConfig.Entry(
+            agent: command, up: up, down: down, hidden: hidden,
+            notifyFinished: finished == "inherit" ? nil : finished == "yes"
+        ).normalized
     }
 
     /// The command a space gets when it has none of its own.
@@ -157,6 +168,13 @@ private struct SpaceEntryEditor: View {
         let defaults = config.entries[SpacesConfig.defaultsKey]?.normalized.agent
         let command = isDefaults ? fallbackAgent : defaults ?? fallbackAgent
         return command == SpacesConfig.noAgent ? l.pick("kein Agent", "no agent") : command
+    }
+
+    /// What applies to this entry while it does not decide itself.
+    private var inheritedFinished: Bool {
+        isDefaults
+            ? fallbackNotifyFinished
+            : config.notifiesWhenFinished(SpacesConfig.defaultsKey, fallback: fallbackNotifyFinished)
     }
 
     private var noCommand: String { l.pick("kein Befehl", "no command") }
@@ -213,6 +231,16 @@ private struct SpaceEntryEditor: View {
                 ))
                     .font(.callout).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
+                Picker(l.pick("Mitteilung, wenn der Agent fertig ist", "Notify when the agent is finished"), selection: $finished) {
+                    Text(
+                        (isDefaults ? l.pick("Wie in „Allgemein“", "As in “General”") : l.pick("Vorgabe verwenden", "Use the default"))
+                            + l.pick(" (zurzeit \(inheritedFinished ? "ja" : "nein"))", " (currently \(inheritedFinished ? "yes" : "no"))")
+                    ).tag("inherit")
+                    Text(l.pick("Ja", "Yes")).tag("yes")
+                    Text(l.pick("Nein", "No")).tag("no")
+                }
             }
             if !isDefaults {
                 Section {

@@ -99,3 +99,44 @@ import Testing
         #expect(SpaceStatus.arranged(spaces, hidden: hidden, activeFirst: false).map(\.space) == ["a", "c"])
     }
 }
+
+@Suite struct NotifyFinishedTests {
+    let config = try! SpacesConfig(data: Data(#"""
+    { "A": { "notifyFinished": true }, "B": { "notifyFinished": false }, "C": { "agent": "none" } }
+    """#.utf8))
+
+    @Test func aSpacesOwnEntryDecidesWhateverTheSwitchSays() {
+        #expect(config.notifiesWhenFinished("A", fallback: false))
+        #expect(config.notifiesWhenFinished("A", fallback: true))
+        #expect(config.notifiesWhenFinished("B", fallback: true) == false)
+        #expect(config.notifiesWhenFinished("B", fallback: false) == false)
+    }
+
+    @Test func withoutAnEntryTheSwitchApplies() {
+        #expect(config.notifiesWhenFinished("C", fallback: true))
+        #expect(config.notifiesWhenFinished("C", fallback: false) == false)
+        #expect(config.notifiesWhenFinished("unknown", fallback: true))
+        #expect(SpacesConfig().notifiesWhenFinished("x", fallback: false) == false)
+    }
+
+    @Test func defaultsSitBetweenTheSpaceAndTheSwitch() throws {
+        let config = try SpacesConfig(data: Data(#"""
+        { "defaults": { "notifyFinished": true }, "quiet": { "notifyFinished": false }, "other": {} }
+        """#.utf8))
+        #expect(config.notifiesWhenFinished("other", fallback: false))
+        #expect(config.notifiesWhenFinished("unknown", fallback: false))
+        #expect(config.notifiesWhenFinished("quiet", fallback: true) == false)
+    }
+
+    @Test func knowsWhetherAnyEntryAsksForIt() throws {
+        #expect(config.anyEntryNotifiesWhenFinished)
+        #expect(SpacesConfig().anyEntryNotifiesWhenFinished == false)
+        #expect(try SpacesConfig(data: Data(#"{"B":{"notifyFinished":false}}"#.utf8)).anyEntryNotifiesWhenFinished == false)
+    }
+
+    @Test func bothValuesAreWorthKeepingAnEntry() {
+        #expect(SpacesConfig.Entry(notifyFinished: false).normalized.isEmpty == false)
+        #expect(SpacesConfig.Entry(notifyFinished: true).normalized.isEmpty == false)
+        #expect(SpacesConfig.Entry().normalized.isEmpty)
+    }
+}

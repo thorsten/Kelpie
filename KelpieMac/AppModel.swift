@@ -107,7 +107,9 @@ final class AppModel {
                 hcNotFound = true
             }
         }
-        notifier.watch(store)
+        let configFile = configFile
+        // An unreadable spaces.json leaves only the switch in the settings.
+        notifier.watch(store, config: { (try? configFile.current()) ?? SpacesConfig() })
         store.start()
         link.start()
         #if DEBUG
@@ -123,6 +125,8 @@ final class AppModel {
     /// After a change to what is shown: apply it now instead of with the next poll.
     func arrangementChanged() {
         Task { await store.refresh() }
+        // A space may now ask for notifications for the first time.
+        notifier.settingsChanged()
     }
 
     /// After the language was changed: a connected iPad follows.

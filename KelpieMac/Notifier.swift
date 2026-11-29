@@ -25,17 +25,21 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         return errorText
     }
     @ObservationIgnored private var previous: [SpaceStatus] = []
+    /// spaces.json, for the spaces that decide about "finished" themselves.
+    @ObservationIgnored private var config: () -> SpacesConfig = { SpacesConfig() }
 
     private var wantsNeedsYou: Bool {
         // On by default; `bool(forKey:)` alone would read a missing value as off.
         UserDefaults.standard.object(forKey: SettingsKey.notifyNeedsYou) as? Bool ?? true
     }
 
+    /// The switch in the settings: what applies to a space that does not say itself.
     private var wantsFinished: Bool {
         UserDefaults.standard.bool(forKey: SettingsKey.notifyFinished)
     }
 
-    func watch(_ store: SpaceStore) {
+    func watch(_ store: SpaceStore, config: @escaping () -> SpacesConfig) {
+        self.config = config
         UNUserNotificationCenter.current().delegate = self
         store.observe { [weak self] spaces in self?.spacesChanged(spaces) }
         settingsChanged()
@@ -43,7 +47,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     /// Asks macOS for permission once one of the switches is on.
     func settingsChanged() {
-        guard wantsNeedsYou || wantsFinished else {
+        guard wantsNeedsYou || wantsFinished || config().anyEntryNotifiesWhenFinished else {
             isDenied = false
             errorText = nil
             return
@@ -66,7 +70,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         for event in events {
             switch event.kind {
             case .needsYou: guard wantsNeedsYou else { continue }
-            case .finished: guard wantsFinished else { continue }
+            case .finished:
+                guard config().notifiesWhenFinished(event.space.space, fallback: wantsFinished) else { continue }
             }
             let content = UNMutableNotificationContent()
             let notice = event.notice(AppLanguage.current)

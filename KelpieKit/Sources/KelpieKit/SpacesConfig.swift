@@ -28,12 +28,19 @@ public struct SpacesConfig: Sendable, Equatable {
         public var down: String?
         /// True keeps the space out of the Mac menu and off the iPad.
         public var hidden: Bool?
+        /// Whether the Mac notifies when this space's agent finishes. Unset means: as
+        /// `defaults` says, and without that as the switch in the settings.
+        public var notifyFinished: Bool?
 
-        public init(agent: String? = nil, up: String? = nil, down: String? = nil, hidden: Bool? = nil) {
+        public init(
+            agent: String? = nil, up: String? = nil, down: String? = nil, hidden: Bool? = nil,
+            notifyFinished: Bool? = nil
+        ) {
             self.agent = agent
             self.up = up
             self.down = down
             self.hidden = hidden
+            self.notifyFinished = notifyFinished
         }
 
         /// The same entry with surrounding whitespace removed and empty values unset.
@@ -42,10 +49,15 @@ public struct SpacesConfig: Sendable, Equatable {
                 let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 return trimmed.isEmpty ? nil : trimmed
             }
-            return Entry(agent: clean(agent), up: clean(up), down: clean(down), hidden: hidden == true ? true : nil)
+            return Entry(
+                agent: clean(agent), up: clean(up), down: clean(down),
+                hidden: hidden == true ? true : nil, notifyFinished: notifyFinished
+            )
         }
 
-        public var isEmpty: Bool { agent == nil && up == nil && down == nil && hidden == nil }
+        public var isEmpty: Bool {
+            agent == nil && up == nil && down == nil && hidden == nil && notifyFinished == nil
+        }
     }
 
     public var entries: [String: Entry]
@@ -112,6 +124,19 @@ public struct SpacesConfig: Sendable, Equatable {
     /// entry counts; `defaults` cannot hide everything.
     public func isHidden(_ space: String) -> Bool {
         space != Self.defaultsKey && entries[space]?.hidden == true
+    }
+
+    /// Whether a notification is wanted when this space's agent finishes: the space's
+    /// own entry decides, then `defaults`, then the switch in the settings.
+    public func notifiesWhenFinished(_ space: String, fallback: Bool) -> Bool {
+        if let own = entries[space]?.notifyFinished { return own }
+        if space != Self.defaultsKey, let general = entries[Self.defaultsKey]?.notifyFinished { return general }
+        return fallback
+    }
+
+    /// True if any entry asks for a finished notification, whatever the settings say.
+    public var anyEntryNotifiesWhenFinished: Bool {
+        entries.values.contains { $0.notifyFinished == true }
     }
 
     /// The names with an entry of their own, without `defaults`.
