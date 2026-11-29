@@ -25,6 +25,7 @@ xcodegen generate                      # after changing project.yml or adding ap
 swift test --package-path KelpieKit    # fast, covers all logic
 xcodebuild -scheme KelpieMac -destination 'platform=macOS' -derivedDataPath .build/DerivedData build test
 xcodebuild -scheme KelpiePad -destination 'generic/platform=iOS' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+python3 Scripts/check-site.py site     # after changing site/
 ```
 
 Run them after every step. `Kelpie.xcodeproj` is generated and not checked in.
@@ -40,6 +41,10 @@ GitHub Actions runs the same on every push to `main` and on pull requests
 (`.github/workflows/ci.yml`, runner image `xcode-27`). It builds without signing and
 publishes nothing; releases of the Mac app are made locally with
 `Scripts/release-mac.sh`.
+
+The website in `site/` is handwritten HTML in English (`site/`) and German (`site/de/`),
+with one stylesheet and one script; change both languages together. A push to `main`
+that touches `site/` publishes it on GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Code conventions
 

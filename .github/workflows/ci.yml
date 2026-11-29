@@ -21,6 +21,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The marketing site in site/ is static; this checks its links, its markup and
+      # the contrast of its colors. It is published by pages.yml.
+      - name: Check the site
+        run: python3 Scripts/check-site.py site
+
       - name: Select Xcode
         run: |
           sudo xcode-select -s /Applications/Xcode_27.2.app

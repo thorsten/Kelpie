@@ -5,6 +5,8 @@
 Two native apps that let an iPad start and stop the Herdr spaces of a Mac over a USB
 cable.
 
+Website: <https://thorsten.github.io/Kelpie/>
+
 The iPad shows one button per space. The color is the state: gray for off, green for an
 idle agent, orange for a working one, red for one that waits for you (a permission, a
 question). A symbol of your choice per space helps to find it by shape. Under the name
@@ -114,6 +116,8 @@ To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switc
 | `Scripts/make-icons.swift` | draws the app icons |
 | `Scripts/stamp-commit.sh` | build phase: writes the git commit into each app |
 | `Scripts/release-mac.sh` | builds, signs and notarizes the Mac app for another Mac |
+| `Scripts/check-site.py` | checks the website before it is published |
+| `site/` | the website (static HTML, published on GitHub Pages) |
 | `docs/SPEC.md` | the specification |
 | `docs/findings.md` | what was verified on a real machine, and how |
 | `docs/prototype/` | the three scripts the apps replace |
