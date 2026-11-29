@@ -240,3 +240,10 @@ answered `zsh: parse error near '\n'`; nothing ran. With the variable removed
 Kelpie removes `HC_TERMINAL_ID` from the environment of every `hc` call, so this cannot
 happen even if the app is started from a Herdr tab. A second way to get the same effect
 is `notes = false` in `~/.config/herdr-core/config.toml`; Kelpie does not rely on it.
+
+## Point 4: Local Network prompt
+
+**Verified: no prompt.** The user ran the iPad app on the device on 2026-11-29 (first
+launch after installation, listener on `127.0.0.1:27042`, connection from the Mac through
+usbmux) and reported that no Local Network dialog appeared. `Info.plist` therefore has no
+`NSLocalNetworkUsageDescription`.

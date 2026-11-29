@@ -372,8 +372,8 @@ Acceptance on the device (together with the user, on a non-critical space such a
    as a trigger (see 5.7).
 3. ~~Do usbmux connections arrive on loopback on the iPad?~~ Answered: yes, verified on
    the device. The listener stays bound to loopback.
-4. Does a loopback `NWListener` trigger the Local Network prompt? If so, set the usage
-   description in `Info.plist`.
+4. ~~Does a loopback `NWListener` trigger the Local Network prompt?~~ Answered: no prompt
+   appeared on the iPad (iPad mini, 2026-11-29). No usage description is set.
 5. Does `/exit` end Claude Code cleanly inside the Box as well, and does the shell return
    to the prompt? Does the Box shut down with it?
 6. ~~Can you tell whether a `zsh` sits at the prompt or runs a foreground program?~~

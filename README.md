@@ -10,9 +10,8 @@ does the same without an iPad.
 
 The connection runs over the USB cable only (usbmux). Nothing listens on the network.
 
-**Status:** work in progress. The Mac app toggles spaces locally and both apps talk to
-each other in the iPad simulator. The USB transport is implemented and tested against a
-fake usbmuxd; acceptance on a real iPad is still open. See `docs/SPEC.md` section 10.
+**Status:** working. The six acceptance checks of `docs/SPEC.md` section 8 passed on an
+iPad mini. A few open points remain in section 9 of the specification.
 
 ## Requirements
 
@@ -34,6 +33,27 @@ Without further setup the Mac app is signed to run locally. For a device build, 
 `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and enter your Apple team ID
 and a bundle ID prefix. That file is not checked in.
 
+Install on an iPad that has Developer Mode switched on (Settings, Privacy & Security):
+
+```bash
+xcodebuild -scheme KelpiePad -destination 'platform=iOS,id=<UDID>' \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+xcrun devicectl device install app --device <UDID> <path to Kelpie.app>
+```
+
+`xcrun devicectl list devices` shows the UDID. The first build registers the device in
+your developer account.
+
+## Use
+
+1. Start Kelpie on the Mac. It lives in the menu bar; the menu lists every space, a click
+   toggles it. On first launch it looks for `hc` in your login shell's `PATH`; the path
+   can be changed in the settings, where "Bei der Anmeldung starten" is as well.
+2. Start Kelpie on the iPad and plug it into the Mac. Within a few seconds both sides
+   show the connection, and the iPad shows one button per space.
+3. Tap a gray button to start the agent, a green one to stop it. An orange one asks
+   first, because the agent is interrupted before it is stopped.
+
 To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switch on
 "Auch den iPad-Simulator verbinden" in the Mac app's settings.
 
@@ -47,6 +67,7 @@ To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switc
 | `KelpieKit/Sources/KelpiePadCore` | iPad: loopback listener, `DeckModel` |
 | `KelpieMac/` | menu bar app (user interface only) |
 | `KelpiePad/` | iPad app (user interface only) |
+| `Scripts/make-icons.swift` | draws the app icons |
 | `docs/SPEC.md` | the specification |
 | `docs/findings.md` | what was verified on a real machine, and how |
 | `docs/prototype/` | the three scripts the apps replace |
