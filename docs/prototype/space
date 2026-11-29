@@ -1,0 +1,117 @@
+#!/bin/zsh
+# space - Herdr-Spaces per hc hoch- und runterfahren
+#
+#   space status            alle Spaces als JSON (fuer Tasten/Web-Seite)
+#   space up <Space>        Agent im ersten freien Shell-Tab starten
+#   space down <Space>      Agenten sauber beenden, Shells bleiben stehen
+#   space toggle <Space>    je nach Zustand up oder down
+#
+# Optionale Konfiguration: ~/.config/spaces.json
+#   {
+#     "defaults":   { "agent": "sandbox run claude" },
+#     "prospektor": { "up": "docker compose up -d", "down": "docker compose down" },
+#     "download.phpmyfaq.de": { "agent": "none" }
+#   }
+# Ohne Datei oder Eintrag gilt: agent = "sandbox run claude", keine Hooks.
+
+set -eu
+
+CONFIG="${SPACES_CONFIG:-$HOME/.config/spaces.json}"
+DEFAULT_AGENT="sandbox run claude"
+SHELL_NAME="zsh"
+
+# Alle Terminals mit abgeleitetem Space-Namen und Tab-Nummer, eins pro Zeile.
+all_terms() {
+  hc ls --json | jq -c '
+    .terminals[]
+    | (.where | capture("^(?<space>.*) / (?<tab>[0-9]+)$")) as $w
+    | . + { space: $w.space, tab: ($w.tab | tonumber) }'
+}
+
+terms() { all_terms | jq -c --arg s "$1" 'select(.space == $s)'; }
+
+# Wert aus der Konfiguration: erst Space, dann defaults, sonst leer.
+cfg() {
+  [ -f "$CONFIG" ] || return 0
+  jq -r --arg s "$1" --arg k "$2" '
+    (.[$s] // {}) as $own | (.defaults // {}) as $def
+    | if ($own | has($k)) then $own[$k] else $def[$k] end
+    | select(. != null)' "$CONFIG"
+}
+
+agent_cmd() {
+  local a
+  a="$(cfg "$1" agent)"
+  [ -n "$a" ] || a="$DEFAULT_AGENT"
+  [ "$a" = "none" ] && a=""
+  printf '%s' "$a"
+}
+
+# Hook im Arbeitsverzeichnis des Space ausfuehren, falls konfiguriert.
+run_hook() {
+  local cmd dir
+  cmd="$(cfg "$1" "$2")"
+  [ -n "$cmd" ] || return 0
+  dir="$(terms "$1" | jq -rs 'sort_by(.tab) | .[0].cwd // empty')"
+  echo "[$1] $2: $cmd"
+  ( cd "${dir:-$HOME}" && eval "$cmd" )
+}
+
+agents() { terms "$1" | jq -c --arg sh "$SHELL_NAME" 'select(.agent != $sh)'; }
+
+cmd_status() {
+  all_terms | jq -s --arg sh "$SHELL_NAME" '
+    group_by(.space)
+    | map({
+        space: .[0].space,
+        terminals: length,
+        agents: map(select(.agent != $sh) | {address, agent, status}),
+      }
+      | .state = (if (.agents | length) == 0 then "off"
+                  elif all(.agents[]; .status == "idle") then "idle"
+                  else "busy" end))'
+}
+
+cmd_up() {
+  local s="$1" agent t
+  if [ -n "$(agents "$s")" ]; then
+    echo "[$s] Agent laeuft bereits."; return 0
+  fi
+  run_hook "$s" up
+  agent="$(agent_cmd "$s")"
+  [ -n "$agent" ] || { echo "[$s] kein Agent konfiguriert."; return 0; }
+  t="$(terms "$s" | jq -rs --arg sh "$SHELL_NAME" \
+        'map(select(.agent == $sh)) | sort_by(.tab) | .[0].address // empty')"
+  [ -n "$t" ] || { echo "[$s] kein freier Shell-Tab gefunden." >&2; return 1; }
+  hc send "$t" "$agent"
+  echo "[$s] '$agent' in $t gestartet."
+}
+
+cmd_down() {
+  local s="$1" line t st
+  agents "$s" | while read -r line; do
+    t="$(printf '%s' "$line" | jq -r '.address')"
+    st="$(printf '%s' "$line" | jq -r '.status // ""')"
+    if [ "$st" != "idle" ]; then
+      echo "[$s] $t arbeitet noch ($st), unterbreche ..."
+      hc interrupt "$t" || true
+      hc wait "$t" || true
+    fi
+    hc send "$t" "/exit"
+    echo "[$s] Agent in $t beendet."
+  done
+  run_hook "$s" down
+}
+
+cmd_toggle() {
+  if [ -n "$(agents "$1")" ]; then cmd_down "$1"; else cmd_up "$1"; fi
+}
+
+usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+
+[ $# -ge 1 ] || usage
+case "$1" in
+  status) cmd_status ;;
+  up|down|toggle) [ $# -eq 2 ] || usage; "cmd_$1" "$2" ;;
+  *) usage ;;
+esac

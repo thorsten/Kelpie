@@ -1,0 +1,190 @@
+# Findings for SPEC.md section 9
+
+Status as of 2026-11-29. Each point says what was checked, how, and what is still open.
+Nothing in this file is assumed; anything not observed is marked "not verified".
+
+## Environment
+
+Second session, on the Mac itself (the first one ran in a Linux container and could only
+read the libusbmuxd source).
+
+| Tool | Version / place |
+|---|---|
+| `hc` | 0.1.22, `/Users/thorsten/.local/bin/hc` |
+| Swift | 6.4.2 |
+| Xcode | 27.2 (27B52) |
+| XcodeGen | `/opt/homebrew/bin/xcodegen` (build-time tool only) |
+| usbmuxd socket | `/var/run/usbmuxd`, mode `srw-rw-rw-`, owner root |
+
+Only read-only `hc` commands were run: `--help`, `--skill`, `schema`, `ls`, `get`,
+`events`. No `~/.config/herdr-core/config.toml` exists, so all hc defaults apply
+(`draft_wait` 60 s, `wait_timeout` 180 s).
+
+Repository layout differs from the brief: `SPEC.md` and `prototype/` live under `docs/`.
+
+## Point 1: `status` values besides `idle`
+
+**Verified** with `hc schema` (OpenRPC, herdr-core 0.1.22), `hc --skill`, `hc ls --json`
+and `hc get <t> --json`.
+
+- The status words are **`idle`, `working`, `done`, `blocked`, `error`**
+  (`hc --skill`: "Status comes from the program's OSC 7501 reports"; schema `Status.state`:
+  "idle, working, done, blocked or error").
+- The schema types the word as a free string, not an enum ("Words are the program's own;
+  nothing is translated"). Other words are therefore possible. SPEC.md already treats
+  every word other than `idle` as `busy`; that stays correct.
+- Observed live: `idle` (t1, t2) and `working` (t1j, this session).
+- Meaning according to the manual:
+  - `blocked`: a person is needed (permission, question or auth). **`hc send` refuses a
+    blocked program** (exit code 9, error kind `blocked`) unless `--force`, and the manual
+    says not to use `--force` to bypass a permission decision.
+  - `error`: "read why, then send or kill".
+  - `done`: not explained further. `turn` "goes up each time the status leaves `working`".
+- Status disappears again when the agent exits: "On Unix, status clears when the root
+  interactive shell returns to the foreground." Observed: t3 has `reported: true`,
+  `turn: 11`, `status: null`, and `hc ls` lists it as `agent: "zsh"` without `status`.
+  So a tab goes back to "free shell" after the agent ends. Good for 5.2 and 5.3.
+
+### `hc ls --json` is a CLI projection, not the API shape
+
+`hc ls --json` prints `address`, `agent`, `cwd`, `state`, `status` (a plain string, only
+when set), `turn`, `where`. The API type `Terminal` (`hc get --json`, `hc events`,
+`hc schema`) is different:
+
+| `hc ls --json` | `Terminal` (API) |
+|---|---|
+| `where: "phpMyFAQ / 1"` | `labels.where` |
+| `status: "idle"` | `status: {"app":"claude-code","state":"idle", "msg"?, "title"?, "kind"?, "progress"?}` or `null` |
+| `agent: "claude-code"` | no such field. For agents it equals `status.app`. |
+| `agent: "zsh"` | no such field. Matches `foreground.name` (`"zsh"`) on every free shell seen. |
+
+`cwd` in JSON is the launch folder; the current folder is `foreground.cwd` (`hc get`
+only). Example: t1j has `cwd: …/phpMyFAQ` but `foreground.cwd: …/Kelpie`.
+
+**Not verified (belongs to point 6):** what `agent` says for a shell that runs a plain
+foreground program (`vim`, `docker compose up`, `sleep`). No terminal was in that state.
+If `ls` falls back to `foreground.name`, such a tab has `agent != "zsh"` and no `status`,
+so SPEC.md 2.2 would count it as an agent and 4 would show the space as `busy`, and `down`
+would interrupt it and type `/exit` into it. Checking this needs one state-changing
+command (for example `hc send t9 "sleep 60"` in Voltopia) and therefore the user's
+go-ahead.
+
+### Other `hc` facts that matter for Kelpie
+
+- `hc send` "waits for a person's unfinished draft": up to 60 s after the person's last
+  key (`draft_wait`), otherwise it types after about 3 s of quiet. A `send` can therefore
+  take from about 3 s up to a minute. Relevant for point 7 and for the 30 s button timeout.
+- `hc send --if idle|working` types only if the status is exactly that (else exit code 10,
+  `status_mismatch`). Not used by SPEC.md so far; a candidate to make `/exit` safer.
+- `hc send` JSON result: `{turn, status, started, wait}`; `started` is null for programs
+  without status (a shell).
+- `hc interrupt` presses `esc` for programs that report status, else `ctrl+c`, watches 10 s
+  (`--timeout`) and returns `{key, outcome}` with outcome `stopped`, `exited`,
+  `still_working` or `unknown`. It "never escalates".
+- `hc wait <t>` returns at once if the program is not working. Default timeout 180 s; a
+  timeout is not an error but `{ended: false, reason: "timeout"}`. The caller has to look
+  at `ended`.
+- Errors: JSON `{error: {kind, message, hint}}` on stderr. Exit codes: 3 `not_found`,
+  7 `needs_target`, 9 `blocked`, 10 `status_mismatch`, 11 `finished`.
+- `hc keys <t> <keys...>` exists (`enter`, `esc`, `ctrl+c`, …), for point 7.
+- There are 14 spaces today, not 13: the space `Kelpie` (t1j, t1k) is new.
+
+## Point 2: format of `hc events`
+
+**Verified** by running `hc events` piped for 45 s and reading `events.subscribe` in
+`hc schema`.
+
+Line 1 is a snapshot, the result of `events.subscribe`:
+
+```json
+{"channel":null,"seq":849,"terminals":[ { …full Terminal object… }, … ]}
+```
+
+After that, one JSON-RPC notification per line:
+
+```json
+{"jsonrpc":"2.0","method":"event","params":{"type":"status","terminal":"t1j","seq":852,"data":{"reported":true,"status":{"app":"claude-code","msg":"…","state":"working"},"records":{…}}}}
+{"jsonrpc":"2.0","method":"heartbeat","params":{"seq":853}}
+```
+
+- Event types (schema): `created`, `lost`, `restarted`, `keep`, `finished`, `removed`,
+  `status`, `turn`, `title`, `labels`, `size`, `doc`.
+- `heartbeat` every 15 s (observed twice in 45 s, each with the current `seq`).
+- A subscriber that fell behind gets `missed` plus a fresh snapshot; events whose `seq` is
+  not above the snapshot's must be ignored.
+- `data` carries only the changed fields, in the API shape (see the table above), not in
+  the `hc ls` shape.
+- `status` events fire on every change of the status record, including `msg`. A working
+  agent produces several per minute.
+- There is no `foreground` event. A shell that starts a plain program produces no event
+  that says so (as far as the type list goes; not observed).
+
+**Verdict: usable as a trigger, not as the data source.** Rebuilding the `hc ls`
+projection (`agent`, `where`) from partial API-shaped event data would mean guessing how
+`hc ls` derives `agent`. Kelpie instead keeps `hc ls --json` as the only source of the
+space list and uses the event stream to know *when* to run it. See SPEC.md 5.7.
+
+## Point 3: usbmux
+
+### 3a. Protocol details against the libusbmuxd source: verified
+
+Source: `github.com/libimobiledevice/libusbmuxd`, commit
+`9e277ffea2f43d95e1c39af5a181958547b88592` (2026-11-25), files
+`include/usbmuxd-proto.h` and `src/libusbmuxd.c`. Re-read on the Mac on 2026-11-29; the
+line numbers below match.
+
+| SPEC.md 5.5 says | Source says | Verdict |
+|---|---|---|
+| Unix socket `/var/run/usbmuxd` | `USBMUXD_SOCKET_FILE "/var/run/usbmuxd"` (proto.h:32) | correct |
+| 16-byte header: length, version, type, tag, each UInt32 | `struct usbmuxd_header { length; version; message; tag; }`, packed, 4 × `uint32_t` (proto.h:62) | correct |
+| version 1 | `proto_version = 1` for plist messages (libusbmuxd.c:138). `USBMUXD_PROTOCOL_VERSION 0` in the header file is the old binary protocol. | correct |
+| type 8 = plist | `MESSAGE_PLIST = 8` (proto.h:57) | correct |
+| little endian | The struct is sent in host byte order, without conversion. On every Mac that is little endian. | correct in practice |
+| body is an XML plist | `plist_to_xml` / `plist_from_xml` | correct |
+| `Attached` has `Properties.DeviceID`, `Detached` has top-level `DeviceID` | libusbmuxd.c:475 and :496 | correct |
+| `Connect` with `DeviceID` and `PortNumber` in network byte order | `plist_new_uint(htons(port))` (libusbmuxd.c:839) | correct |
+| a new socket per `Connect` | `usbmuxd_connect` opens its own socket | correct |
+
+Details:
+
+- **`length` includes the 16 header bytes** (proto.h:63). Reject a received `length < 16`.
+- **Request plist keys** (`create_plist_message`, libusbmuxd.c:793): `MessageType`
+  (string), `ClientVersionString` (string), `ProgName` (string), `kLibUSBMuxVersion`
+  (uint, 3), `BundleID` (string, optional). `Connect` adds `DeviceID` (uint) and
+  `PortNumber` (uint).
+- **`PortNumber` for port 27042:** 27042 = `0x69A2`, byte-swapped `0xA269` = **41577**.
+- **Replies** are plists with `MessageType = "Result"` and `Number` (uint). They echo the
+  request's `tag`. Result codes (proto.h:39): 0 OK, 1 bad command, 2 bad device,
+  3 connection refused, 6 bad version.
+  - 3 is what to expect while the iPad app is not listening: retry after 2 s.
+  - 2 means the device is gone: drop it and wait for the next `Attached`.
+- **`Listen` handshake:** send `Listen`, read one `Result` with `Number == 0`, after that
+  the same socket only delivers events.
+- **Events:** `Attached` with nested `Properties` (`DeviceID` uint, `SerialNumber` string,
+  `ConnectionType` string, `ProductID` uint); `Detached` and `Paired` with top-level
+  `DeviceID`. `Paired` is not needed.
+- **USB only:** `ConnectionType` is `"USB"` or `"Network"` (libusbmuxd.c:324).
+
+### 3a-live. The same against Apple's usbmuxd on this Mac: verified (no device attached)
+
+A throwaway probe script (not part of the product) opened `/var/run/usbmuxd` as the
+normal user and sent three requests with the header and keys above:
+
+| Request | Reply header (length, version, type, tag) | Reply plist |
+|---|---|---|
+| `ListDevices`, tag 7 | (237, 1, 8, 7) | `{"DeviceList": []}` |
+| `Listen`, tag 9 | (294, 1, 8, 9) | `{"MessageType":"Result","Number":0}`, then silence |
+| `Connect` to `DeviceID` 9999, `PortNumber` 41577, tag 11 | (294, 1, 8, 11) | `{"MessageType":"Result","Number":2}` |
+
+So Apple's service accepts the framing (version 1, type 8, little endian, length including
+the header), echoes the tag, needs no special privileges, and answers a bad device with 2.
+The `ListDevices` reply has **no** `MessageType`; a parser must not require it.
+
+Still open until the iPad is plugged in (step 5): the real `Attached` plist, a successful
+`Connect`, and result 3 while the app is not listening.
+
+### 3b. Do usbmux connections arrive on loopback on the iPad?
+
+**Not verified.** Needs the device. One piece of evidence the user can supply:
+`ipad_server.py` binds `127.0.0.1` unless started with `--all`. If the test in SPEC.md 2.5
+ran without `--all`, the answer is already yes.
