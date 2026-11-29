@@ -78,6 +78,30 @@ import Testing
         #expect(config.isHidden("defaults") == false)
     }
 
+    @Test func theIconComesFromTheSpacesOwnEntryAndMustLookLikeASymbolName() throws {
+        let config = try SpacesConfig(data: Data(#"""
+        { "defaults": { "icon": "star" }, "A": { "icon": " shippingbox.fill " }, "B": { "icon": "Not A Symbol!" },
+          "C": { "icon": "" }, "D": { "icon": "4k.tv" } }
+        """#.utf8))
+        #expect(config.icon(for: "A") == "shippingbox.fill")
+        #expect(config.icon(for: "B") == nil)
+        #expect(config.icon(for: "C") == nil)
+        #expect(config.icon(for: "D") == "4k.tv")
+        // `defaults` gives no symbol to everyone, and is no space itself.
+        #expect(config.icon(for: "unknown") == nil)
+        #expect(config.icon(for: "defaults") == nil)
+        #expect(SpacesConfig.isSymbolName(String(repeating: "a", count: 65)) == false)
+        #expect(SpacesConfig.Entry(icon: "  ").normalized.isEmpty)
+        #expect(SpacesConfig.Entry(icon: "globe").normalized.isEmpty == false)
+
+        let spaces = [space("A", .idle), space("B", .off)]
+        let arranged = SpaceStatus.arranged(spaces, activeFirst: false, icon: config.icon(for:))
+        #expect(arranged.map(\.icon) == ["shippingbox.fill", nil])
+        // On the wire only where there is one.
+        #expect(String(decoding: DeckCodec.encode(.status(spaces: arranged)), as: UTF8.self)
+            == #"{"spaces":[{"agents":[],"icon":"shippingbox.fill","space":"A","state":"idle","terminals":1},{"agents":[],"space":"B","state":"off","terminals":1}],"type":"status"}"# + "\n")
+    }
+
     @Test func normalizedDropsHiddenFalse() {
         #expect(SpacesConfig.Entry(hidden: false).normalized.isEmpty)
         #expect(SpacesConfig.Entry(hidden: true).normalized.isEmpty == false)

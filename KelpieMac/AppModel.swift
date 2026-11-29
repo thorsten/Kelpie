@@ -136,7 +136,8 @@ final class AppModel {
                 return SpaceStatus.arranged(
                     spaces, hidden: config.isHidden,
                     // On by default; a missing value must not read as off.
-                    activeFirst: UserDefaults.standard.object(forKey: SettingsKey.activeFirst) as? Bool ?? true
+                    activeFirst: UserDefaults.standard.object(forKey: SettingsKey.activeFirst) as? Bool ?? true,
+                    icon: config.icon(for:)
                 )
             }
         )

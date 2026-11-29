@@ -31,11 +31,14 @@ public struct SpacesConfig: Sendable, Equatable {
         /// Whether the Mac notifies when this space's agent finishes. Unset means: as
         /// `defaults` says, and without that as the switch in the settings.
         public var notifyFinished: Bool?
+        /// The name of an SF Symbol shown on the space's button on the iPad.
+        public var icon: String?
 
         public init(
             agent: String? = nil, up: String? = nil, down: String? = nil, hidden: Bool? = nil,
-            notifyFinished: Bool? = nil
+            notifyFinished: Bool? = nil, icon: String? = nil
         ) {
+            self.icon = icon
             self.agent = agent
             self.up = up
             self.down = down
@@ -51,12 +54,14 @@ public struct SpacesConfig: Sendable, Equatable {
             }
             return Entry(
                 agent: clean(agent), up: clean(up), down: clean(down),
-                hidden: hidden == true ? true : nil, notifyFinished: notifyFinished
+                hidden: hidden == true ? true : nil, notifyFinished: notifyFinished,
+                icon: clean(icon)
             )
         }
 
         public var isEmpty: Bool {
             agent == nil && up == nil && down == nil && hidden == nil && notifyFinished == nil
+                && icon == nil
         }
     }
 
@@ -124,6 +129,24 @@ public struct SpacesConfig: Sendable, Equatable {
     /// entry counts; `defaults` cannot hide everything.
     public func isHidden(_ space: String) -> Bool {
         space != Self.defaultsKey && entries[space]?.hidden == true
+    }
+
+    /// Whether a text has the form of an SF Symbol's name: lower-case letters, digits
+    /// and dots, at most 64 characters. Whether such a symbol exists is for the device
+    /// to say that draws it.
+    public static func isSymbolName(_ name: String) -> Bool {
+        !name.isEmpty && name.utf8.count <= 64 && name.utf8.allSatisfy {
+            (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) || $0 == 0x2E
+        }
+    }
+
+    /// The symbol for a space's button, from the space's own entry. Nil without one,
+    /// and for a text that cannot be a symbol's name.
+    public func icon(for space: String) -> String? {
+        guard space != Self.defaultsKey, let name = entries[space]?.normalized.icon,
+              Self.isSymbolName(name)
+        else { return nil }
+        return name
     }
 
     /// Whether a notification is wanted when this space's agent finishes: the space's

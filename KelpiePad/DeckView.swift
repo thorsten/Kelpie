@@ -264,11 +264,22 @@ private struct SpaceButton: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading) {
-                Text(breakable(space.space))
-                    .font(.headline)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.7)
+                HStack(alignment: .top, spacing: 6) {
+                    Text(breakable(space.space))
+                        .font(.headline)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    // The space's own symbol, to find it by shape. A name this iPadOS
+                    // has no symbol for shows nothing.
+                    if let icon = space.icon, UIImage(systemName: icon) != nil {
+                        Image(systemName: icon)
+                            .font(.title2)
+                            .opacity(0.85)
+                            .accessibilityHidden(true)
+                    }
+                }
                 Spacer(minLength: 4)
                 if !isPending, let hint = space.hint(l) {
                     Text(hint)

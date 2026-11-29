@@ -113,6 +113,17 @@ import Testing
         #expect(try file.current().notifiesWhenFinished("B", fallback: true))
     }
 
+    @Test func writesAndRemovesTheIcon() throws {
+        defer { cleanup() }
+        let file = SpacesConfigFile(url: url)
+        try file.setEntry(.init(agent: "claude", icon: " globe "), for: "A")
+        #expect(try file.current().icon(for: "A") == "globe")
+        #expect(String(decoding: try Data(contentsOf: url), as: UTF8.self).contains(#""icon" : "globe""#))
+        try file.setEntry(.init(agent: "claude"), for: "A")
+        #expect(try file.current().icon(for: "A") == nil)
+        #expect(try file.current().agentCommand(for: "A") == "claude")
+    }
+
     @Test func writesTheDefaults() throws {
         defer { cleanup() }
         let file = SpacesConfigFile(url: url)

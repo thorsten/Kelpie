@@ -55,6 +55,8 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     /// When the space entered its state, in seconds since 1970 by the Mac's clock.
     /// Nil when the Mac did not see the change, as for everything in its first list.
     public var since: Int?
+    /// The name of an SF Symbol for the space's button, from the Mac's configuration.
+    public var icon: String?
 
     public var id: String { space }
 
@@ -72,11 +74,17 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
 
     /// What the Mac menu and the iPad show: without the hidden spaces and, if wanted,
     /// with the active ones first (needs you, working, ready, then off). Within a group
-    /// the given order stays, which is alphabetical.
+    /// the given order stays, which is alphabetical. `icon` gives each space the symbol
+    /// from the configuration.
     public static func arranged(
-        _ spaces: [SpaceStatus], hidden: (String) -> Bool = { _ in false }, activeFirst: Bool
+        _ spaces: [SpaceStatus], hidden: (String) -> Bool = { _ in false }, activeFirst: Bool,
+        icon: (String) -> String? = { _ in nil }
     ) -> [SpaceStatus] {
-        let visible = spaces.filter { !hidden($0.space) }
+        let visible = spaces.filter { !hidden($0.space) }.map { space in
+            var space = space
+            space.icon = icon(space.space)
+            return space
+        }
         guard activeFirst else { return visible }
         func rank(_ state: SpaceState) -> Int {
             switch state {
@@ -117,8 +125,10 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     }
 
     public init(
-        space: String, state: SpaceState, terminals: Int, agents: [AgentStatus], since: Int? = nil
+        space: String, state: SpaceState, terminals: Int, agents: [AgentStatus], since: Int? = nil,
+        icon: String? = nil
     ) {
+        self.icon = icon
         self.space = space
         self.state = state
         self.terminals = terminals

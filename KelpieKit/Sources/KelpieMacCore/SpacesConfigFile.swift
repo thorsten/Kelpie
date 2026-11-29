@@ -38,7 +38,7 @@ public final class SpacesConfigFile: @unchecked Sendable {
     }
 
     /// Writes one entry (a space, or `defaults`) into the file, for the settings window.
-    /// Only the keys `agent`, `up`, `down`, `hidden` and `notifyFinished` of that entry change: other entries and
+    /// Only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished` and `icon` of that entry change: other entries and
     /// keys the app does not know stay as they are. An entry without values is removed.
     /// An invalid file is never overwritten; fix it by hand first.
     public func setEntry(_ entry: SpacesConfig.Entry, for name: String) throws {
@@ -62,6 +62,7 @@ public final class SpacesConfigFile: @unchecked Sendable {
             raw["down"] = entry.down
             raw["hidden"] = entry.hidden
             raw["notifyFinished"] = entry.notifyFinished
+            raw["icon"] = entry.icon
             root[name] = raw.isEmpty ? nil : raw
 
             do {

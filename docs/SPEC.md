@@ -212,6 +212,8 @@ Rules:
   arrived, so the iPad's own clock setting does not matter. Both fields are optional
   and came with 0.4.0 without a new protocol version: an older iPad app ignores them,
   and for an older Mac app the iPad shows no time.
+- A space may carry `icon`, the name of an SF Symbol from the Mac's configuration (see
+  5.4). Optional, from 0.4.11, without a new protocol version.
 - The text shown for a space comes from its leading agent: one with the status `blocked`
   or `error` first, else the first that is not idle. A space that is `blocked` because
   of an `error` is labelled „Fehler“ instead of „blockiert“; the color is the same.
@@ -354,7 +356,7 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   "prospektor": { "up": "docker compose up -d", "down": "docker compose down" },
   "download.phpmyfaq.de": { "agent": "none" },
   "sandbox": { "hidden": true },
-  "phpMyFAQ": { "notifyFinished": true }
+  "phpMyFAQ": { "notifyFinished": true, "icon": "questionmark.bubble" }
 }
 ```
 
@@ -368,6 +370,11 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
 - `"notifyFinished": true` or `false` decides whether the Mac notifies when this space's
   agent finishes. A space's own entry wins over `defaults`, and `defaults` over the
   switch in the settings.
+- `"icon"` in a space's own entry is the name of an SF Symbol. The iPad draws it on the
+  space's button, so the space can be told by its shape as well as by its name. A text
+  that cannot be a symbol's name (anything but lower-case letters, digits and dots, or
+  more than 64 characters) is ignored, and so is `icon` in `defaults`. Whether the
+  symbol exists is decided by the device that draws it; an unknown one shows nothing.
 - Hooks run through `/bin/zsh -lc` in the `cwd` of the tab with the lowest number.
   Only hooks from this file are ever executed, never text from the iPad.
 - A hook that fails (exit code other than 0, or no result within 300 s) fails the toggle.
@@ -376,7 +383,7 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   each line cut to 200 characters) and shows them in its menu (see 5.6).
 - The file is read again whenever it changed on disk.
 - The file is the only place the configuration lives; the settings window writes to it.
-  A save changes only the keys `agent`, `up`, `down`, `hidden` and `notifyFinished` of the one entry being
+  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished` and `icon` of the one entry being
   edited: other entries and keys the app does not know are kept, an entry without values
   is removed. The file is rewritten with sorted keys, so hand-made formatting is lost.
   The app never overwrites a file it cannot read.
@@ -473,8 +480,10 @@ settings; a device on the cable comes first.
   alle" (the entry `defaults`), every space of the current `hc ls`, and under "Nicht
   aktiv" the entries whose space is not in `hc ls` right now. Per entry: the agent
   (use the default, own command, or no agent), the `up` hook, the `down` hook, whether
-  to notify when the agent finishes (default, yes, no), and for a space the switch
-  "In Kelpie ausblenden". "Konfigurationsdatei öffnen" stays for
+  to notify when the agent finishes (default, yes, no), and for a space its symbol
+  (with a preview, and a hint when this Mac knows no symbol of that name) and the switch
+  "In Kelpie ausblenden". The Mac menu does not show the symbol, because images in its
+  items do not appear (see above). "Konfigurationsdatei öffnen" stays for
   editing by hand.
 - No App Sandbox (the app runs `hc` and opens `/var/run/usbmuxd`), Hardened Runtime on.
 
@@ -541,6 +550,8 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   On `busy` the confirmation has a second choice, "Nur unterbrechen" ("Interrupt
   only"), which sends `interrupt` instead; the button shows "…" until the state changes,
   as after a toggle. The choice is there only when the Mac's `hello` said it can.
+- A space's `icon`, if it has one and this iPadOS knows the symbol, is drawn in the top
+  right corner of its button.
 - A long press on the button of a space that has an agent opens a menu with "Neu
   starten" ("Restart", see 5.3), with a confirmation on `busy` and `blocked` that sends
   `force:true`. Only when the Mac's `hello` said it can.
@@ -595,7 +606,7 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 - A `stop_idle` from the iPad carries only names of spaces. Each is treated like a
   `toggle` without `force` that can only stop: unknown and hidden names are ignored.
 - Messages over 64 KB and invalid JSON close the connection.
-- What crosses the cable: space names, states and since when, terminal addresses, agent
+- What crosses the cable: space names, their symbols' names, states and since when, terminal addresses, agent
   names, and the agents' short texts and progress. No terminal contents. Of a failed
   hook only its command and the last line of its error output cross (in `problem`); the
   other lines it printed stay on the Mac.
@@ -608,7 +619,7 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
 - `KelpieKitTests`: the `hc ls` parser with the fixture from 2.2 (6 spaces, tab numbers,
   names with spaces and dots), state derivation including unknown status words, protocol
   and framing (split and concatenated lines, oversized message, invalid JSON),
-  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, missing file), ordering,
+  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, `icon`, missing file), ordering,
   the changes worth a notification, the wording in both languages, the language in
   `hello`, `can` in `hello` and the messages `interrupt`, `stop_idle` and `restart`, `since` and `now`, the wording of a time span, `problem` in a `result` and
   the words for every kind of problem in both languages.

@@ -118,6 +118,7 @@ private struct SpaceEntryEditor: View {
     @State private var hidden: Bool
     /// "inherit", "yes" or "no".
     @State private var finished: String
+    @State private var icon: String
     @State private var problem: String?
 
     private let saved: SpacesConfig.Entry
@@ -147,6 +148,14 @@ private struct SpaceEntryEditor: View {
         _down = State(initialValue: entry.down ?? "")
         _hidden = State(initialValue: entry.hidden == true)
         _finished = State(initialValue: entry.notifyFinished.map { $0 ? "yes" : "no" } ?? "inherit")
+        _icon = State(initialValue: entry.icon ?? "")
+    }
+
+    /// Whether the entered name is a symbol this Mac can draw. The iPad decides for
+    /// itself; the two systems know almost the same symbols.
+    private var iconExists: Bool {
+        let name = edited.icon ?? ""
+        return SpacesConfig.isSymbolName(name) && NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
     }
 
     /// What the form would write.
@@ -159,7 +168,8 @@ private struct SpaceEntryEditor: View {
         }
         return SpacesConfig.Entry(
             agent: command, up: up, down: down, hidden: hidden,
-            notifyFinished: finished == "inherit" ? nil : finished == "yes"
+            notifyFinished: finished == "inherit" ? nil : finished == "yes",
+            icon: isDefaults ? nil : icon
         ).normalized
     }
 
@@ -243,6 +253,29 @@ private struct SpaceEntryEditor: View {
                 }
             }
             if !isDefaults {
+                Section {
+                    HStack {
+                        TextField("Symbol", text: $icon, prompt: Text(l.pick("z. B. shippingbox", "e.g. shippingbox")))
+                            .font(.body.monospaced())
+                        if iconExists, let name = edited.icon {
+                            Image(systemName: name).font(.title3).frame(width: 28)
+                        }
+                    }
+                    if edited.icon != nil, !iconExists {
+                        Text(l.pick(
+                            "Dieser Mac kennt kein SF Symbol mit diesem Namen.",
+                            "This Mac knows no SF Symbol of that name."
+                        ))
+                            .font(.callout).foregroundStyle(.red)
+                    }
+                } footer: {
+                    Text(l.pick(
+                        "Der Name eines SF Symbols, etwa globe, book oder shippingbox. Es erscheint auf der Taste des iPads, damit der Space auch an der Form zu erkennen ist.",
+                        "The name of an SF Symbol, such as globe, book or shippingbox. It appears on the iPad's button, so the space can be told by its shape too."
+                    ))
+                        .font(.callout).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 Section {
                     Toggle(l.pick("In Kelpie ausblenden", "Hide in Kelpie"), isOn: $hidden)
                 } footer: {
