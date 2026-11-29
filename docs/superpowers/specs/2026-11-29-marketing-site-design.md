@@ -14,7 +14,7 @@ carries the legal notice ("Impressum") that German law requires.
 - German and English, as two sets of static pages with a language switch. English is the
   start page, German lives under `de/`.
 - Handwritten HTML and one stylesheet in a new folder `site/`. No build step, no
-  JavaScript, no dependencies.
+  dependencies. The only JavaScript is the small script of the theme switch.
 - Published by a GitHub Actions workflow of its own. `docs/` (specification, findings,
   prototype) is not published.
 - The operator is a private person. The legal notice names Thorsten Rinne,
@@ -29,6 +29,7 @@ carries the legal notice ("Impressum") that German law requires.
 | `site/legal.html` | legal notice and privacy, English |
 | `site/de/impressum.html` | Impressum and Datenschutz, German |
 | `site/style.css` | the one stylesheet, used by all four pages |
+| `site/theme.js` | the theme switch, used by all four pages |
 | `site/images/` | `ipad.png`, `mac.png`, the app icon, the favicon |
 | `site/.nojekyll` | keeps Pages from running Jekyll |
 | `.github/workflows/pages.yml` | deploys `site/` |
@@ -41,7 +42,7 @@ relative, so the site works under the path `/Kelpie/` and from a local web serve
 
 Both languages have the same sections in the same order:
 
-1. Header: icon, name, language switch, link to the repository.
+1. Header: icon, name, language switch, theme switch, link to the repository.
 2. Hero: one sentence of benefit, a button "Download the Mac app" (releases page), a
    button "Source code" (repository), and below them the iPad screenshot.
 3. The four colors: gray off, green ready, orange working, red needs you; one sentence
@@ -59,22 +60,37 @@ The texts are taken from `README.md`; nothing is claimed that the README does no
 
 ## Look
 
-A light and a dark mode. The page follows the setting of the visitor's system
-(`prefers-color-scheme`); there is no switch on the page, because that would need
-JavaScript and a stored choice. `<meta name="color-scheme" content="light dark">` makes
-the browser's own surfaces (scroll bars, form controls) follow as well.
+A light and a dark mode, with a switch in the header of every page.
+
+- Without a choice the page follows the visitor's system (`prefers-color-scheme`).
+- The switch is one button that changes to the other mode. The choice is kept in
+  `localStorage` under the key `kelpie-theme` (`light` or `dark`) and applies to all four
+  pages. Nothing else is stored, and nothing is sent anywhere.
+- The chosen mode is the attribute `data-theme` on `<html>`. `theme.js` is loaded in
+  `<head>` without `defer`, so the attribute is set before the first paint and the page
+  does not flash in the wrong mode.
+- The button is a `<button>` with an `aria-label` in the page's language that names what
+  a press does ("Switch to light mode"), and `aria-pressed` is not used, because the
+  label already changes. It carries the attribute `hidden` in the HTML and the script
+  removes it, so without JavaScript there is no dead button and the page simply follows
+  the system.
+- If `localStorage` is not available (private mode, blocked), the switch still works for
+  the page that is open.
+- `color-scheme` is set in the stylesheet together with the colors, so the browser's own
+  surfaces (scroll bars, form controls) follow the chosen mode as well.
 
 - Dark: like the apps, background near `#121212`, light text.
 - Light: background near white, dark text.
 
-All colors are custom properties in `style.css`, set once for light and overridden in one
-`@media (prefers-color-scheme: dark)` block; no rule below that names a color directly.
+All colors are custom properties in `style.css`: set once for light, overridden for
+dark both in `@media (prefers-color-scheme: dark)` for `:root:not([data-theme="light"])`
+and for `:root[data-theme="dark"]`. No rule below that names a color directly.
 The four state colors are the only accents and keep their hue in both modes; in each mode
 text on them and text on the page background reaches a contrast of at least 4.5:1.
 
 The screenshots show the apps' dark interface in both modes. They stand in a frame with
 a border, so they do not look like a hole in the light page. `theme-color` is given once
-per mode.
+per mode, and the script sets it to the chosen mode.
 
 System font stack, no web fonts. Responsive down to phone width.
 `prefers-reduced-motion` switches off the one animation (the pulsing red tile). Each page
@@ -86,7 +102,8 @@ tags.
 `site/de/impressum.html` holds the "Angaben gemäß § 5 DDG" with name, address and
 e-mail, and a short "Datenschutz" section: the page itself sets no cookies, loads nothing
 from other servers and collects nothing; GitHub as the host processes IP addresses in
-its server logs. `site/legal.html` says the same in English. The text is not legal
+its server logs. It also says that the theme switch keeps the chosen mode in the
+browser's local storage, that this entry stays on the device, and how to remove it. `site/legal.html` says the same in English. The text is not legal
 advice and is for the operator to check.
 
 ## Deployment
@@ -104,6 +121,9 @@ to "GitHub Actions".
 
 - Serve `site/` locally with `python3 -m http.server` and look at all four pages at
   desktop and phone width, each in light and in dark mode.
+- Check the switch: it changes the mode, the choice survives a reload and a change of
+  page and language, and with JavaScript switched off the button is absent and the page
+  follows the system.
 - Check that every internal link and every image resolves.
 - No Swift code changes, so the Xcode builds are not affected.
 
