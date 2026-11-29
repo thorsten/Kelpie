@@ -1,58 +1,65 @@
-# Kelpie – Specification for Claude Code
+# Kelpie – Specification
 
 Two native apps that let an iPad start and stop the Herdr spaces of a Mac over a USB cable.
 
-This document is the brief for Claude Code: set up the project, build it, test it.
-Section 2 contains verified facts. Section 9 lists open points that you verify on the
-machine first instead of assuming them.
+This document describes what Kelpie does and why. It began as the brief the apps were
+built from; the section numbers are kept, because the code and `docs/findings.md` refer
+to them. `docs/findings.md` records how each fact in here was checked, and which were
+observed by the developer and which were reported by the user.
 
 ## 1. Goal and scope
 
 - A button grid on the iPad: one button per Herdr space, the color shows its state,
   one tap toggles it (start the agent, or shut it down cleanly).
-- Connection over the USB cable only (usbmux). The target Mac is not reachable over the
+- The iPad stands next to the Mac, on the cable. It is a status board and a switch
+  panel, not a remote control from another room.
+- Connection over the USB cable only (usbmux). The Mac need not be reachable over the
   network: no inbound access, no SSH, no Internet Sharing.
 - No third-party runtime dependencies: no Homebrew, no `iproxy`, no Python, no `jq`.
 - The Mac app doubles as the local control without an iPad (menu bar).
 
-Out of scope: control over Wi-Fi/Tailscale, several Macs at once, App Store release, Android.
+Out of scope: control over Wi-Fi/Tailscale, several Macs at once, App Store release,
+Android, showing an agent's terminal on the iPad, answering an agent's questions from
+the iPad.
 
-## 2. Verified facts (as of 2026-11-29)
+## 2. What Kelpie relies on
 
-### 2.1 Herdr app and `hc`
+### 2.1 Herdr and `hc`
 
-The Herdr Mac app runs on herdr-core; its CLI is `hc` (not `herdr`, which is the older
-TUI). Verified with `hc` 0.1.22. Relevant commands according to `hc --help`:
+The Herdr Mac app runs on herdr-core; its command line tool is `hc` (not `herdr`, which
+is the older TUI). Kelpie was built and checked against `hc` 0.1.22. It uses:
 
 | Command | Purpose |
 |---|---|
 | `hc ls --json` | list live terminals |
-| `hc get <t>` | details of one terminal including labels |
+| `hc get <t> --json` | details of one terminal: foreground process, full status record |
 | `hc send <t> <text>` | paste text and press enter |
 | `hc interrupt <t>` | press the stop key, report what happened |
 | `hc wait <t>` | wait until the program stops working |
-| `hc keys <t> <keys...>` | press named keys (`esc`, `ctrl+c`, `enter`) |
-| `hc kill <t>` | end the program (**do not use**, see 5.3) |
 | `hc events` | follow changes live |
-| `hc schema` | the API as JSON Schema |
-| `hc connect` | the API over stdin/stdout |
+
+It never uses `hc kill` or `hc rm` (see 5.3), nor `hc keys` or `hc read`.
 
 `--json` is the default when output is piped. Errors are JSON on stderr,
 `{"error":{"kind","message","hint"}}`, with exit codes 3 `not_found`, 9 `blocked`,
 10 `status_mismatch`, 11 `finished`.
 
-Behavior that the space logic depends on (details in `docs/findings.md`, point 1):
+Behavior that the space logic depends on:
 
 - `hc send` waits for a person's unfinished draft, up to 60 s after their last key;
   otherwise it types after about 3 s of quiet. A send takes seconds, not milliseconds.
 - `hc send` refuses a program whose status is `blocked` (exit code 9) unless `--force`.
   Kelpie never passes `--force`.
+- `hc send` called from inside one of hc's own terminals (`HC_TERMINAL_ID` set) wraps the
+  text in `<hc from="…">…</hc>`, which a shell cannot run.
 - `hc interrupt` returns `{key, outcome}`; outcome is `stopped`, `exited`,
   `still_working` or `unknown`.
 - `hc wait` returns `{ended, reason, status}`. A timeout (default 180 s) is not an error
   exit but `ended: false`.
 
-### 2.2 Shape of `hc ls --json` (shortened real output, use as test fixture)
+### 2.2 Shape of `hc ls --json`
+
+Shortened real output; the tests use it as their fixture.
 
 ```json
 {"hidden_finished":0,"terminals":[
@@ -70,19 +77,23 @@ Behavior that the space logic depends on (details in `docs/findings.md`, point 1
 What follows from it:
 
 - The space is in `where` as `"<space name> / <tab number>"`. Space names contain
-  spaces, dots and uppercase letters. Parse with the pattern `^(.*) / (\d+)$`.
-- Group by `where`, **not** by `cwd` (t14 and t1f show that the two differ).
-- `agent` is `"zsh"` for a free shell, otherwise the detected agent (`"claude-code"`).
+  spaces, dots and uppercase letters. The pattern is `^(.*) / (\d+)$`.
+- Terminals are grouped by `where`, **not** by `cwd` (t14 and t1f show that the two
+  differ). A terminal without a `where` of that form belongs to no space.
+- `agent` is `"zsh"` for a shell, otherwise the detected agent (`"claude-code"`). A shell
+  that runs a plain program (`sleep`, `vim`) is still listed as `"zsh"`.
 - `status` exists only for agents. The words are `idle`, `working`, `done`, `blocked`
   and `error`; `hc schema` types it as a free string, so other words are possible.
-  Observed: `idle` and `working`.
 - When an agent exits, the tab's `status` disappears and `agent` is `"zsh"` again.
+- `hc ls` prints only the status word. The agent's short text (`msg`), the reason it is
+  blocked (`kind`) and its `progress` are in `hc get --json`, in `status`. Claude Code
+  reports `msg` while a tool runs; at other times there may be none.
 - This is the shape of the `hc` command line only. The API type `Terminal` (`hc get
   --json`, `hc events`, `hc schema`) has `labels.where` instead of `where`, an object
   `status: {app, state, …}` instead of the string, and no `agent` field.
 - Addresses are not purely numeric (`t1b`, `t1f`).
 
-### 2.3 `hc get t1`
+### 2.3 Tabs are login shells
 
 ```
 t1 live, idle (turn 139)
@@ -94,54 +105,58 @@ t1 live, idle (turn 139)
   labels: herdr.seen=139 herdr.space=sp16a5… herdr.tab=tb361e… where=phpMyFAQ / 1
 ```
 
-- Every tab is a login shell (`/bin/zsh -l`); Claude is started **inside** that shell.
-- The app assigns terminals through the labels `herdr.space`/`herdr.tab` (internal IDs).
-  For that reason no new terminals are created with `hc run` (see 5.2).
+- Every tab is a login shell (`/bin/zsh -l`); the agent is started **inside** that shell.
+- The Herdr app assigns terminals through the labels `herdr.space`/`herdr.tab` (internal
+  IDs). For that reason Kelpie creates no terminals with `hc run`; it types into the
+  shells that are there.
 
-### 2.4 Starting the agent
+### 2.4 Starting and ending the agent
 
-The start command is `sandbox run claude` (Claude runs in the MaibornWolff Box).
-`sandbox` is reliably available only in the interactive login shell.
+The default start command is `sandbox run claude` (Claude runs in the MaibornWolff Box).
+`sandbox` is reliably available only in the interactive login shell, which is one more
+reason to type the command into the tab instead of running it elsewhere.
+
+`/exit` ends Claude Code, the shell returns to its prompt, the tab stays, and the Box
+shuts down with it. This also works when the agent's input field holds a draft.
 
 ### 2.5 USB channel
 
-Verified with `iproxy 8080:8080` and an HTTP server on the iPad: the Mac reaches a TCP
-port that an app on the iPad listens on, through usbmux. The direction is fixed: the Mac
-connects to the iPad, never the other way round.
+The Mac reaches a TCP port that an app on the iPad listens on, through usbmux. The
+direction is fixed: the Mac connects to the iPad, never the other way round. The
+connection arrives on the iPad's loopback interface, so the iPad app can bind there.
+A loopback listener triggers no Local Network prompt on the iPad.
 
 ### 2.6 Prototypes
 
-The folder `prototype/` holds three working references whose behavior the apps take over:
-`space` (zsh, space logic), `mac_bridge.py`, `ipad_server.py`. Where a prototype and this
-specification disagree, the specification wins.
+`docs/prototype/` holds the three scripts the apps replaced: `space` (zsh, the space
+logic), `mac_bridge.py` and `ipad_server.py`. They are kept for reference only.
 
 ## 3. Architecture
 
 ```
 iPad app (SwiftUI)                          Mac app (menu bar)
-  button grid                                 SpaceController  ── Process ──> hc
-  DeckListener (TCP, loopback, port 27042)    UsbmuxClient ── /var/run/usbmuxd
+  button grid                                 SpaceStore ── SpaceController ── Process ──> hc
+  DeckModel                                   DeckLink
+  DeckListener (TCP, loopback, port 27042)    UsbmuxTransport ── /var/run/usbmuxd
         ^                                           |
         +-------------- USB (usbmux) ---------------+
                  line-delimited JSON, bidirectional
 ```
 
-One Xcode project, three parts:
+One Xcode project, generated from `project.yml` with XcodeGen, and one local Swift
+package that holds all logic:
 
 | Part | Kind | Contents |
 |---|---|---|
-| `KelpieKit` | local Swift package | protocol types, framing, space model, parser for `hc ls` |
-| `KelpieMac` | macOS app, min. macOS 14 | menu bar app, `UsbmuxClient`, `HcClient`, `SpaceController` |
-| `KelpiePad` | iPadOS app, min. iPadOS 17 | button grid, `DeckListener` |
+| `KelpieKit` | package target, both platforms | `hc ls` parser, space model, protocol and framing, `spaces.json`, transport protocol with the TCP implementation, German wording |
+| `KelpieMacCore` | package target, macOS | `HcClient` and its implementations, `SpaceController`, hooks, `SpaceStore`, `DeckLink`, usbmux client |
+| `KelpiePadCore` | package target, both platforms | `DeckListener`, `DeckModel` |
+| `KelpieMac` | macOS app, macOS 14 or later | menu bar menu, settings, notifications |
+| `KelpiePad` | iPadOS app, iPadOS 17 or later | button grid |
 
-The package `KelpieKit` has more than one library target. Everything of an app that has
-no user interface lives in the package (`KelpieMacCore`: `HcClient`, `SpaceController`,
-configuration, status source, later `UsbmuxClient`), so `swift test` covers it and the
-integration test can connect both cores in one process. The app targets hold only the
-user interface. The scheme `KelpieMac` runs the package tests.
-
-Generate the project file with XcodeGen (`project.yml`) so it stays readable in the repo.
-Swift 6, strict concurrency, no third-party packages.
+Everything without a user interface lives in the package, so `swift test` covers it and
+the integration test can connect both cores in one process. Swift 6 language mode with
+strict concurrency, no third-party packages.
 
 ## 4. Protocol
 
@@ -165,8 +180,8 @@ iPad → Mac:
 {"type":"toggle","id":"<uuid>","space":"phpMyFAQ","force":false}
 ```
 
-The iPad answers the Mac's `hello` with its own. Without it the Mac could not know the
-iPad's version, and "both sides show a notice" below would not be possible.
+The iPad answers the Mac's `hello` with its own; otherwise the Mac could not know the
+iPad's version.
 
 Rules:
 
@@ -181,7 +196,8 @@ Rules:
   of an `error` is labelled „Fehler“ instead of „blockiert“; the color is the same.
 - The protocol version is 2. Version 1 had neither `blocked` nor the three agent fields.
 - The Mac sends `status` on every change, and at least every 2 s as a heartbeat.
-- The iPad counts as disconnected when no `status` arrived for 6 s.
+- The iPad counts as disconnected when no `status` arrived for 6 s, and at once when the
+  connection closes.
 - A `toggle` on a space in state `busy` or `blocked` without `force:true` is rejected
   with `ok:false`.
 - If `v` does not match, both sides show a version mismatch notice and toggle nothing:
@@ -189,31 +205,32 @@ Rules:
   also rejects a `toggle` that arrives before the iPad's `hello`.
 - A `result` with `ok:true` does not end the button's "…"; only the changed state in a
   later `status` does.
-- When the connection closes, the iPad shows "disconnected" at once, without waiting 6 s.
+- The `message` of a `result` is English; everything the user reads elsewhere is German.
 
 ## 5. Mac app
 
 ### 5.1 `HcClient`
 
-- Protocol `HcClient` with `listTerminals()`, `get(_:)`, `send(_:text:)`, `interrupt(_:)`, `wait(_:)`;
-  the real implementation uses `Process` with an argument array, **never** a shell line.
-- Path to `hc`: a setting, defaulting to the result of `command -v hc` in the user's
-  login shell (`/bin/zsh -lic`) on first launch, because an app started from the Finder
-  does not have the shell's `PATH`; show errors clearly.
+- The protocol `HcClient` has `listTerminals()`, `get(_:)`, `send(_:text:)`,
+  `interrupt(_:)` and `wait(_:)`. There is deliberately no `kill` and no `rm`.
+- `ProcessHcClient` runs `hc` through `Process` with an argument array, **never** a
+  shell line, and puts `--` before the terminal and the text.
+- The path to `hc` is a setting. On first launch it is the result of `command -v hc` in
+  the user's login shell (`/bin/zsh -lic`), because an app started from the Finder does
+  not have the shell's `PATH`. A wrong path is shown in the menu.
 - `hc wait` is called with `--timeout 30`. `HC_TERMINAL_ID` is removed from the
-  environment of every `hc` call. With it set, `hc send` wraps the text in
-  `<hc from="…">…</hc>`, which a shell cannot run (observed, see `docs/findings.md`).
-- A second implementation `FakeHcClient` for tests.
+  environment of every `hc` call (see 2.1).
+- `FakeHcClient` is the in-memory implementation the tests use.
 
 ### 5.2 Starting a space (`up`)
 
 1. If an agent already runs in the space (`agent != "zsh"`): do nothing, report success.
 2. Run the space's optional `up` hook (see 5.4).
 3. Determine the agent command; if it is `none`, stop here.
-4. The target is the free shell (`agent == "zsh"`) with the lowest tab number that sits
-   at its prompt. `hc ls` lists a shell that runs a program (`sleep`, `vim`) as `zsh`
-   too, so each candidate is checked with `hc get <t> --json`: it is at the prompt when
-   `foreground.pid == pid`. If there is none: error "no free shell tab".
+4. The target is the shell (`agent == "zsh"`) with the lowest tab number that sits at
+   its prompt. Because `hc ls` cannot tell (see 2.2), each candidate is checked with
+   `hc get <t> --json`: it is at the prompt when `foreground.pid == pid`. If there is
+   none: error "no free shell tab".
 5. `hc send <t> "<agent command>"`.
 
 ### 5.3 Stopping a space (`down`)
@@ -222,13 +239,20 @@ For every agent terminal of the space:
 
 1. If `status != "idle"`: `hc interrupt <t>`, then `hc wait <t>`. If the wait comes back
    with `ended: false`, stop with an error for this terminal and do not send `/exit`.
-2. `hc send <t> "/exit"`, without `--force`. If `hc` refuses (for example because the
-   agent is `blocked`), report its error message; the space stays as it is.
+2. `hc send <t> "/exit"`, without `--force`. If `hc` refuses, report its error message;
+   the space stays as it is.
 
-Afterwards run the optional `down` hook, but only if every agent of the space got its
+Afterwards the optional `down` hook runs, but only if every agent of the space got its
 `/exit`; the hook does not tear things down under an agent that could not be stopped.
-**`hc kill` and `hc rm` are never applied to
-shell tabs**: that would end the login shell and with it the tab in the space.
+
+Stopping a space whose agent waits for a permission works this way too (confirmed by
+the user with a real agent).
+
+**`hc kill` and `hc rm` are never used**: applied to a tab they would end the login
+shell and with it the tab in the space.
+
+A toggle is `up` when no agent runs in the space, else `down`. A second toggle for a
+space while one is under way is rejected.
 
 ### 5.4 Configuration
 
@@ -245,58 +269,63 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
 ```
 
 - Spaces without an entry still appear; the list always comes from `hc ls`.
+- A space's own entry wins over `defaults`. Without either, the agent command from the
+  app's settings applies, and if that is empty the built-in one.
+- `"agent": "none"` means the space has no agent; a toggle then only runs the hooks.
 - `"hidden": true` in a space's own entry keeps it out of the Mac menu and off the iPad;
   it then triggers no notifications either. Nothing changes in Herdr, and the space
   stays listed in the settings so it can be shown again. `defaults` cannot hide.
 - Hooks run through `/bin/zsh -lc` in the `cwd` of the tab with the lowest number.
   Only hooks from this file are ever executed, never text from the iPad.
-- Reload the file when it changes.
-- The file stays the only place the configuration lives; the settings window writes to
-  it. A save changes only the keys `agent`, `up`, `down` and `hidden` of the one entry being
+- A hook that fails (exit code other than 0, or no result within 300 s) fails the toggle.
+  A failed `up` hook starts no agent.
+- The file is read again whenever it changed on disk.
+- The file is the only place the configuration lives; the settings window writes to it.
+  A save changes only the keys `agent`, `up`, `down` and `hidden` of the one entry being
   edited: other entries and keys the app does not know are kept, an entry without values
   is removed. The file is rewritten with sorted keys, so hand-made formatting is lost.
   The app never overwrites a file it cannot read.
 - A file that exists but is not valid JSON of this shape is an error, not "no file":
   every toggle is rejected with the reason until the file is fixed, and the menu shows it.
-- A hook that fails (exit code other than 0, or no result within 300 s) fails the toggle.
-  A failed `up` hook starts no agent.
 
-### 5.5 `UsbmuxClient`
+### 5.5 usbmux client
 
-A direct client for the usbmuxd service of macOS, without `iproxy`:
+`UsbmuxTransport` is a direct client for the usbmuxd service of macOS, without `iproxy`:
 
-- Unix socket `/var/run/usbmuxd`.
+- Unix socket `/var/run/usbmuxd`, open to the normal user.
 - Messages: 16-byte header (length, version 1, type 8 = plist, tag; each UInt32 little
   endian), followed by an XML plist. `length` includes the 16 header bytes.
 - Request keys: `MessageType`, `ClientVersionString`, `ProgName`, `kLibUSBMuxVersion` (3).
-  Replies are `MessageType = "Result"` with `Number` and echo the request's tag.
+  Replies are `MessageType = "Result"` with `Number` and echo the request's tag. Not
+  every reply has a `MessageType` (`ListDevices` answers with only `DeviceList`).
 - `Listen` is answered with one `Result` (`Number == 0`); after that the socket delivers
   events. `Attached` carries a dict `Properties` with `DeviceID`, `SerialNumber` and
   `ConnectionType` (`"USB"` or `"Network"`). `Detached` carries `DeviceID` at the top level.
 - `Connect` goes over a **second, new socket** per connection; the `Listen` socket stays
   open for events. `Connect` with `DeviceID` and `PortNumber` (port in network byte order,
-  so 27042 is sent as 41577) turns that socket into the tunnel to the iPad when the result
+  so 27042 is sent as 41577) turns that socket into the stream to the iPad when the result
   is `Number == 0`. Result 3 = connection refused (iPad app not listening), 2 = bad device.
 
-These details are checked against the libusbmuxd source and against the usbmuxd of this
-Mac with no device attached (see `docs/findings.md`, 3a and 3a-live). Not every reply
-has a `MessageType` (`ListDevices` answers with only `DeviceList`).
+Behavior: for every attached USB device the Mac tries port 27042 and retries every 2 s.
+When the connection drops, it goes back to waiting. A device whose `ConnectionType` is
+not `"USB"` (Wi-Fi sync) is ignored. Result 2 drops the device until it is attached again.
 
-Behavior: for every attached device try port 27042, retry every 2 s on failure. When the
-connection drops, go back to waiting. USB devices only, no Wi-Fi sync: ignore every
-`Attached` whose `ConnectionType` is not `"USB"`.
-
-Wrap the transport in a protocol `DeckTransport`, with a second implementation over plain
-TCP on `127.0.0.1` for tests and the iPad simulator. The simulator shares the Mac's
-loopback interface, so the Mac app reaches the simulated iPad app at `127.0.0.1:27042`.
+The transport sits behind the protocol `DeckTransport`. A second implementation speaks
+plain TCP on `127.0.0.1` for the tests and the iPad simulator, which shares the Mac's
+loopback interface. In the app the simulator is only tried when switched on in the
+settings; a device on the cable comes first.
 
 ### 5.6 User interface
 
-- `MenuBarExtra`, no Dock icon. The icon shows connected/disconnected.
-- Menu: list of all spaces with their state and the agent's text, a click toggles (with a
-  confirmation on `busy` and `blocked`).
+- `MenuBarExtra`, no Dock icon. The icon is filled while an iPad is connected.
+- Menu: whether an iPad is connected, "n von m aktiv", then every space as
+  "<marker> <name> – <state>: <text>", the text cut to 60 characters. The marker is a
+  colored character (⚪️ off, 🟢 idle, 🟠 busy, 🔴 blocked); images in menu items did
+  not appear on screen. A click toggles, with a confirmation on `busy` and `blocked`.
+  Problems (no `hc`, failing `hc ls`, invalid `spaces.json`) are shown above the list.
 - Settings, tab "Allgemein": path to `hc`, agent command, launch at login
-  (`SMAppService`), notifications, the simulator switch.
+  (`SMAppService`), "Aktive Spaces zuerst anzeigen", notifications, the simulator
+  switch, and a line with version, git commit and copyright.
 - Notifications (`UserNotifications`), each with its own switch: when a space becomes
   `blocked` (on by default), and when a space goes from `busy` to `idle`, that is, its
   agent finished (off by default). Only a change between two consecutive lists counts;
@@ -306,88 +335,96 @@ loopback interface, so the Mac app reaches the simulated iPad app at `127.0.0.1:
   alle" (the entry `defaults`), every space of the current `hc ls`, and under "Nicht
   aktiv" the entries whose space is not in `hc ls` right now. Per entry: the agent
   (use the default, own command, or no agent), the `up` hook, the `down` hook, and
-  for a space the switch "In Kelpie ausblenden".
-  "Konfigurationsdatei öffnen" stays for editing by hand.
-- No App Sandbox (it calls `hc` and opens `/var/run/usbmuxd`), Hardened Runtime on.
+  for a space the switch "In Kelpie ausblenden". "Konfigurationsdatei öffnen" stays for
+  editing by hand.
+- No App Sandbox (the app runs `hc` and opens `/var/run/usbmuxd`), Hardened Runtime on.
 
 ### 5.7 Status source
 
-`hc ls --json` is the only source of the space list. Start by polling it every second;
-send `status` only on change.
+`hc ls --json` is the only source of the space list. It is polled, and `status` is sent
+only when the list changed.
 
-`hc ls` does not print an agent's `msg`, `kind` or `progress`. After each `hc ls`, the
-Mac therefore runs `hc get <t> --json` once per agent terminal (never for shells) and
-takes the three values from its `status`, but only if that `status.state` equals the
-status `hc ls` reported; otherwise the text would belong to another moment. A failing
-`hc get` costs only the text.
+After each `hc ls`, the Mac runs `hc get <t> --json` once per agent terminal (never for
+shells) to learn `msg`, `kind` and `progress` (see 2.2). It takes them only if the
+`status.state` of `hc get` equals the status `hc ls` reported; otherwise the text would
+belong to another moment. A failing `hc get` costs only the text.
 
-`hc events` (verified, see `docs/findings.md`, point 2) is used as a trigger, not as a
-data source: its first line is a snapshot, then come JSON-RPC notifications
-(`"method":"event"` with `params.type`, `params.terminal`, `params.seq`; `"heartbeat"`
-every 15 s). The event data is in the API shape and partial, and it has no `agent` field,
-so the space list is not rebuilt from it. Instead:
+`hc events` is used as a trigger, not as a data source: its first line is a snapshot,
+then come JSON-RPC notifications (`"method":"event"` with `params.type`,
+`params.terminal`, `params.seq`; `"heartbeat"` every 15 s). The event data is in the API
+shape and partial, and it has no `agent` field, so the space list is not rebuilt from it.
+Instead:
 
 - Every `event` line of type `created`, `finished`, `removed`, `lost`, `restarted`,
   `status` or `labels` triggers an immediate `hc ls --json` (coalesced, at most one
   running at a time). Other types and `heartbeat` trigger nothing.
 - While the event stream is alive (a line within the last 20 s), the poll interval is
-  5 s instead of 1 s. If `hc events` exits or goes silent, fall back to 1 s polling and
-  restart it after 5 s.
+  5 s; otherwise 1 s. If `hc events` exits or goes silent, it is restarted after 5 s.
+
+Before the list is shown or sent, hidden spaces are removed and, with "Aktive Spaces
+zuerst anzeigen", the rest is grouped by state (see section 6).
 
 ## 6. iPad app
 
 - `DeckListener`: `NWListener` on port 27042, **loopback only**. Exactly one connection;
   a new one replaces the old one.
 - Button grid with `LazyVGrid`, adaptive, for iPad mini in portrait and landscape.
-  Colors: gray `off`, green `idle`, orange `busy`, red `blocked`. Show the state as text
-  as well, not only as color. Above the state, in small type and at most two lines, the
-  agent's `msg`; for a blocked agent without `msg` a sentence derived from `kind`
-  („wartet auf eine Erlaubnis“, „wartet auf eine Antwort“, „wartet auf eine Anmeldung“).
+  Colors: gray `off`, green `idle`, orange `busy`, red `blocked`. The state is shown as
+  text as well, not only as color. Above the state, in small type and at most two lines,
+  the agent's `msg`; for a blocked agent without `msg` a sentence derived from `kind`
+  („wartet auf eine Erlaubnis“, „wartet auf eine Antwort“, „wartet auf eine Anmeldung“),
+  for an error „meldet einen Fehler“.
 - A tap sends `toggle`; the button shows "…" until the state changes or a `result` with
-  `ok:false` arrives (then show the error as a banner). Timeout 30 s.
+  `ok:false` arrives (then the error is shown as a banner). Timeout 30 s.
 - A tap on `busy` or `blocked` asks for confirmation and only then sends `force:true`.
 - A button pulses with a white border for 6 s when its space becomes `blocked` or goes
   from `busy` to `idle`. Changes that happened while disconnected do not count: the
   first `status` of a connection triggers nothing. Can be turned off in the menu. The
-  iPad derives this from consecutive `status` messages; the protocol is unchanged.
-- Header: connection state, Mac name from `hello`, "n of m active".
+  iPad derives this from consecutive `status` messages. There is no sound.
+- Header: connection state, Mac name from `hello`, "n von m aktiv".
 - Disconnected: buttons grayed out, last known state stays visible.
-- Keep the screen awake while connected (`isIdleTimerDisabled`), can be turned off.
+- The screen stays awake while connected (`isIdleTimerDisabled`); can be turned off.
 - Order: as delivered by the Mac. There the spaces are sorted alphabetically,
   case-insensitive, and with the setting "Aktive Spaces zuerst anzeigen" (on by default)
   grouped by state first: `blocked`, `busy`, `idle`, then `off`. Hidden spaces are not
   sent. The same list is the Mac menu. Buttons animate to their new place.
-- UI language is German (labels: „aus“, „bereit“, „arbeitet“, „blockiert“, „Mac verbunden“,
-  „Mac nicht verbunden“, „n von m aktiv“), dark mode by default.
+- The "…" menu holds the two switches and a line with version, git commit and copyright.
+- UI language is German (labels: „aus“, „bereit“, „arbeitet“, „blockiert“, „Fehler“,
+  „Mac verbunden“, „Mac nicht verbunden“, „n von m aktiv“), dark mode always.
 
 ## 7. Security
 
 - The iPad listener binds to loopback only and is not reachable over Wi-Fi.
 - The Mac toggles only spaces that occur in the current `hc ls`. Everything else: `ok:false`.
 - Text from the iPad never reaches a shell line. Only the configured agent command or
-  `/exit` is passed to `hc send`.
+  `/exit` is passed to `hc send`, and only hooks from `spaces.json` on the Mac are run.
+- Kelpie cannot end a program or remove a terminal: `HcClient` has no such call.
+- Kelpie never forces a send into a blocked program.
 - Messages over 64 KB and invalid JSON close the connection.
+- What crosses the cable: space names, states, terminal addresses, agent names, and the
+  agents' short texts. No terminal contents.
 
-## 8. Tests and build
+## 8. Tests, build and release
 
-Unit tests (`KelpieKit`, run with `swift test`):
+All tests are in the package and use Swift Testing. None calls the real `hc` or opens
+`/var/run/usbmuxd`.
 
-- Parser for `hc ls` with the fixture from 2.2: 6 spaces, correct tab numbers,
-  `phpMyFAQ` = `idle`, `maintenance-agent` = `off`, space names with spaces and dots.
-- State derivation `off`/`idle`/`busy`, including unknown `status` values (count as `busy`).
-- Framing: split and concatenated lines, oversized message, invalid JSON.
-- Configuration: defaults, overrides, `agent: none`, missing file.
-
-Tests of the space logic with `FakeHcClient`:
-
-- `up` picks the free shell with the lowest tab number and sends exactly the agent command.
-- `up` with a running agent sends nothing.
-- `down` on `idle` sends only `/exit`; on `busy` first `interrupt`, `wait`, then `/exit`.
-- No test path calls `kill` or `rm`.
-- `toggle` on an unknown space, and on `busy` without `force`, is rejected.
-
-Integration test: connect the Mac core and the iPad core over the TCP transport on
-`127.0.0.1`, run a `toggle`, check the status sequence and the disconnect detection.
+- `KelpieKitTests`: the `hc ls` parser with the fixture from 2.2 (6 spaces, tab numbers,
+  names with spaces and dots), state derivation including unknown status words, protocol
+  and framing (split and concatenated lines, oversized message, invalid JSON),
+  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, missing file), ordering,
+  the changes worth a notification, the German wording.
+- `KelpieMacCoreTests`: the space logic against `FakeHcClient` (`up` picks the lowest
+  free shell at its prompt and sends exactly the agent command; `down` on `idle` sends
+  only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and
+  `blocked` without `force` are rejected; no path can call `kill` or `rm`), hooks,
+  writing `spaces.json`, the event line parser, and the usbmux client against a fake
+  usbmuxd on a temporary socket.
+- `KelpiePadCoreTests`: `DeckModel` against an in-memory connection (pending toggles,
+  both deadlines, version mismatch, replaced connection, invalid input, flashing).
+- `KelpieIntegrationTests`: the Mac core and the iPad core connected over TCP on
+  `127.0.0.1` with a fake `hc`: a toggle from the iPad to `hc` and the status back,
+  `force`, disconnect detection and reconnecting.
 
 Build:
 
@@ -398,55 +435,42 @@ xcodebuild -scheme KelpieMac -destination 'platform=macOS' build test
 xcodebuild -scheme KelpiePad -destination 'generic/platform=iOS' build
 ```
 
-Signing: automatic, `DEVELOPMENT_TEAM` from a `Local.xcconfig` that is not checked in.
-Ask the user for the team ID and the bundle prefix. Install on the iPad with
-`xcrun devicectl device install app`.
+GitHub Actions runs the same on every push to `main` and on pull requests
+(`.github/workflows/ci.yml`), without signing.
 
-Acceptance on the device (together with the user, on a non-critical space such as `Voltopia`):
+Signing is automatic. `DEVELOPMENT_TEAM` and the bundle ID prefix come from
+`Config/Local.xcconfig`, which is not checked in; without it the Mac app is signed to
+run locally. Every build is stamped with its git commit (`Scripts/stamp-commit.sh`).
+
+- iPad: built for the device and installed with `xcrun devicectl device install app`.
+  The iPad needs Developer Mode and is registered in the developer account by the first
+  build. The app carries a development profile, which expires and then needs a reinstall.
+- Mac: `Scripts/release-mac.sh` builds Release, signs with Developer ID, has Apple
+  notarize the app and staples the ticket. Without notarization Gatekeeper rejects the
+  app on any Mac other than the one it was built on.
+
+Acceptance on the device, run with the user on the space `Voltopia` on 2026-11-29; all
+six passed:
 
 1. Plug in the iPad: both sides show "connected" within 5 s.
-2. All spaces of `hc ls` appear (14 on 2026-11-29), `phpMyFAQ` and `phpMyFAQ-4.1` green.
+2. All spaces of `hc ls` appear with the right colors.
 3. Tap `Voltopia`: the agent starts in the first tab, the button turns green.
 4. Tap again: the agent ends, the shell tab stays, the button turns gray.
 5. Pull the cable: the iPad shows "disconnected"; plug it back in: it reconnects by itself.
 6. Quit and relaunch the Mac app: the iPad reconnects without restarting the iPad app.
 
-## 9. Open points – clarify first
+## 9. Questions that were open, and their answers
 
-1. ~~Which `status` values exist besides `idle`?~~ Answered: `idle`, `working`, `done`,
-   `blocked`, `error` (see 2.2).
-2. ~~Format of `hc events`: is it usable as the push source for 5.7?~~ Answered: usable
-   as a trigger (see 5.7).
-3. ~~Do usbmux connections arrive on loopback on the iPad?~~ Answered: yes, verified on
-   the device. The listener stays bound to loopback.
-4. ~~Does a loopback `NWListener` trigger the Local Network prompt?~~ Answered: no prompt
-   appeared on the iPad (iPad mini, 2026-11-29). No usage description is set.
-5. ~~Does `/exit` end Claude Code cleanly inside the Box as well, and does the shell
-   return to the prompt? Does the Box shut down with it?~~ Answered: yes to all three
-   (reported by the user after the device acceptance).
-6. ~~Can you tell whether a `zsh` sits at the prompt or runs a foreground program?~~
-   Answered: not from `hc ls`, but from `hc get` (see 5.2, step 4). A plain program does
-   not change `agent`, so the rule from 2.2 holds.
-7. ~~If the agent's input field holds a draft, `/exit` is appended instead of executed.~~
-   Answered: stopping through Kelpie works with a draft in the input field too (tested by
-   the user). No `hc keys` step is added.
-8. ~~May a self-signed, non-notarized app launch on the target Mac?~~ Answered: the target
-   Mac is another machine, and Gatekeeper rejects the build there ("Unnotarized Developer
-   ID"). The Mac app is therefore built with `Scripts/release-mac.sh`: Release, Developer
-   ID signature, notarization, stapling. The notarized app runs on the target Mac (confirmed by the
-   user).
+The brief listed eight points to clarify before or while building. All are answered;
+`docs/findings.md` has the evidence.
 
-Record the results in `docs/findings.md` and adjust this specification wherever reality
-differs.
-
-## 10. Order of work
-
-1. Clarify open points 1 to 3.
-2. `KelpieKit` with tests.
-3. Mac core: `HcClient`, `SpaceController`, configuration, with tests. A menu bar app
-   that toggles locally. From here on the Mac app is usable on its own.
-4. iPad app against the TCP transport in the simulator.
-5. `UsbmuxClient`, then acceptance on the device.
-6. Launch at login, settings, icons, README.
-
-Build and test after every step; show steps 3 and 5 to the user for acceptance.
+| # | Question | Answer | Where it went |
+|---|---|---|---|
+| 1 | Which `status` values exist besides `idle`? | `idle`, `working`, `done`, `blocked`, `error`; a free string | 2.2, 4 |
+| 2 | Is `hc events` usable as the push source? | As a trigger for `hc ls`, not as a data source | 5.7 |
+| 3 | Do usbmux connections arrive on loopback on the iPad? | Yes | 2.5, 6 |
+| 4 | Does a loopback listener trigger the Local Network prompt? | No | 2.5 |
+| 5 | Does `/exit` end Claude Code cleanly in the Box, and does the Box shut down? | Yes to both | 2.4 |
+| 6 | Can a shell at the prompt be told from one that runs a program? | Not from `hc ls`, but from `hc get` | 5.2 |
+| 7 | Does `/exit` work when the input field holds a draft? | Yes; no key press is sent first | 2.4 |
+| 8 | May a non-notarized app launch on the target Mac? | No; the Mac app is notarized | 8 |
