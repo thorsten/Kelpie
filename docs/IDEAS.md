@@ -43,7 +43,6 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 | Extra buttons for configured commands | Named actions per space in `spaces.json` ("Run tests", "Restart containers"), run like hooks through `/bin/zsh -lc` on the Mac. The iPad sends the action's name, never a command. Turns the iPad into a small switch panel for the project. | M |
 | Groups | "Start everything for phpMyFAQ", "Shut everything down for the day". A group is a named list of spaces in the configuration; its button toggles them one after another and reports what did not stop. | M |
 | Stop all | One button with confirmation that sends `/exit` to every idle agent and leaves working ones alone, for the end of the day. | S |
-| Interrupt without stopping | Today a tap on an orange button interrupts and then exits. A second choice in the confirmation: interrupt only (`hc interrupt`), agent stays. | S |
 
 ## 4. The Mac app on its own
 
@@ -103,11 +102,11 @@ Listed so they are not forgotten, and so the reason they are not built stays wri
 The first small ones shipped: progress on the button, time in the current state and
 the menu bar icon with the overall state in 0.4.0, the tone on the iPad in 0.4.1, the
 reasons for a failed toggle in both languages in 0.4.2, the stop button on the Mac's
-notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4. Next in line,
-small and touching no line:
+notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4, interrupt
+without stopping in 0.4.5. Next in line, small and touching no line:
 
-1. Interrupt without stopping, as a second choice in the confirmation.
-2. Stop all: one button that sends `/exit` to every idle agent.
+1. Stop all: one button that sends `/exit` to every idle agent.
+2. `hc` version check: a notice for a version Kelpie was never tested with.
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the

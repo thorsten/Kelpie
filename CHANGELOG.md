@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.5 – 2026-11-29
+
+### Added
+
+- **Interrupt without stopping.** The question that comes before a working space is
+  stopped has a second choice, "Interrupt only", on the iPad and in the Mac menu. It
+  halts what the agent is doing and leaves the agent running, waiting for your next
+  input: no `/exit`, and the `down` hook does not run. With several agents in a space,
+  every one that works is interrupted; one that is idle or waits for you is not
+  touched. The choice is not offered for a space that waits for you, because an
+  interrupt would cancel the open question.
+
+Both apps changed, and the protocol version is still 2. On the iPad the choice needs
+both apps of 0.4.5: the iPad offers it only when the Mac says it can. In the Mac menu
+it needs only the Mac app of 0.4.5.
+
 ## 0.4.4 – 2026-11-29
 
 ### Added
