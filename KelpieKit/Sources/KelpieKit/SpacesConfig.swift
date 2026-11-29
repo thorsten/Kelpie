@@ -58,11 +58,19 @@ public struct SpacesConfig: Sendable, Equatable {
         public var icon: String?
         /// Named commands offered next to the space's button, in this order.
         public var actions: [SpaceAction]?
+        /// True keeps the space at the front of the list, whatever its state.
+        public var pinned: Bool?
+        /// The space's place among the others: lower numbers first, spaces without a
+        /// number after them by name.
+        public var order: Int?
 
         public init(
             agent: String? = nil, up: String? = nil, down: String? = nil, hidden: Bool? = nil,
-            notifyFinished: Bool? = nil, icon: String? = nil, actions: [SpaceAction]? = nil
+            notifyFinished: Bool? = nil, icon: String? = nil, actions: [SpaceAction]? = nil,
+            pinned: Bool? = nil, order: Int? = nil
         ) {
+            self.pinned = pinned
+            self.order = order
             self.actions = actions
             self.icon = icon
             self.agent = agent
@@ -90,13 +98,14 @@ public struct SpacesConfig: Sendable, Equatable {
             return Entry(
                 agent: clean(agent), up: clean(up), down: clean(down),
                 hidden: hidden == true ? true : nil, notifyFinished: notifyFinished,
-                icon: clean(icon), actions: kept.isEmpty ? nil : kept
+                icon: clean(icon), actions: kept.isEmpty ? nil : kept,
+                pinned: pinned == true ? true : nil, order: order
             )
         }
 
         public var isEmpty: Bool {
             agent == nil && up == nil && down == nil && hidden == nil && notifyFinished == nil
-                && icon == nil && actions == nil
+                && icon == nil && actions == nil && pinned == nil && order == nil
         }
     }
 
@@ -164,6 +173,17 @@ public struct SpacesConfig: Sendable, Equatable {
     /// entry counts; `defaults` cannot hide everything.
     public func isHidden(_ space: String) -> Bool {
         space != Self.defaultsKey && entries[space]?.hidden == true
+    }
+
+    /// Whether the space stays at the front of the list. Only a space's own entry
+    /// counts, as for `hidden`.
+    public func isPinned(_ space: String) -> Bool {
+        space != Self.defaultsKey && entries[space]?.pinned == true
+    }
+
+    /// The space's place among the others, from its own entry. Nil without one.
+    public func order(for space: String) -> Int? {
+        space == Self.defaultsKey ? nil : entries[space]?.order
     }
 
     /// Whether a text has the form of an SF Symbol's name: lower-case letters, digits

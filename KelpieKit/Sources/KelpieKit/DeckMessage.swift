@@ -81,14 +81,18 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     }
 
     /// What the Mac menu and the iPad show: without the hidden spaces and, if wanted,
-    /// with the active ones first (needs you, working, ready, then off). Within a group
-    /// the given order stays, which is alphabetical. `icon` gives each space the symbol
-    /// from the configuration.
+    /// with the active ones first (needs you, working, ready, then off). Pinned spaces
+    /// come before all others and are not moved by their state. Within the pinned ones,
+    /// and within a group of the others, a space with a lower `order` comes first; those
+    /// without one follow in the given order, which is alphabetical. `icon` gives each
+    /// space the symbol from the configuration.
     public static func arranged(
         _ spaces: [SpaceStatus], hidden: (String) -> Bool = { _ in false }, activeFirst: Bool,
         icon: (String) -> String? = { _ in nil },
         actions: (String) -> [String] = { _ in [] },
-        typed: (String) -> [String] = { _ in [] }
+        typed: (String) -> [String] = { _ in [] },
+        pinned: (String) -> Bool = { _ in false },
+        order: (String) -> Int? = { _ in nil }
     ) -> [SpaceStatus] {
         let visible = spaces.filter { !hidden($0.space) }.map { space in
             var space = space
@@ -99,7 +103,6 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
             space.typed = inTab.isEmpty ? nil : inTab
             return space
         }
-        guard activeFirst else { return visible }
         func rank(_ state: SpaceState) -> Int {
             switch state {
             case .blocked: 0
@@ -108,9 +111,17 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
             case .off: 3
             }
         }
-        return visible.enumerated()
-            .sorted { (rank($0.element.state), $0.offset) < (rank($1.element.state), $1.offset) }
-            .map(\.element)
+        // Pinned or not, then the state where it counts, then the own order, then the name.
+        let keyed = visible.enumerated().map { offset, space -> (key: (Int, Int, Int, Int), space: SpaceStatus) in
+            let isPinned = pinned(space.space)
+            return ((
+                isPinned ? 0 : 1,
+                activeFirst && !isPinned ? rank(space.state) : 0,
+                order(space.space) ?? Int.max,
+                offset
+            ), space)
+        }
+        return keyed.sorted { $0.key < $1.key }.map(\.space)
     }
 
     /// What a list as a whole asks for, for the Mac's menu bar icon: `blocked` when a

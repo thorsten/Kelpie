@@ -191,6 +191,28 @@ import Testing
     }
 }
 
+@Suite struct SpaceOrderFileTests {
+    let url = FileManager.default.temporaryDirectory
+        .appending(path: "kelpie-\(UUID().uuidString)/spaces.json")
+
+    @Test func writesAndRemovesPinnedAndOrder() throws {
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let file = SpacesConfigFile(url: url)
+        try file.setEntry(.init(pinned: true, order: 2), for: "A")
+        #expect(try file.current().isPinned("A"))
+        #expect(try file.current().order(for: "A") == 2)
+        let text = String(decoding: try Data(contentsOf: url), as: UTF8.self)
+        #expect(text.contains(#""order" : 2"#) && text.contains(#""pinned" : true"#))
+
+        try file.setEntry(.init(pinned: false, order: 0), for: "A")
+        #expect(try file.current().isPinned("A") == false)
+        #expect(try file.current().order(for: "A") == 0)
+        // Nothing left: the entry goes.
+        try file.setEntry(.init(), for: "A")
+        #expect(try file.current().entries["A"] == nil)
+    }
+}
+
 @Suite struct SpaceActionFileTests {
     let url = FileManager.default.temporaryDirectory
         .appending(path: "kelpie-\(UUID().uuidString)/spaces.json")

@@ -420,6 +420,11 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   that cannot be a symbol's name (anything but lower-case letters, digits and dots, or
   more than 64 characters) is ignored, and so is `icon` in `defaults`. Whether the
   symbol exists is decided by the device that draws it; an unknown one shows nothing.
+- `"pinned": true` in a space's own entry keeps it at the front of the Mac menu and the
+  iPad's grid, whatever its state. `"order"` in a space's own entry is a whole number,
+  its place among the others: lower first, and spaces without one after them by name
+  (see section 6 for how the two work with "Aktive Spaces zuerst anzeigen"). Both are
+  ignored in `defaults`. Anything but a whole number for `order` makes the file invalid.
 - `"actions"` is a list of named commands, each with `name` and `run`, in the order to
   show them (see 5.3). A space has the actions of `defaults` and then its own; an own
   action replaces the one of `defaults` with the same name, in its place. Names and
@@ -435,7 +440,7 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   each line cut to 200 characters) and shows them in its menu (see 5.6).
 - The file is read again whenever it changed on disk.
 - The file is the only place the configuration lives; the settings window writes to it.
-  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon` and `actions` of the one entry being
+  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon`, `actions`, `pinned` and `order` of the one entry being
   edited: other entries and keys the app does not know are kept, an entry without values
   is removed. The file is rewritten with sorted keys, so hand-made formatting is lost.
   The app never overwrites a file it cannot read.
@@ -557,9 +562,11 @@ settings; a device on the cable comes first.
   alle" (the entry `defaults`), every space of the current `hc ls`, and under "Nicht
   aktiv" the entries whose space is not in `hc ls` right now. Per entry: the agent
   (use the default, own command, or no agent), the `up` hook, the `down` hook, whether
-  to notify when the agent finishes (default, yes, no), and for a space its symbol
-  (with a preview, and a hint when this Mac knows no symbol of that name) and the switch
-  "In Kelpie ausblenden". The Mac menu does not show the symbol, because images in its
+  to notify when the agent finishes (default, yes, no), its actions (name, command and
+  "im Tab" per line), and for a space its symbol
+  (with a preview, and a hint when this Mac knows no symbol of that name), "Vorn
+  anpinnen" with the field "Platz" for its `order`, and the switch
+  "In Kelpie ausblenden". A pinned space has a pin in the list. The Mac menu does not show the symbol, because images in its
   items do not appear (see above). "Konfigurationsdatei öffnen" stays for
   editing by hand.
 - No App Sandbox (the app runs `hc` and opens `/var/run/usbmuxd`), Hardened Runtime on.
@@ -666,7 +673,11 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   foreground.
 - Order: as delivered by the Mac. There the spaces are sorted alphabetically,
   case-insensitive, and with the setting "Aktive Spaces zuerst anzeigen" (on by default)
-  grouped by state first: `blocked`, `busy`, `idle`, then `off`. Hidden spaces are not
+  grouped by state first: `blocked`, `busy`, `idle`, then `off`. From 0.5.2 a space can
+  be pinned and given a place (see 5.4): pinned spaces come before all others and are
+  not grouped by state, so they keep their spot; among the pinned ones, and within a
+  state group of the others (or the whole rest when the setting is off), a lower `order`
+  comes first and spaces without one follow by name. Hidden spaces are not
   sent. The same list is the Mac menu. Buttons animate to their new place.
 - The app warns before its development profile expires (see section 8). It reads the
   expiry date from its own `embedded.mobileprovision` and shows a notice above the grid
@@ -723,7 +734,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
 - `KelpieKitTests`: the `hc ls` parser with the fixture from 2.2 (6 spaces, tab numbers,
   names with spaces and dots), state derivation including unknown status words, protocol
   and framing (split and concatenated lines, oversized message, invalid JSON),
-  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, `icon`, `actions`, missing file), ordering,
+  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, `icon`, `actions`, `pinned`, `order`, missing file), ordering
+  (by state, pinned first, own order),
   `actions` and `running` in `status` and the message `action`,
   the changes worth a notification, the wording in both languages, the language in
   `hello`, `can` in `hello` and the messages `interrupt`, `stop_idle` and `restart`, `since` and `now`, the wording of a time span, `problem` in a `result` and

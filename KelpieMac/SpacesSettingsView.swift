@@ -45,7 +45,10 @@ struct SpacesSettingsView: View {
                     .tag(SpacesConfig.defaultsKey)
                 Section("Spaces") {
                     ForEach(live, id: \.self) { name in
-                        row(name, configured: config.entries[name] != nil, hidden: config.isHidden(name))
+                        row(
+                            name, configured: config.entries[name] != nil, hidden: config.isHidden(name),
+                            pinned: config.isPinned(name)
+                        )
                     }
                 }
                 if !stale.isEmpty {
@@ -77,7 +80,7 @@ struct SpacesSettingsView: View {
         }
     }
 
-    private func row(_ name: String, configured: Bool, hidden: Bool) -> some View {
+    private func row(_ name: String, configured: Bool, hidden: Bool, pinned: Bool = false) -> some View {
         HStack {
             Text(name).lineLimit(1).truncationMode(.middle)
                 .foregroundStyle(hidden ? .secondary : .primary)
@@ -86,6 +89,10 @@ struct SpacesSettingsView: View {
                 Image(systemName: "eye.slash")
                     .foregroundStyle(.secondary)
                     .help(l.pick("Ausgeblendet", "Hidden"))
+            } else if pinned {
+                Image(systemName: "pin")
+                    .foregroundStyle(.secondary)
+                    .help(l.pick("Angepinnt", "Pinned"))
             } else if configured {
                 Image(systemName: "slider.horizontal.3")
                     .foregroundStyle(.secondary)
@@ -128,6 +135,9 @@ private struct SpaceEntryEditor: View {
     @State private var finished: String
     @State private var icon: String
     @State private var actions: [ActionRow]
+    @State private var pinned: Bool
+    /// The place as typed; empty for none.
+    @State private var order: String
     @State private var problem: String?
 
     private let saved: SpacesConfig.Entry
@@ -158,6 +168,8 @@ private struct SpaceEntryEditor: View {
         _hidden = State(initialValue: entry.hidden == true)
         _finished = State(initialValue: entry.notifyFinished.map { $0 ? "yes" : "no" } ?? "inherit")
         _icon = State(initialValue: entry.icon ?? "")
+        _pinned = State(initialValue: entry.pinned == true)
+        _order = State(initialValue: entry.order.map(String.init) ?? "")
         _actions = State(initialValue: (entry.actions ?? []).map { ActionRow(name: $0.name, run: $0.run, tab: $0.isTyped) })
     }
 
@@ -173,6 +185,10 @@ private struct SpaceEntryEditor: View {
         return SpacesConfig.isSymbolName(name) && NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
     }
 
+    private var orderText: String { order.trimmingCharacters(in: .whitespaces) }
+    /// True when something other than a whole number stands in the field.
+    private var orderInvalid: Bool { !orderText.isEmpty && Int(orderText) == nil }
+
     /// What the form would write.
     private var edited: SpacesConfig.Entry {
         let command: String?
@@ -185,7 +201,8 @@ private struct SpaceEntryEditor: View {
             agent: command, up: up, down: down, hidden: hidden,
             notifyFinished: finished == "inherit" ? nil : finished == "yes",
             icon: isDefaults ? nil : icon,
-            actions: actions.map { SpaceAction(name: $0.name, run: $0.run, tab: $0.tab ? true : nil) }
+            actions: actions.map { SpaceAction(name: $0.name, run: $0.run, tab: $0.tab ? true : nil) },
+            pinned: isDefaults ? nil : pinned, order: isDefaults ? nil : Int(orderText)
         ).normalized
     }
 
@@ -335,6 +352,24 @@ private struct SpaceEntryEditor: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Section {
+                    Toggle(l.pick("Vorn anpinnen", "Pin to the front"), isOn: $pinned)
+                    TextField(l.pick("Platz", "Place"), text: $order, prompt: Text(l.pick("nach Name", "by name")))
+                        .frame(maxWidth: 220)
+                    if orderInvalid {
+                        Text(l.pick("Bitte eine ganze Zahl eintragen oder das Feld leer lassen.", "Please enter a whole number or leave the field empty."))
+                            .font(.callout).foregroundStyle(.red)
+                    }
+                } header: {
+                    Text(l.pick("Reihenfolge", "Order"))
+                } footer: {
+                    Text(l.pick(
+                        "Angepinnte Spaces stehen im Menü und auf dem iPad immer vorn und wandern nicht mit ihrem Zustand. Der Platz ist eine Zahl: kleinere zuerst, Spaces ohne Zahl folgen nach Name. Mit „Aktive Spaces zuerst“ gilt der Platz innerhalb eines Zustands.",
+                        "Pinned spaces always come first in the menu and on the iPad and do not move with their state. The place is a number: lower ones first, spaces without a number follow by name. With “Show active spaces first” the place counts within a state."
+                    ))
+                        .font(.callout).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Section {
                     Toggle(l.pick("In Kelpie ausblenden", "Hide in Kelpie"), isOn: $hidden)
                 } footer: {
                     Text(l.pick(
@@ -360,7 +395,7 @@ private struct SpaceEntryEditor: View {
                         }
                     }
                     .keyboardShortcut("s")
-                    .disabled(edited == saved || customAgentMissing)
+                    .disabled(edited == saved || customAgentMissing || orderInvalid)
                 }
             }
         }
