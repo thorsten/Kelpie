@@ -46,6 +46,7 @@ public final class DeckModel {
     /// connected is not news.
     @ObservationIgnored private var hasStatusOnThisConnection = false
     @ObservationIgnored private let wallClock: @MainActor () -> Date
+    @ObservationIgnored private let onEvents: @MainActor ([SpaceEvent]) -> Void
     /// How far the Mac's clock is ahead of this device's, from the latest `status`.
     /// Nil when the Mac sent no time. Not observed: it wobbles with every heartbeat.
     @ObservationIgnored private var macClockAhead: TimeInterval?
@@ -57,8 +58,10 @@ public final class DeckModel {
         flashDuration: Duration = .seconds(6),
         language: Language = .system,
         rememberLanguage: @escaping @MainActor (Language) -> Void = { _ in },
-        wallClock: @escaping @MainActor () -> Date = { Date() }
+        wallClock: @escaping @MainActor () -> Date = { Date() },
+        onEvents: @escaping @MainActor ([SpaceEvent]) -> Void = { _ in }
     ) {
+        self.onEvents = onEvents
         self.wallClock = wallClock
         self.language = language
         self.rememberLanguage = rememberLanguage
@@ -120,10 +123,13 @@ public final class DeckModel {
         case let .status(newSpaces, macNow):
             macClockAhead = macNow.map { TimeInterval($0) - wallClock().timeIntervalSince1970 }
             if hasStatusOnThisConnection {
-                for event in SpaceEvent.events(from: spaces, to: newSpaces) {
+                let events = SpaceEvent.events(from: spaces, to: newSpaces)
+                for event in events {
                     flashing[event.space.space] = event.kind
                     flashDeadlines[event.space.space] = .now + flashDuration
                 }
+                // For the sound; called once per `status`, however many spaces changed.
+                if !events.isEmpty { onEvents(events) }
             }
             hasStatusOnThisConnection = true
             spaces = newSpaces

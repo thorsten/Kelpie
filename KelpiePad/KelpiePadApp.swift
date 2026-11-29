@@ -10,7 +10,14 @@ final class PadApp {
     let deck = DeckModel(
         deviceName: UIDevice.current.name,
         language: Language(setting: UserDefaults.standard.string(forKey: "language")),
-        rememberLanguage: { UserDefaults.standard.set($0.rawValue, forKey: "language") }
+        rememberLanguage: { UserDefaults.standard.set($0.rawValue, forKey: "language") },
+        // One tone per status, also when several spaces start to need you at once.
+        onEvents: { events in
+            if UserDefaults.standard.bool(forKey: "soundNeedsYou"),
+               events.contains(where: { $0.kind == .needsYou }) {
+                ChimePlayer.shared.play()
+            }
+        }
     )
     /// Why the listener could not start, in the system's words; without the listener
     /// the Mac cannot reach this app.

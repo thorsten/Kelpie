@@ -265,6 +265,40 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(model.secondsInState(blocked, at: padNow) == nil)
     }
 
+    @Test func reportsWhatHappenedOncePerStatus() async {
+        var reported: [[SpaceEvent.Kind]] = []
+        let model = DeckModel(
+            deviceName: "iPad mini", language: .de, onEvents: { reported.append($0.map(\.kind)) }
+        )
+        let mac = FakeMac()
+        model.accept(mac)
+        mac.say(.hello(version: DeckProtocol.version, host: "Mac mini"))
+        // What is blocked when the connection starts is not news.
+        mac.say(.status(spaces: [space("A", .blocked), space("B", .busy), space("C", .busy)]))
+        await eventually("connected") { model.isConnected }
+        #expect(reported.isEmpty)
+
+        // Two spaces at once: one report. The same list again: none.
+        mac.say(.status(spaces: [space("A", .blocked), space("B", .blocked), space("C", .blocked)]))
+        mac.say(.status(spaces: [space("A", .blocked), space("B", .blocked), space("C", .blocked)]))
+        mac.say(.status(spaces: [space("A", .blocked), space("B", .blocked), space("C", .idle)]))
+        await eventually("C idle") { model.spaces.last?.state == .idle }
+        #expect(reported == [[.needsYou, .needsYou]])
+    }
+
+    @Test func theChimeIsAValidWavFile() {
+        let wav = Chime.wav()
+        let samples = Chime.samples()
+        #expect(String(decoding: wav.prefix(4), as: UTF8.self) == "RIFF")
+        #expect(String(decoding: wav[8..<16], as: UTF8.self) == "WAVEfmt ")
+        #expect(String(decoding: wav[36..<40], as: UTF8.self) == "data")
+        #expect(wav.count == 44 + samples.count * 2)
+        // Under half a second, never clipping, silent at the very start.
+        #expect(samples.count < Chime.sampleRate / 2)
+        #expect(samples.allSatisfy { abs($0) <= 0.6 })
+        #expect(samples.first == 0)
+    }
+
     @Test func unknownMessagesAreIgnored() async {
         await connect()
         mac.sayRaw(#"{"type":"future","x":1}"# + "\n")

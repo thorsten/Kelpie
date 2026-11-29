@@ -377,7 +377,8 @@ shells) to learn `msg`, `kind` and `progress` (see 2.2). It takes them only if t
 `status.state` of `hc get` equals the status `hc ls` reported; otherwise the text would
 belong to another moment. A failing `hc get` costs only the text.
 
-`hc` does not say since when a terminal has its status. The Mac therefore stamps each
+`hc get` has the time an agent's status word last changed (`status_ms`, see
+`docs/findings.md`); Kelpie does not use it yet. The Mac stamps each
 space with the time of the `hc ls` that first showed it in its current state, and sends
 that as `since` (see section 4). Only the space's state counts, not a new `msg`. The
 spaces of the first list after the app's start have no time, because the change was not
@@ -420,7 +421,13 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 - A button pulses with a white border for 6 s when its space becomes `blocked` or goes
   from `busy` to `idle`. Changes that happened while disconnected do not count: the
   first `status` of a connection triggers nothing. Can be turned off in the menu. The
-  iPad derives this from consecutive `status` messages. There is no sound.
+  iPad derives this from consecutive `status` messages.
+- A short tone of two notes when a space becomes `blocked`, by the same rule as the
+  pulse: one tone per `status`, however many spaces changed, and none for the first
+  `status` of a connection. Off by default, switched on in the menu; switching it on
+  plays the tone once. The tone is computed in the app (no sound file), follows the
+  iPad's silent mode and does not stop other audio. There is no tone when an agent
+  finishes.
 - Header: connection state, Mac name from `hello`, "n von m aktiv".
 - Disconnected: buttons grayed out, last known state stays visible.
 - The screen stays awake while connected (`isIdleTimerDisabled`); can be turned off.
@@ -428,7 +435,7 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   case-insensitive, and with the setting "Aktive Spaces zuerst anzeigen" (on by default)
   grouped by state first: `blocked`, `busy`, `idle`, then `off`. Hidden spaces are not
   sent. The same list is the Mac menu. Buttons animate to their new place.
-- The "…" menu holds the two switches and a line with version, git commit and copyright.
+- The "…" menu holds the three switches and a line with version, git commit and copyright.
 - The language is the one the Mac sent in `hello`. The iPad remembers it; before its
   first connection it uses the system language, by the same rule as the Mac. There is
   no language switch on the iPad itself. German labels: „aus“, „bereit“, „arbeitet“,
@@ -467,7 +474,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   the usbmux client against a fake usbmuxd on a temporary socket.
 - `KelpiePadCoreTests`: `DeckModel` against an in-memory connection (pending toggles,
   both deadlines, version mismatch, replaced connection, invalid input, flashing, the
-  time in a state with a clock that differs from the Mac's).
+  time in a state with a clock that differs from the Mac's, what is reported for the
+  tone, the tone as a WAV file).
 - `KelpieIntegrationTests`: the Mac core and the iPad core connected over TCP on
   `127.0.0.1` with a fake `hc`: a toggle from the iPad to `hc` and the status back,
   `force`, disconnect detection and reconnecting.

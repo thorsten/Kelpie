@@ -19,6 +19,7 @@ struct DeckView: View {
     let listenerProblem: String?
     @AppStorage("keepAwake") private var keepAwake = true
     @AppStorage("flashButtons") private var flashButtons = true
+    @AppStorage("soundNeedsYou") private var soundNeedsYou = false
     @State private var confirming: SpaceStatus?
     private var l: Language { deck.language }
 
@@ -65,6 +66,8 @@ struct DeckView: View {
         }
         .onChange(of: deck.isConnected, initial: true) { applyIdleTimer() }
         .onChange(of: keepAwake) { applyIdleTimer() }
+        // Switching it on plays the tone once, so you know what to listen for.
+        .onChange(of: soundNeedsYou) { if soundNeedsYou { ChimePlayer.shared.play() } }
     }
 
     /// Version and copyright as built into the app's Info.plist.
@@ -100,6 +103,7 @@ struct DeckView: View {
             Menu {
                 Toggle(l.pick("Bildschirm anlassen, solange verbunden", "Keep the screen on while connected"), isOn: $keepAwake)
                 Toggle(l.pick("Tasten aufleuchten lassen, wenn sich etwas tut", "Let buttons pulse when something happens"), isOn: $flashButtons)
+                Toggle(l.pick("Ton, wenn ein Space dich braucht", "Sound when a space needs you"), isOn: $soundNeedsYou)
                 Section {
                     Text(appInfo)
                 }
