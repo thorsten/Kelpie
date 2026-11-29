@@ -7,7 +7,9 @@ cable.
 
 The iPad shows one button per space. The color is the state: gray for off, green for an
 idle agent, orange for a working one, red for one that waits for you (a permission, a
-question). Under the name the agent says in a few words what it is doing. When a space
+question). Under the name the agent says in a few words what it is doing, a bar shows
+its progress if it reports one, and next to the state stands for how long the space has
+been in it. When a space
 starts to need you, the Mac shows a notification and the button on the iPad pulses. A tap starts the agent in the space's first free
 shell tab, or shuts it down cleanly with `/exit`. The Mac app sits in the menu bar and
 does the same without an iPad.

@@ -20,9 +20,6 @@ These need no new data source; the Mac already has the information.
 
 | Idea | What it gives you | Effort |
 |---|---|---|
-| Progress on the button | `progress` (0 to 100) already crosses the cable but the iPad does not draw it. A thin bar at the bottom of the button. | S |
-| Time in the current state | "blocked for 4 min", "working for 12 min". Shows at a glance which red button has waited longest. The Mac stamps the time of each change and sends it along. | S |
-| Menu bar icon shows the overall state | Today the icon only tells whether an iPad is connected. It could turn red when a space needs you and orange while something works, so the Mac is useful without the iPad in view. | S |
 | Several agents per space | A space with two agents shows only its leading one. A long press could open a sheet listing every agent with its status and text. | M |
 | Why a toggle failed, in the user's language | A `result` message is always English and comes straight from `hc`. Map the known error kinds (`blocked`, `not_found`, no free shell tab, failed hook) to texts in both languages. | S |
 | Hook output | When an `up` or `down` hook fails, only the failure is reported. Keep the last lines of its output and show them in the Mac menu. | S |
@@ -107,11 +104,12 @@ Listed so they are not forgotten, and so the reason they are not built stays wri
 
 ## Where to start
 
-Three small ones that pay off daily and touch no line:
+The first three small ones (progress on the button, time in the current state, menu bar
+icon with the overall state) shipped with 0.4.0. Next in line, small and touching no
+line:
 
-1. Progress on the button and time in the current state (both are display only).
-2. Menu bar icon that shows the overall state.
-3. Optional sound on the iPad when a space needs you.
+1. Optional sound on the iPad when a space needs you.
+2. Why a toggle failed, in the user's language.
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the

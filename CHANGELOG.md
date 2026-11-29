@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.0 – 2026-11-29
+
+### Added
+
+- **Progress on the button.** When an agent reports how far it is, the iPad draws it as
+  a thin bar along the bottom edge of the space's button.
+- **Time in the current state.** Next to the state the iPad says for how long the space
+  has been in it: "blocked · 4 min", "working · 1 h 5 min". With several red buttons you
+  see which has waited longest. `hc` does not know these times, so the Mac app notes
+  each change itself: a space shows a time from its first change after the Mac app was
+  started, not before, and never while it is off.
+- **The menu bar icon shows the overall state.** It is red when a space needs you and
+  orange while one works; otherwise it looks as before. Filled still means that an iPad
+  is connected. Hidden spaces do not count.
+
+Both apps changed, and they stay compatible: the protocol version is still 2. An iPad
+app of 0.3.x works with the new Mac app and shows no times; the progress bar and the
+times need the iPad app of 0.4.0, the times also the Mac app of 0.4.0.
+
 ## 0.3.2 – 2026-11-29
 
 ### Fixed
