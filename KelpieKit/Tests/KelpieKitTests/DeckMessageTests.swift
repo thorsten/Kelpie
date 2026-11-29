@@ -56,6 +56,27 @@ import Testing
         #expect(space([]).detail == nil)
     }
 
+    @Test func wordingForBlockedAndError() {
+        func space(_ state: SpaceState, _ status: String, msg: String? = nil, kind: String? = nil) -> SpaceStatus {
+            SpaceStatus(space: "A", state: state, terminals: 1, agents: [
+                AgentStatus(address: "t", agent: "claude-code", status: status, msg: msg, kind: kind),
+            ])
+        }
+        #expect(space(.blocked, "blocked", kind: "permission").stateLabel == "blockiert")
+        #expect(space(.blocked, "blocked", kind: "permission").hint == "wartet auf eine Erlaubnis")
+        #expect(space(.blocked, "blocked", kind: "question").hint == "wartet auf eine Antwort")
+        #expect(space(.blocked, "blocked", kind: "auth").hint == "wartet auf eine Anmeldung")
+        #expect(space(.blocked, "blocked").hint == "wartet auf dich")
+        #expect(space(.blocked, "blocked", msg: "May I?").hint == "May I?")
+        #expect(space(.blocked, "error").stateLabel == "Fehler")
+        #expect(space(.blocked, "error").hint == "meldet einen Fehler")
+        #expect(space(.blocked, "error", msg: "API overloaded").hint == "API overloaded")
+        #expect(space(.blocked, "error").stopQuestion.title == "A meldet einen Fehler.")
+        #expect(space(.busy, "working").stateLabel == "arbeitet")
+        #expect(space(.busy, "working").hint == nil)
+        #expect(space(.busy, "working").stopQuestion.title == "A arbeitet noch.")
+    }
+
     @Test func theVersionIsTwo() {
         #expect(DeckProtocol.version == 2)
         #expect(String(decoding: DeckCodec.encode(.hello(version: DeckProtocol.version, host: "m")), as: UTF8.self)

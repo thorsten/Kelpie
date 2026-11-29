@@ -46,11 +46,16 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
 
     public var id: String { space }
 
-    /// The agent the space's state comes from: a blocked one first, else the first
-    /// that is not idle. Nil when all are idle or there is none.
+    /// The agent the space's state comes from: one that needs a person first (blocked
+    /// or error), else the first that is not idle. Nil when all are idle or there is none.
     public var leadingAgent: AgentStatus? {
-        agents.first { $0.status == HcTerminal.blockedStatus }
+        agents.first { $0.status.map(HcTerminal.needsPersonStatuses.contains) ?? false }
             ?? agents.first { $0.status != HcTerminal.idleStatus }
+    }
+
+    /// True when the space is `blocked` because of an agent's error, not a question.
+    public var hasError: Bool {
+        state == .blocked && leadingAgent?.status == HcTerminal.errorStatus
     }
 
     /// The short text to show under the space's name, if the leading agent gave one.

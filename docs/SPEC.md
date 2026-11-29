@@ -171,13 +171,14 @@ iPad's version, and "both sides show a notice" below would not be possible.
 Rules:
 
 - `state` is `off` (no agent), `idle` (all agents idle), `busy` (at least one not idle)
-  or `blocked` (at least one agent has the status `blocked`, that is, it waits for a
-  person; this wins over `busy`).
+  or `blocked` (at least one agent has the status `blocked` or `error`, that is, it
+  cannot go on without a person; this wins over `busy`).
 - An agent may carry `msg` (its own short text about what it is doing, cut to 200
   characters by the Mac), `kind` (why it is blocked: `permission`, `question` or `auth`)
   and `progress` (0 to 100). All three are optional.
-- The text shown for a space comes from its leading agent: a blocked one first, else the
-  first that is not idle.
+- The text shown for a space comes from its leading agent: one with the status `blocked`
+  or `error` first, else the first that is not idle. A space that is `blocked` because
+  of an `error` is labelled „Fehler“ instead of „blockiert“; the color is the same.
 - The protocol version is 2. Version 1 had neither `blocked` nor the three agent fields.
 - The Mac sends `status` on every change, and at least every 2 s as a heartbeat.
 - The iPad counts as disconnected when no `status` arrived for 6 s.

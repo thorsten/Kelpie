@@ -7,7 +7,8 @@ public enum SpaceState: String, Codable, Sendable, Equatable {
     case idle
     /// At least one agent is not idle (any status word other than `idle`, or none).
     case busy
-    /// At least one agent waits for a person. Wins over `busy`.
+    /// At least one agent cannot go on without a person: its status is `blocked`
+    /// or `error`. Wins over `busy`.
     case blocked
 
     /// States in which a toggle interrupts something and therefore needs `force`.
@@ -50,7 +51,7 @@ public struct Space: Sendable, Equatable {
 
     public static func state(ofAgents agents: [HcTerminal]) -> SpaceState {
         if agents.isEmpty { return .off }
-        if agents.contains(where: \.isBlocked) { return .blocked }
+        if agents.contains(where: \.needsPerson) { return .blocked }
         return agents.allSatisfy(\.isIdle) ? .idle : .busy
     }
 

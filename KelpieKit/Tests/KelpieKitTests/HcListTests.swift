@@ -100,7 +100,12 @@ import Testing
         #expect(SpaceState.off.needsForce == false)
     }
 
-    @Test(arguments: ["working", "done", "error", "something-new", ""])
+    @Test func anErrorNeedsAPersonToo() {
+        #expect(Space.state(ofAgents: [agent("error")]) == .blocked)
+        #expect(Space.state(ofAgents: [agent("working"), agent("error")]) == .blocked)
+    }
+
+    @Test(arguments: ["working", "done", "something-new", ""])
     func anyOtherStatusIsBusy(status: String) {
         #expect(Space.state(ofAgents: [agent("idle"), agent(status)]) == .busy)
     }

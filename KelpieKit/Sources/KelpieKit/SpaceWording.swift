@@ -14,11 +14,15 @@ extension SpaceState {
 }
 
 extension SpaceStatus {
+    /// The state in one word. `blocked` covers two cases with a word each.
+    public var stateLabel: String { hasError ? "Fehler" : state.label }
+
     /// The line under the name: the agent's own text, or for a blocked agent without
     /// text what it waits for.
     public var hint: String? {
         if let detail { return detail }
         guard state == .blocked else { return nil }
+        if hasError { return "meldet einen Fehler" }
         switch leadingAgent?.kind {
         case "permission": return "wartet auf eine Erlaubnis"
         case "question": return "wartet auf eine Antwort"
@@ -29,7 +33,10 @@ extension SpaceStatus {
 
     /// Title and text of the question asked before a space in this state is stopped.
     public var stopQuestion: (title: String, text: String) {
-        state == .blocked
+        if hasError {
+            return ("\(space) meldet einen Fehler.", "Der Agent wird unterbrochen und dann beendet.")
+        }
+        return state == .blocked
             ? ("\(space) wartet auf dich.", "Die offene Frage wird abgebrochen und der Agent beendet.")
             : ("\(space) arbeitet noch.", "Der Agent wird unterbrochen und dann beendet.")
     }

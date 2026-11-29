@@ -163,7 +163,7 @@ private struct SpaceButton: View {
                         .lineLimit(2)
                         .opacity(0.85)
                 }
-                Text(isPending ? "…" : space.state.label)
+                Text(isPending ? "…" : space.stateLabel)
                     .font(.subheadline.weight(space.state == .blocked ? .semibold : .regular))
                     .opacity(0.85)
             }
@@ -176,7 +176,7 @@ private struct SpaceButton: View {
         .buttonStyle(.plain)
         .disabled(isPending)
         .accessibilityLabel(
-            "\(space.space), \(isPending ? "wird geschaltet" : space.state.label)"
+            "\(space.space), \(isPending ? "wird geschaltet" : space.stateLabel)"
                 + (space.hint.map { ", \($0)" } ?? "")
         )
     }

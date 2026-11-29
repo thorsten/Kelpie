@@ -32,7 +32,7 @@ struct SpaceMenu: View {
     /// "name – state", plus the agent's text shortened to fit a menu.
     private func title(for space: SpaceStatus, toggling: Bool) -> String {
         if toggling { return "\(space.space) – …" }
-        var title = "\(space.space) – \(space.state.label)"
+        var title = "\(space.space) – \(space.stateLabel)"
         if let hint = space.hint {
             let short = hint.count > 60 ? hint.prefix(59) + "…" : Substring(hint)
             title += ": \(short)"

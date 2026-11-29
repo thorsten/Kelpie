@@ -7,6 +7,9 @@ public struct HcTerminal: Codable, Sendable, Equatable {
     public static let shellAgent = "zsh"
     public static let idleStatus = "idle"
     public static let blockedStatus = "blocked"
+    public static let errorStatus = "error"
+    /// Status words that mean the agent cannot go on without a person.
+    public static let needsPersonStatuses: Set<String> = [blockedStatus, errorStatus]
 
     public var address: String
     public var agent: String
@@ -41,8 +44,9 @@ public struct HcTerminal: Codable, Sendable, Equatable {
 
     public var isAgent: Bool { agent != Self.shellAgent }
     public var isIdle: Bool { status == Self.idleStatus }
-    /// The agent waits for a person: a permission, a question or a login.
-    public var isBlocked: Bool { status == Self.blockedStatus }
+    /// The agent cannot go on without a person: it waits for a permission, a question
+    /// or a login, or it reports an error.
+    public var needsPerson: Bool { status.map(Self.needsPersonStatuses.contains) ?? false }
 }
 
 public enum HcListError: Error, Equatable, Sendable {
