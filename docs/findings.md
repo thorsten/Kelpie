@@ -347,3 +347,18 @@ recorded.
 Not part of this: the symbol per space (0.4.11), the note for an unchecked `hc` version
 with a real other version (0.4.7), and the submenu with a real failed hook's output
 (0.4.4). Those were seen in the demo mode or covered by tests only.
+
+## Features of 0.4.12 to 0.4.14 on the real devices
+
+**Confirmed by the user** on 2026-11-29, not observed by the agent. The user tried each
+on the Mac and the iPad mini and reported that they work. Which cases were tried was not
+recorded.
+
+- The line "Installiert bis …" in the iPad's "…" menu (0.4.12): the date of the embedded
+  development profile is read on the real device.
+- The quiet hours for the Mac's notifications (0.4.13).
+- The note about a newer version (0.4.14).
+
+Not part of this: the warning itself before the iPad app expires (0.4.12). The installed
+profile runs until 2027-11-29, so the notice is not due yet; its texts and thresholds
+are covered by tests only.
