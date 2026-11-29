@@ -483,6 +483,18 @@ settings; a device on the cable comes first.
   is a space that is `busy` or `blocked` when the button under "finished" is pressed. A
   stop that is refused or fails is reported in a further notification, in the chosen
   language (see section 4). A click on the notification itself does nothing.
+- Update notice ("Nach neuen Versionen suchen", off by default): while switched on, the
+  app asks `https://api.github.com/repos/thorsten/Kelpie/releases/latest` at most once
+  in 24 hours (it looks every hour whether a request is due; a failed request counts as
+  asked) and on "Jetzt suchen" in the settings. The request carries no cookies and
+  nothing about the user or the Mac; its `User-Agent` is `Kelpie`. Only `tag_name` is
+  read from the answer, without its `v`, and only if it consists of digits and dots and
+  the release is neither a draft nor a pre-release. If that version is newer than the
+  app (compared group by group as numbers), the menu shows "Kelpie x ist verfügbar"
+  with a submenu: open the release page, or hide the note for that version. The page's
+  address is built from the version and never taken from the answer. Nothing is
+  downloaded or installed. This is the only request Kelpie sends to the network; with
+  the switch off there is none. The iPad app sends none at all.
 - Settings, tab "Spaces": a form for `spaces.json` (see 5.4). The list shows "Vorgabe für
   alle" (the entry `defaults`), every space of the current `hc ls`, and under "Nicht
   aktiv" the entries whose space is not in `hc ls` right now. Per entry: the agent
@@ -612,6 +624,9 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 - Text from the iPad never reaches a shell line. Only the configured agent command or
   `/exit` is passed to `hc send`, and only hooks from `spaces.json` on the Mac are run.
 - Kelpie cannot end a program or remove a terminal: `HcClient` has no such call.
+- Nothing listens on the network. The only outgoing request is the Mac app's check for
+  a newer version (5.6), off by default; what it gets back is used as a version number
+  and nothing else.
 - Kelpie never forces a send into a blocked program.
 - An `interrupt` from the iPad carries only the name of a space, like a `toggle`, and
   presses the stop key of agents that work; it types nothing.
@@ -637,7 +652,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   the changes worth a notification, the wording in both languages, the language in
   `hello`, `can` in `hello` and the messages `interrupt`, `stop_idle` and `restart`, `since` and `now`, the wording of a time span, `problem` in a `result` and
   the words for every kind of problem in both languages.
-- `KelpieMacCoreTests`: the quiet hours (within a day, over midnight, equal ends, time
+- `KelpieMacCoreTests`: the update check (reading the answer, drafts and pre-releases,
+  comparing versions, once a day, the release page's address), the quiet hours (within a day, over midnight, equal ends, time
   zone), the space logic against `FakeHcClient` (`up` picks the lowest
   free shell at its prompt and sends exactly the agent command; `down` on `idle` sends
   only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and

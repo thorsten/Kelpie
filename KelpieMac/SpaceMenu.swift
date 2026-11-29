@@ -86,6 +86,22 @@ struct SpaceMenu: View {
             }
             Divider()
         }
+        if let version = model.updateNotice {
+            Menu(l.pick("Kelpie \(version) ist verfügbar", "Kelpie \(version) is available")) {
+                Text(l.pick(
+                    "Installiert ist Kelpie \(AppModel.installedVersion).",
+                    "Installed is Kelpie \(AppModel.installedVersion)."
+                ))
+                Button(l.pick("Seite der Version öffnen", "Open the release page")) {
+                    model.openReleasePage(of: version)
+                }
+                Divider()
+                Button(l.pick("Hinweis für \(version) ausblenden", "Hide this note for \(version)")) {
+                    model.dismissUpdateNotice()
+                }
+            }
+            Divider()
+        }
         if let problem = model.configFile.problem {
             Text(problem)
             Divider()

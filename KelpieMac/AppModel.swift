@@ -24,6 +24,13 @@ enum SettingsKey {
     static let dismissedHcVersion = "dismissedHcVersion"
     /// The shortcut that opens the menu from any app, as `KeyShortcut.stored`; empty for none.
     static let globalShortcut = "globalShortcut"
+    /// Whether Kelpie asks GitHub once a day for a newer version. Off unless switched on.
+    static let checkForUpdates = "checkForUpdates"
+    /// When GitHub was asked last, as seconds since 1970, and the version it named.
+    static let lastUpdateCheck = "lastUpdateCheck"
+    static let latestVersion = "latestVersion"
+    /// The version whose "is available" notice was dismissed in the menu.
+    static let dismissedUpdate = "dismissedUpdate"
 }
 
 /// The language chosen in the settings, for code outside of views.
@@ -95,6 +102,81 @@ final class AppModel {
             }
         }
     }
+    /// The latest released version as GitHub named it last; kept across starts.
+    private(set) var latestVersion = UserDefaults.standard.string(forKey: SettingsKey.latestVersion)
+    private var dismissedUpdate = UserDefaults.standard.string(forKey: SettingsKey.dismissedUpdate)
+    /// When GitHub answered last, nil if never.
+    private(set) var lastUpdateCheck: Date? = {
+        let seconds = UserDefaults.standard.double(forKey: SettingsKey.lastUpdateCheck)
+        return seconds > 0 ? Date(timeIntervalSince1970: seconds) : nil
+    }()
+    /// True when the last request got no usable answer.
+    private(set) var updateCheckFailed = false
+    private(set) var isCheckingForUpdates = false
+    @ObservationIgnored private var releases: (any ReleaseSource)? = GitHubReleaseSource()
+    /// How often the app looks whether a request is due; the request itself is daily.
+    private static let updateCheckPoll: Duration = .seconds(60 * 60)
+
+    static var installedVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    }
+
+    private var checksForUpdates: Bool {
+        UserDefaults.standard.bool(forKey: SettingsKey.checkForUpdates)
+    }
+
+    /// A released version newer than this app, while the check is switched on.
+    var availableUpdate: String? {
+        // The demo (no source) shows its invented version whatever the switch says.
+        guard checksForUpdates || releases == nil, let latestVersion,
+              UpdateCheck.isNewer(latestVersion, than: Self.installedVersion)
+        else { return nil }
+        return latestVersion
+    }
+
+    /// The same, until the notice for exactly that version was dismissed.
+    var updateNotice: String? {
+        availableUpdate == dismissedUpdate ? nil : availableUpdate
+    }
+
+    func dismissUpdateNotice() {
+        dismissedUpdate = availableUpdate
+        UserDefaults.standard.set(dismissedUpdate, forKey: SettingsKey.dismissedUpdate)
+    }
+
+    func openReleasePage(of version: String) {
+        if let page = UpdateCheck.page(of: version) { NSWorkspace.shared.open(page) }
+    }
+
+    /// Asks GitHub now if the check is switched on and, unless forced by the button in
+    /// the settings, the last request is a day old.
+    func checkForUpdates(force: Bool = false) async {
+        guard checksForUpdates, let releases, !isCheckingForUpdates,
+              force || UpdateCheck.isDue(last: lastUpdateCheck, now: Date())
+        else { return }
+        isCheckingForUpdates = true
+        defer { isCheckingForUpdates = false }
+        // A failed request counts as asked, so a broken network is not tried every hour.
+        lastUpdateCheck = Date()
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: SettingsKey.lastUpdateCheck)
+        guard let version = try? await releases.latestVersion() else {
+            updateCheckFailed = true
+            return
+        }
+        updateCheckFailed = false
+        latestVersion = version
+        UserDefaults.standard.set(version, forKey: SettingsKey.latestVersion)
+    }
+
+    private func watchUpdates() {
+        Task {
+            while !Task.isCancelled {
+                await checkForUpdates()
+                try? await Task.sleep(for: Self.updateCheckPoll)
+            }
+        }
+    }
+
     #if DEBUG
     /// Set in demo mode (see Demo.swift): the invented spaces.
     private var demoClient: FakeHcClient?
@@ -177,6 +259,10 @@ final class AppModel {
             await Demo.fill(demoClient)
             if let version = Demo.hcVersion { await demoClient.setReportedVersion(version) }
             watchHcVersion()
+            // The demo never asks the network; it may pretend that a version is out.
+            releases = nil
+            latestVersion = Demo.update
+            dismissedUpdate = nil
             store.start()
             link.start()
             if Demo.showsFailedHook {
@@ -199,6 +285,7 @@ final class AppModel {
         // An unreadable spaces.json leaves only the switch in the settings.
         notifier.watch(store, config: { (try? configFile.current()) ?? SpacesConfig() })
         watchHcVersion()
+        watchUpdates()
         store.start()
         link.start()
         #if DEBUG

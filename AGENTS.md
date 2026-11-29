@@ -34,7 +34,8 @@ For screenshots without real project names, a Debug build has a demo mode with i
 spaces instead of the real `hc` (`KelpieMac/Demo.swift`):
 `open -n --env KELPIE_DEMO=1 Kelpie.app --args -language en`. It connects to no iPad.
 With `--env KELPIE_DEMO_HOOK=1` as well, the menu shows the note of a failed hook; with
-`--env KELPIE_DEMO_HC_VERSION=0.2.0` the note for an `hc` version that was not checked.
+`--env KELPIE_DEMO_HC_VERSION=0.2.0` the note for an `hc` version that was not checked;
+with `--env KELPIE_DEMO_UPDATE=9.0.0` the note that a newer Kelpie was released.
 When Kelpie has been checked against a new `hc`, add the version to `HcVersion.tested`.
 
 GitHub Actions runs the same on every push to `main` and on pull requests

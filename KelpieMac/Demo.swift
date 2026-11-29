@@ -42,6 +42,10 @@ enum Demo {
     /// to see the notice for a version Kelpie was not checked against.
     static var hcVersion: String? { ProcessInfo.processInfo.environment["KELPIE_DEMO_HC_VERSION"] }
 
+    /// With `KELPIE_DEMO_UPDATE=<version>` the menu shows the notice that this version
+    /// was released (if it is newer than the app). The demo sends no request.
+    static var update: String? { ProcessInfo.processInfo.environment["KELPIE_DEMO_UPDATE"] }
+
     /// With `KELPIE_DEMO_HOOK=1` the space "blog" has an `up` hook that fails, and the
     /// demo toggles it once, so the menu shows what a failed hook looks like.
     static var showsFailedHook: Bool { ProcessInfo.processInfo.environment["KELPIE_DEMO_HOOK"] == "1" }

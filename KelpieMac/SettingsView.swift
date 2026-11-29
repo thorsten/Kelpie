@@ -42,6 +42,37 @@ struct GeneralSettingsView: View {
     @AppStorage(SettingsKey.notifyFinished) private var notifyFinished = false
     @AppStorage(SettingsKey.activeFirst) private var activeFirst = true
     @AppStorage(SettingsKey.quietHours) private var quietHours = false
+    @AppStorage(SettingsKey.checkForUpdates) private var checkForUpdates = false
+
+    /// What the last look for a newer version found.
+    private var updateState: (text: String, isNews: Bool) {
+        if model.isCheckingForUpdates {
+            return (l.pick("Suche …", "Checking …"), false)
+        }
+        if let version = model.availableUpdate {
+            return (l.pick(
+                "Kelpie \(version) ist verfügbar. Installiert ist \(AppModel.installedVersion).",
+                "Kelpie \(version) is available. Installed is \(AppModel.installedVersion)."
+            ), true)
+        }
+        guard let last = model.lastUpdateCheck else {
+            return (l.pick("Noch nicht gesucht.", "Not checked yet."), false)
+        }
+        let when = last.formatted(
+            Date.FormatStyle(date: .abbreviated, time: .shortened)
+                .locale(Locale(identifier: l.pick("de_DE", "en_US")))
+        )
+        if model.updateCheckFailed {
+            return (l.pick(
+                "Die Suche am \(when) hat keine Antwort bekommen.",
+                "The check on \(when) got no answer."
+            ), false)
+        }
+        return (l.pick(
+            "Kelpie \(AppModel.installedVersion) ist aktuell (zuletzt gesucht: \(when)).",
+            "Kelpie \(AppModel.installedVersion) is up to date (last checked: \(when))."
+        ), false)
+    }
     @AppStorage(SettingsKey.quietFrom) private var quietFrom = QuietHours.standard.from
     @AppStorage(SettingsKey.quietUntil) private var quietUntil = QuietHours.standard.until
 
@@ -281,6 +312,31 @@ struct GeneralSettingsView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+            Section {
+                Toggle(l.pick("Nach neuen Versionen suchen", "Check for new versions"), isOn: $checkForUpdates)
+                Text(l.pick(
+                    "Fragt höchstens einmal am Tag bei GitHub nach der neuesten Version von Kelpie und zeigt im Menü einen Hinweis. Es wird nichts geladen oder installiert, und die Anfrage enthält nichts über dich oder diesen Mac.",
+                    "Asks GitHub at most once a day for the latest version of Kelpie and shows a note in the menu. Nothing is downloaded or installed, and the request contains nothing about you or this Mac."
+                ))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                if checkForUpdates {
+                    HStack {
+                        Text(updateState.text)
+                            .font(.callout)
+                            .foregroundStyle(updateState.isNews ? .primary : .secondary)
+                        Spacer()
+                        if let version = model.availableUpdate {
+                            Button(l.pick("Seite öffnen", "Open page")) { model.openReleasePage(of: version) }
+                        }
+                        Button(l.pick("Jetzt suchen", "Check now")) {
+                            Task { await model.checkForUpdates(force: true) }
+                        }
+                        .disabled(model.isCheckingForUpdates)
+                    }
+                }
+            }
+            .onChange(of: checkForUpdates) { Task { await model.checkForUpdates() } }
             Section {
                 Text(AppInfo.line)
                     .font(.callout)

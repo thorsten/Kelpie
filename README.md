@@ -18,6 +18,8 @@ shell tab, or shuts it down cleanly with `/exit`. The Mac app sits in the menu b
 does the same without an iPad.
 
 The connection runs over the USB cable only (usbmux). Nothing listens on the network.
+The Mac app sends no request to the network either, unless you switch on its daily
+check for a new version in the settings.
 
 ![The iPad app: one button per space, colored by state](docs/images/ipad.png)
 
