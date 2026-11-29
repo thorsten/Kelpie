@@ -31,7 +31,10 @@ xcodebuild -scheme KelpieMac -configuration Release -destination 'platform=macOS
 
 codesign --verify --deep --strict --verbose=2 "$APP"
 mkdir -p "$OUT"
-rm -f "$OUT/Kelpie.zip"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+COMMIT="$(/usr/libexec/PlistBuddy -c 'Print :KelpieCommit' "$APP/Contents/Info.plist")"
+ZIP="$OUT/Kelpie-$VERSION.zip"
+rm -f "$ZIP"
 
 if [ "$NOTARIZE" = 1 ]; then
   ditto -c -k --keepParent "$APP" "$OUT/Kelpie-upload.zip"
@@ -41,6 +44,7 @@ if [ "$NOTARIZE" = 1 ]; then
   spctl --assess --type execute --verbose=2 "$APP"
 fi
 
-ditto -c -k --keepParent "$APP" "$OUT/Kelpie.zip"
-echo "Written: $OUT/Kelpie.zip"
+ditto -c -k --keepParent "$APP" "$ZIP"
+echo "Written: $ZIP (version $VERSION, commit $COMMIT)"
+echo "SHA-256: $(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
 [ "$NOTARIZE" = 1 ] || echo "Not notarized: Gatekeeper on another Mac will refuse this build."

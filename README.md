@@ -26,11 +26,20 @@ The connection runs over the USB cable only (usbmux). Nothing listens on the net
 iPad mini, and the notarized Mac app runs on a second Mac. All open points in section 9
 of the specification are answered.
 
+## Download
+
+The Mac app is on the [releases page](https://github.com/thorsten/Kelpie/releases) as a
+signed and notarized zip: unpack it, move `Kelpie.app` to `/Applications`, start it.
+
+There is no download for the iPad app. An iPad app outside the App Store runs only on
+devices registered with the developer account that signed it, so you build and install
+it yourself with your own Apple developer account; see [Build](#build).
+
 ## Requirements
 
 - macOS 14 or later with the Herdr app and its command line tool `hc`
 - iPadOS 17 or later
-- Xcode with Swift 6, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate
+- For building: Xcode with Swift 6, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate
   the project file (a build-time tool; the apps have no third-party dependencies)
 
 ## Build
@@ -79,7 +88,7 @@ and notarized, or Gatekeeper refuses it:
 
 ```bash
 xcrun notarytool store-credentials kelpie-notary --apple-id <apple id> --team-id <team id>
-Scripts/release-mac.sh        # writes .build/dist/Kelpie.zip
+Scripts/release-mac.sh        # writes .build/dist/Kelpie-<version>.zip
 ```
 
 To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switch on
