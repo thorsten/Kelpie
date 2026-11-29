@@ -17,6 +17,9 @@ public final class SpaceStore {
     public private(set) var listProblem: SpaceProblem?
     /// Spaces with a toggle on its way.
     public private(set) var toggling: Set<String> = []
+    /// Hooks that failed, one per space at most, the latest last. Each stays until its
+    /// space is toggled with success or the note is dismissed.
+    public private(set) var hookFailures: [HookFailure] = []
     /// Whether `hc ls` has answered at least once.
     public private(set) var hasLoaded = false
 
@@ -160,6 +163,7 @@ public final class SpaceStore {
         toggling.insert(space)
         let outcome = await controller.stop(space: space, interrupting: interrupting)
         toggling.remove(space)
+        noteHook(of: outcome, for: space)
         await refresh()
         return outcome
     }
@@ -168,7 +172,24 @@ public final class SpaceStore {
         toggling.insert(space)
         let outcome = await controller.toggle(space: space, force: force)
         toggling.remove(space)
+        noteHook(of: outcome, for: space)
         await refresh()
         return outcome
+    }
+
+    /// Keeps a failed hook's output for the menu, whoever asked for the toggle (the
+    /// menu, the iPad, a notification). A success clears the space's older note; a
+    /// failure for another reason leaves it.
+    private func noteHook(of outcome: ToggleOutcome, for space: String) {
+        if let error = outcome.hookError {
+            hookFailures.removeAll { $0.space == space }
+            hookFailures.append(HookFailure(space: space, command: error.command, output: error.output, date: now()))
+        } else if outcome.ok {
+            hookFailures.removeAll { $0.space == space }
+        }
+    }
+
+    public func dismissHookFailure(of space: String) {
+        hookFailures.removeAll { $0.space == space }
     }
 }

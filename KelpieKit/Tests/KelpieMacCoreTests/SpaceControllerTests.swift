@@ -528,6 +528,59 @@ struct Rig {
         #expect(since("phpMyFAQ-4.1") == 4_000)
     }
 
+    @Test func keepsTheOutputOfAFailedHookUntilTheSpaceTogglesOrItIsDismissed() async throws {
+        let rig = try Rig(config: SpacesConfig(entries: [
+            "Voltopia": .init(up: "docker compose up -d"), "phpMyFAQ": .init(down: "make down"),
+        ]))
+        let clock = TestClock(7_000)
+        let store = SpaceStore(controller: rig.controller, now: { clock.date })
+        await store.refresh()
+        let lines = ["Container db  Starting", "Error: port is already allocated"]
+        await rig.hooks.setFailure(HookError(command: "docker compose up -d", reason: lines[1], output: lines))
+
+        let failed = await store.toggle("Voltopia", force: false)
+        #expect(failed.ok == false)
+        #expect(store.hookFailures == [HookFailure(
+            space: "Voltopia", command: "docker compose up -d", output: lines,
+            date: Date(timeIntervalSince1970: 7_000)
+        )])
+        // The output stays on the Mac: the problem for the iPad has only the last line.
+        #expect(failed.problem?.detail == lines[1])
+        #expect(failed.problem?.parts == nil)
+
+        // A failure for another reason, here an unknown space, leaves the note alone.
+        _ = await store.toggle("nope", force: false)
+        #expect(store.hookFailures.count == 1)
+
+        // A second failing hook in another space: both are kept.
+        await rig.hooks.setFailure(HookError(command: "make down", reason: "exit code 2"))
+        _ = await store.toggle("phpMyFAQ", force: false)
+        #expect(store.hookFailures.map(\.space) == ["Voltopia", "phpMyFAQ"])
+        #expect(store.hookFailures[1].output.isEmpty)
+        store.dismissHookFailure(of: "phpMyFAQ")
+        #expect(store.hookFailures.map(\.space) == ["Voltopia"])
+
+        // The hook works again: the note goes with the successful toggle.
+        await rig.hooks.setFailure(nil)
+        #expect(await store.toggle("Voltopia", force: false).ok)
+        #expect(store.hookFailures.isEmpty)
+    }
+
+    @Test func takesTheEndOfWhatAHookPrinted() {
+        func lines(_ stdout: String, _ stderr: String) -> [String] {
+            HookError.lastLines(stdout: Data(stdout.utf8), stderr: Data(stderr.utf8))
+        }
+        #expect(lines("building\n", "  warning: x\n\nerror: no such service\n") == ["warning: x", "error: no such service"])
+        // Nothing on stderr: what it said on stdout.
+        #expect(lines("step 1\nstep 2 failed\n", "") == ["step 1", "step 2 failed"])
+        #expect(lines("", "") == [])
+        let many = (1...25).map { "line \($0)" }.joined(separator: "\n")
+        #expect(lines("", many) == (16...25).map { "line \($0)" })
+        let long = lines("", String(repeating: "x", count: 500))
+        #expect(long[0].count == HookError.outputLineLength)
+        #expect(long[0].hasSuffix("…"))
+    }
+
     @Test func keepsTheLastListWhenHcFails() async throws {
         let rig = try Rig()
         let store = SpaceStore(controller: rig.controller)

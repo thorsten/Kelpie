@@ -33,6 +33,15 @@ struct SpaceMenu: View {
     }
     @Environment(\.openSettings) private var openSettings
 
+    /// A line cut to what a menu item shows comfortably; "Copy output" has all of it.
+    private static func shortened(_ line: String) -> String {
+        line.count > 100 ? line.prefix(99) + "…" : line
+    }
+
+    private static func time(_ date: Date) -> String {
+        date.formatted(date: .omitted, time: .shortened)
+    }
+
     var body: some View {
         let store = model.store
         switch model.link.state {
@@ -61,6 +70,33 @@ struct SpaceMenu: View {
             Text(problem)
             Divider()
         }
+        ForEach(store.hookFailures) { failure in
+            // A submenu, so the output does not push the spaces down the menu.
+            Menu(l.pick(
+                "⚠️ \(failure.space): Hook fehlgeschlagen (\(Self.time(failure.date)))",
+                "⚠️ \(failure.space): hook failed (\(Self.time(failure.date)))"
+            )) {
+                Text("$ " + Self.shortened(failure.command))
+                if failure.output.isEmpty {
+                    Text(l.pick("Der Hook hat nichts ausgegeben.", "The hook printed nothing."))
+                } else {
+                    ForEach(Array(failure.output.enumerated()), id: \.offset) { line in
+                        Text(Self.shortened(line.element))
+                    }
+                }
+                Divider()
+                Button(l.pick("Ausgabe kopieren", "Copy output")) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(
+                        (["$ " + failure.command] + failure.output).joined(separator: "\n"), forType: .string
+                    )
+                }
+                Button(l.pick("Hinweis entfernen", "Remove this note")) {
+                    store.dismissHookFailure(of: failure.space)
+                }
+            }
+        }
+        if !store.hookFailures.isEmpty { Divider() }
         if store.spaces.isEmpty {
             Text(store.hasLoaded
                 ? l.pick("Keine Spaces in hc ls", "No spaces in hc ls")

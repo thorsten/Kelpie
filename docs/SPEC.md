@@ -315,7 +315,9 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
 - Hooks run through `/bin/zsh -lc` in the `cwd` of the tab with the lowest number.
   Only hooks from this file are ever executed, never text from the iPad.
 - A hook that fails (exit code other than 0, or no result within 300 s) fails the toggle.
-  A failed `up` hook starts no agent.
+  A failed `up` hook starts no agent. The Mac keeps the last 10 lines the hook printed
+  (its error output, or its standard output if it wrote no errors; empty lines dropped,
+  each line cut to 200 characters) and shows them in its menu (see 5.6).
 - The file is read again whenever it changed on disk.
 - The file is the only place the configuration lives; the settings window writes to it.
   A save changes only the keys `agent`, `up`, `down`, `hidden` and `notifyFinished` of the one entry being
@@ -363,6 +365,11 @@ settings; a device on the cable comes first.
   colored character (⚪️ off, 🟢 idle, 🟠 busy, 🔴 blocked); images in menu items did
   not appear on screen. A click toggles, with a confirmation on `busy` and `blocked`.
   Problems (no `hc`, failing `hc ls`, invalid `spaces.json`) are shown above the list.
+  A failed hook leaves a note above the list, "⚠️ <space>: Hook fehlgeschlagen (<time>)",
+  whoever asked for the toggle (the menu, the iPad, a notification). Its submenu shows
+  the hook's command and the lines it printed last, cut to 100 characters, with "Ausgabe
+  kopieren" for the uncut text and "Hinweis entfernen". One note per space; it goes when
+  the space is toggled with success, and it is not kept across a restart of the app.
   A toggle that failed is reported in an alert, and like a failing `hc ls` in the
   chosen language where Kelpie knows the kind of failure (see section 4); what `hc` or
   a hook said itself is quoted as it is.
@@ -492,7 +499,9 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 - Kelpie never forces a send into a blocked program.
 - Messages over 64 KB and invalid JSON close the connection.
 - What crosses the cable: space names, states and since when, terminal addresses, agent
-  names, and the agents' short texts and progress. No terminal contents.
+  names, and the agents' short texts and progress. No terminal contents. Of a failed
+  hook only its command and the last line of its error output cross (in `problem`); the
+  other lines it printed stay on the Mac.
 
 ## 8. Tests, build and release
 
@@ -511,7 +520,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and
   `blocked` without `force` are rejected; a stop never starts an agent and interrupts
   only in the states it was allowed for; no path can call `kill` or `rm`), which
-  problem each error becomes, hooks,
+  problem each error becomes, hooks, the lines kept of a failed hook and how long the
+  note stays,
   writing `spaces.json`, the event line parser, since when a space has its state (from
   `status_ms` and from the Mac's own stamps), and
   the usbmux client against a fake usbmuxd on a temporary socket.

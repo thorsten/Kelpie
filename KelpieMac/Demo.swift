@@ -38,6 +38,22 @@ enum Demo {
         ])
     }
 
+    /// With `KELPIE_DEMO_HOOK=1` the space "blog" has an `up` hook that fails, and the
+    /// demo toggles it once, so the menu shows what a failed hook looks like.
+    static var showsFailedHook: Bool { ProcessInfo.processInfo.environment["KELPIE_DEMO_HOOK"] == "1" }
+    nonisolated static let hookSpace = "blog"
+    nonisolated static let config = SpacesConfig(entries: [hookSpace: .init(up: "docker compose up -d")])
+    nonisolated static let hooks = FakeHookRunner()
+
+    static func failHook() async {
+        let output = [
+            "Container blog-db-1  Starting",
+            "Error response from daemon: driver failed programming external connectivity",
+            "Bind for 0.0.0.0:5432 failed: port is already allocated",
+        ]
+        await hooks.setFailure(HookError(command: "docker compose up -d", reason: output[2], output: output))
+    }
+
     static func fill(_ client: FakeHcClient) async {
         await client.setStatusDetail(.init(state: "working", msg: "Running the test suite", progress: 40), of: "t1")
         await client.setStatusDetail(.init(state: "blocked", msg: "May I run the database migration?", kind: "permission"), of: "t4")

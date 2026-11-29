@@ -62,9 +62,9 @@ final class AppModel {
         #endif
         let controller = SpaceController(
             hc: hc,
-            hooks: ShellHookRunner(),
+            hooks: Self.hookRunner(isDemo: isDemo),
             // The demo uses no configuration of the user's, so nothing is hidden.
-            config: { isDemo ? SpacesConfig() : try configFile.current() },
+            config: { isDemo ? Self.demoConfig : try configFile.current() },
             fallbackAgent: {
                 let command = UserDefaults.standard.string(forKey: SettingsKey.agentCommand) ?? ""
                 return command.isEmpty ? SpacesConfig.builtInAgent : command
@@ -90,12 +90,33 @@ final class AppModel {
         Task { await self.start() }
     }
 
+    /// The demo runs no real hooks.
+    private static func hookRunner(isDemo: Bool) -> any HookRunner {
+        #if DEBUG
+        if isDemo { return Demo.hooks }
+        #endif
+        return ShellHookRunner()
+    }
+
+    private nonisolated static var demoConfig: SpacesConfig {
+        #if DEBUG
+        return Demo.config
+        #else
+        return SpacesConfig()
+        #endif
+    }
+
     private func start() async {
         #if DEBUG
         if let demoClient {
             await Demo.fill(demoClient)
             store.start()
             link.start()
+            if Demo.showsFailedHook {
+                await Demo.failHook()
+                await store.refresh()
+                _ = await store.toggle(Demo.hookSpace, force: false)
+            }
             Demo.showMenuIfAsked()
             return
         }

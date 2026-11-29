@@ -8,11 +8,15 @@ public struct ToggleOutcome: Sendable, Equatable {
     /// On failure, the same in a form that can be shown in the user's language; nil
     /// for an error Kelpie has no words for.
     public var problem: SpaceProblem?
+    /// The hook that failed, with what it printed. For the Mac only: it is not part of
+    /// the `result` message.
+    public var hookError: HookError?
 
-    public init(ok: Bool, message: String, problem: SpaceProblem? = nil) {
+    public init(ok: Bool, message: String, problem: SpaceProblem? = nil, hookError: HookError? = nil) {
         self.ok = ok
         self.message = message
         self.problem = problem
+        self.hookError = hookError
     }
 
     /// A failure with the texts of a known problem.
@@ -22,7 +26,10 @@ public struct ToggleOutcome: Sendable, Equatable {
 
     /// A failure from whatever was thrown.
     public init(failure error: any Error) {
-        self.init(ok: false, message: error.localizedDescription, problem: SpaceProblem(error))
+        self.init(
+            ok: false, message: error.localizedDescription, problem: SpaceProblem(error),
+            hookError: error as? HookError
+        )
     }
 
     /// What to show the user for a failure.
