@@ -22,6 +22,8 @@ public actor FakeHcClient: HcClient {
     public var neverEnding: Set<String> = []
     /// Shells that run a foreground program, so they are not at the prompt.
     public var occupiedShells: Set<String> = []
+    /// What `get` reports beyond `ls` for an agent: its text, block reason, progress.
+    public var statusDetails: [String: HcTerminalDetail.Status] = [:]
     /// Name of the agent that a sent command starts.
     public var startedAgent = "claude-code"
 
@@ -37,6 +39,11 @@ public actor FakeHcClient: HcClient {
     public func setSendError(_ error: HcError?, for terminal: String) { sendErrors[terminal] = error }
     public func setListError(_ error: HcError?) { listError = error }
     public func setOccupiedShells(_ terminals: Set<String>) { occupiedShells = terminals }
+    public func setStatusDetail(_ detail: HcTerminalDetail.Status?, of terminal: String) {
+        statusDetails[terminal] = detail
+        if let detail { update(terminal) { $0.status = detail.state } }
+    }
+
     public func setNeverEnding(_ terminals: Set<String>) { neverEnding = terminals }
     public func setStatus(_ status: String?, of terminal: String) { update(terminal) { $0.status = status } }
 
@@ -71,9 +78,11 @@ public actor FakeHcClient: HcClient {
         calls.append(.get(terminal))
         try require(terminal, command: "get")
         let occupied = occupiedShells.contains(terminal)
+        let listed = terminals.first { $0.address == terminal }
         return HcTerminalDetail(
             address: terminal, pid: 100,
-            foreground: .init(pid: occupied ? 200 : 100, name: occupied ? "sleep" : "zsh")
+            foreground: .init(pid: occupied ? 200 : 100, name: occupied ? "sleep" : "zsh"),
+            status: statusDetails[terminal] ?? listed?.status.map { .init(state: $0) }
         )
     }
 

@@ -74,10 +74,10 @@ final class AppModel {
     /// A click in the menu: asks before stopping a busy space, shows errors as an alert.
     func toggle(_ space: SpaceStatus) {
         var force = false
-        if space.state == .busy {
+        if space.state.needsForce {
             let alert = NSAlert()
-            alert.messageText = "\(space.space) arbeitet noch."
-            alert.informativeText = "Der Agent wird unterbrochen und dann beendet."
+            alert.messageText = space.stopQuestion.title
+            alert.informativeText = [space.hint, space.stopQuestion.text].compactMap { $0 }.joined(separator: "\n\n")
             alert.addButton(withTitle: "Trotzdem beenden")
             alert.addButton(withTitle: "Abbrechen")
             NSApp.activate(ignoringOtherApps: true)

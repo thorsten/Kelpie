@@ -40,16 +40,33 @@ public struct HcTerminalDetail: Codable, Sendable, Equatable {
         }
     }
 
+    /// The agent's status record. `hc ls` prints only its `state`.
+    public struct Status: Codable, Sendable, Equatable {
+        public var state: String
+        public var msg: String?
+        public var kind: String?
+        public var progress: Int?
+
+        public init(state: String, msg: String? = nil, kind: String? = nil, progress: Int? = nil) {
+            self.state = state
+            self.msg = msg
+            self.kind = kind
+            self.progress = progress
+        }
+    }
+
     public var address: String
     /// The program the terminal was started with, for a tab the login shell.
     public var pid: Int?
     /// What runs in the foreground right now.
     public var foreground: Foreground?
+    public var status: Status?
 
-    public init(address: String, pid: Int?, foreground: Foreground?) {
+    public init(address: String, pid: Int?, foreground: Foreground?, status: Status? = nil) {
         self.address = address
         self.pid = pid
         self.foreground = foreground
+        self.status = status
     }
 
     /// True when the terminal's own program is the foreground process, which for a

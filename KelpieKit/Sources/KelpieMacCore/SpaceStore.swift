@@ -97,7 +97,7 @@ public final class SpaceStore {
         repeat {
             refreshAgain = false
             do {
-                let current = try await controller.spaces().map(\.status)
+                let current = try await controller.spacesWithDetails().map(\.status)
                 listError = nil
                 hasLoaded = true
                 if current != spaces {

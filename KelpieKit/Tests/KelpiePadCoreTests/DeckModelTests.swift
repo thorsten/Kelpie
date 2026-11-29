@@ -56,7 +56,7 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
 
     func connect(_ spaces: [SpaceStatus] = [space("A", .off), space("B", .idle), space("C", .busy)]) async {
         model.accept(mac)
-        mac.say(.hello(version: 1, host: "Mac mini"))
+        mac.say(.hello(version: DeckProtocol.version, host: "Mac mini"))
         mac.say(.status(spaces: spaces))
         await eventually("connected") { model.isConnected }
     }
@@ -67,7 +67,7 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(model.spaces.map(\.space) == ["A", "B", "C"])
         #expect(model.activeCount == 2)
         #expect(model.canToggle)
-        await eventually("hello back") { mac.heard == [.hello(version: 1, host: "iPad mini")] }
+        await eventually("hello back") { mac.heard == [.hello(version: DeckProtocol.version, host: "iPad mini")] }
     }
 
     @Test func aTapSendsToggleAndWaitsUntilTheStateChanges() async throws {
@@ -148,14 +148,14 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
 
     @Test func aVersionMismatchTogglesNothing() async {
         model.accept(mac)
-        mac.say(.hello(version: 2, host: "Mac mini"))
+        mac.say(.hello(version: DeckProtocol.version + 1, host: "Mac mini"))
         mac.say(.status(spaces: [space("A", .off)]))
         await eventually("connected") { model.isConnected }
-        #expect(model.mismatchedVersion == 2)
+        #expect(model.mismatchedVersion == DeckProtocol.version + 1)
         #expect(model.canToggle == false)
         model.toggle(model.spaces[0])
         try? await Task.sleep(for: .milliseconds(50))
-        #expect(mac.heard == [.hello(version: 1, host: "iPad mini")])
+        #expect(mac.heard == [.hello(version: DeckProtocol.version, host: "iPad mini")])
     }
 
     @Test func aNewConnectionReplacesTheOldOne() async {
@@ -163,7 +163,7 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         let second = FakeMac()
         model.accept(second)
         #expect(mac.closed)
-        second.say(.hello(version: 1, host: "MacBook"))
+        second.say(.hello(version: DeckProtocol.version, host: "MacBook"))
         second.say(.status(spaces: [space("Z", .idle)]))
         await eventually("second") { model.macName == "MacBook" && model.spaces.map(\.space) == ["Z"] }
         // Leftovers of the first connection change nothing.

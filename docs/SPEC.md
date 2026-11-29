@@ -151,16 +151,17 @@ values are ignored.
 Mac → iPad:
 
 ```json
-{"type":"hello","v":1,"host":"Mac mini"}
-{"type":"status","spaces":[{"space":"phpMyFAQ","state":"idle","terminals":3,
-  "agents":[{"address":"t1","agent":"claude-code","status":"idle"}]}]}
+{"type":"hello","v":2,"host":"Mac mini"}
+{"type":"status","spaces":[{"space":"phpMyFAQ","state":"busy","terminals":3,
+  "agents":[{"address":"t1","agent":"claude-code","status":"working",
+             "msg":"Running the test suite","progress":40}]}]}
 {"type":"result","id":"<uuid>","ok":true,"message":"started 'sandbox run claude' in t9"}
 ```
 
 iPad → Mac:
 
 ```json
-{"type":"hello","v":1,"host":"iPad mini"}
+{"type":"hello","v":2,"host":"iPad mini"}
 {"type":"toggle","id":"<uuid>","space":"phpMyFAQ","force":false}
 ```
 
@@ -169,10 +170,19 @@ iPad's version, and "both sides show a notice" below would not be possible.
 
 Rules:
 
-- `state` is `off` (no agent), `idle` (all agents idle) or `busy` (at least one not idle).
+- `state` is `off` (no agent), `idle` (all agents idle), `busy` (at least one not idle)
+  or `blocked` (at least one agent has the status `blocked`, that is, it waits for a
+  person; this wins over `busy`).
+- An agent may carry `msg` (its own short text about what it is doing, cut to 200
+  characters by the Mac), `kind` (why it is blocked: `permission`, `question` or `auth`)
+  and `progress` (0 to 100). All three are optional.
+- The text shown for a space comes from its leading agent: a blocked one first, else the
+  first that is not idle.
+- The protocol version is 2. Version 1 had neither `blocked` nor the three agent fields.
 - The Mac sends `status` on every change, and at least every 2 s as a heartbeat.
 - The iPad counts as disconnected when no `status` arrived for 6 s.
-- A `toggle` on a space in state `busy` without `force:true` is rejected with `ok:false`.
+- A `toggle` on a space in state `busy` or `blocked` without `force:true` is rejected
+  with `ok:false`.
 - If `v` does not match, both sides show a version mismatch notice and toggle nothing:
   the iPad sends no `toggle`, and the Mac answers any `toggle` with `ok:false`. The Mac
   also rejects a `toggle` that arrives before the iPad's `hello`.
@@ -278,7 +288,8 @@ loopback interface, so the Mac app reaches the simulated iPad app at `127.0.0.1:
 ### 5.6 User interface
 
 - `MenuBarExtra`, no Dock icon. The icon shows connected/disconnected.
-- Menu: list of all spaces with their state, a click toggles (with a confirmation on `busy`).
+- Menu: list of all spaces with their state and the agent's text, a click toggles (with a
+  confirmation on `busy` and `blocked`).
 - Settings, tab "Allgemein": path to `hc`, agent command, launch at login
   (`SMAppService`), the simulator switch.
 - Settings, tab "Spaces": a form for `spaces.json` (see 5.4). The list shows "Vorgabe für
@@ -292,6 +303,12 @@ loopback interface, so the Mac app reaches the simulated iPad app at `127.0.0.1:
 
 `hc ls --json` is the only source of the space list. Start by polling it every second;
 send `status` only on change.
+
+`hc ls` does not print an agent's `msg`, `kind` or `progress`. After each `hc ls`, the
+Mac therefore runs `hc get <t> --json` once per agent terminal (never for shells) and
+takes the three values from its `status`, but only if that `status.state` equals the
+status `hc ls` reported; otherwise the text would belong to another moment. A failing
+`hc get` costs only the text.
 
 `hc events` (verified, see `docs/findings.md`, point 2) is used as a trigger, not as a
 data source: its first line is a snapshot, then come JSON-RPC notifications
@@ -311,16 +328,18 @@ so the space list is not rebuilt from it. Instead:
 - `DeckListener`: `NWListener` on port 27042, **loopback only**. Exactly one connection;
   a new one replaces the old one.
 - Button grid with `LazyVGrid`, adaptive, for iPad mini in portrait and landscape.
-  Colors: gray `off`, green `idle`, orange `busy`. Show the state as text as well, not
-  only as color.
+  Colors: gray `off`, green `idle`, orange `busy`, red `blocked`. Show the state as text
+  as well, not only as color. Above the state, in small type and at most two lines, the
+  agent's `msg`; for a blocked agent without `msg` a sentence derived from `kind`
+  („wartet auf eine Erlaubnis“, „wartet auf eine Antwort“, „wartet auf eine Anmeldung“).
 - A tap sends `toggle`; the button shows "…" until the state changes or a `result` with
   `ok:false` arrives (then show the error as a banner). Timeout 30 s.
-- A tap on `busy` asks for confirmation and only then sends `force:true`.
+- A tap on `busy` or `blocked` asks for confirmation and only then sends `force:true`.
 - Header: connection state, Mac name from `hello`, "n of m active".
 - Disconnected: buttons grayed out, last known state stays visible.
 - Keep the screen awake while connected (`isIdleTimerDisabled`), can be turned off.
 - Order: as delivered by the Mac (sorted alphabetically there, case-insensitive).
-- UI language is German (labels: „aus“, „bereit“, „arbeitet“, „Mac verbunden“,
+- UI language is German (labels: „aus“, „bereit“, „arbeitet“, „blockiert“, „Mac verbunden“,
   „Mac nicht verbunden“, „n von m aktiv“), dark mode by default.
 
 ## 7. Security

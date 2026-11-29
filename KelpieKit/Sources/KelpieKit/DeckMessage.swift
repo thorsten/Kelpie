@@ -1,7 +1,8 @@
 import Foundation
 
 public enum DeckProtocol {
-    public static let version = 1
+    /// 2 added the state `blocked` and the agents' `msg`, `kind` and `progress`.
+    public static let version = 2
     public static let port: UInt16 = 27042
     /// Longest accepted line, without the newline.
     public static let maxLineBytes = 64 * 1024
@@ -17,11 +18,23 @@ public struct AgentStatus: Codable, Sendable, Equatable {
     public var address: String
     public var agent: String
     public var status: String?
+    /// The agent's own short text about what it is doing.
+    public var msg: String?
+    /// Why it is blocked: `permission`, `question` or `auth`.
+    public var kind: String?
+    /// 0 to 100.
+    public var progress: Int?
 
-    public init(address: String, agent: String, status: String?) {
+    public init(
+        address: String, agent: String, status: String?,
+        msg: String? = nil, kind: String? = nil, progress: Int? = nil
+    ) {
         self.address = address
         self.agent = agent
         self.status = status
+        self.msg = msg
+        self.kind = kind
+        self.progress = progress
     }
 }
 
@@ -32,6 +45,21 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     public var agents: [AgentStatus]
 
     public var id: String { space }
+
+    /// The agent the space's state comes from: a blocked one first, else the first
+    /// that is not idle. Nil when all are idle or there is none.
+    public var leadingAgent: AgentStatus? {
+        agents.first { $0.status == HcTerminal.blockedStatus }
+            ?? agents.first { $0.status != HcTerminal.idleStatus }
+    }
+
+    /// The short text to show under the space's name, if the leading agent gave one.
+    public var detail: String? {
+        guard let text = leadingAgent?.msg?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty
+        else { return nil }
+        return text
+    }
 
     public init(space: String, state: SpaceState, terminals: Int, agents: [AgentStatus]) {
         self.space = space

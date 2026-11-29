@@ -4,19 +4,12 @@ import SwiftUI
 import UIKit
 
 extension SpaceState {
-    var label: String {
-        switch self {
-        case .off: "aus"
-        case .idle: "bereit"
-        case .busy: "arbeitet"
-        }
-    }
-
     var color: Color {
         switch self {
         case .off: Color(white: 0.22)
         case .idle: Color(red: 0.12, green: 0.48, blue: 0.24)
         case .busy: Color(red: 0.70, green: 0.42, blue: 0.0)
+        case .blocked: Color(red: 0.72, green: 0.16, blue: 0.14)
         }
     }
 }
@@ -37,7 +30,7 @@ struct DeckView: View {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(deck.spaces) { space in
                         SpaceButton(space: space, isPending: deck.pending[space.space] != nil) {
-                            if space.state == .busy {
+                            if space.state.needsForce {
                                 confirming = space
                             } else {
                                 deck.toggle(space)
@@ -52,14 +45,14 @@ struct DeckView: View {
         }
         .background(Color(white: 0.07).ignoresSafeArea())
         .alert(
-            "\(confirming?.space ?? "") arbeitet noch.",
+            confirming?.stopQuestion.title ?? "",
             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
             presenting: confirming
         ) { space in
             Button("Trotzdem beenden", role: .destructive) { deck.toggle(space, force: true) }
             Button("Abbrechen", role: .cancel) {}
-        } message: { _ in
-            Text("Der Agent wird unterbrochen und dann beendet.")
+        } message: { space in
+            Text(space.stopQuestion.text)
         }
         .onChange(of: deck.isConnected, initial: true) { applyIdleTimer() }
         .onChange(of: keepAwake) { applyIdleTimer() }
@@ -163,8 +156,15 @@ private struct SpaceButton: View {
                     .lineLimit(3)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 4)
+                if !isPending, let hint = space.hint {
+                    Text(hint)
+                        .font(.caption)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                        .opacity(0.85)
+                }
                 Text(isPending ? "…" : space.state.label)
-                    .font(.subheadline)
+                    .font(.subheadline.weight(space.state == .blocked ? .semibold : .regular))
                     .opacity(0.85)
             }
             .padding(12)
@@ -175,6 +175,9 @@ private struct SpaceButton: View {
         }
         .buttonStyle(.plain)
         .disabled(isPending)
-        .accessibilityLabel("\(space.space), \(isPending ? "wird geschaltet" : space.state.label)")
+        .accessibilityLabel(
+            "\(space.space), \(isPending ? "wird geschaltet" : space.state.label)"
+                + (space.hint.map { ", \($0)" } ?? "")
+        )
     }
 }

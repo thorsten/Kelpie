@@ -4,20 +4,12 @@ import KelpieMacCore
 import SwiftUI
 
 extension SpaceState {
-    /// The German labels shared with the iPad app.
-    var label: String {
-        switch self {
-        case .off: "aus"
-        case .idle: "bereit"
-        case .busy: "arbeitet"
-        }
-    }
-
     var color: NSColor {
         switch self {
         case .off: .systemGray
         case .idle: .systemGreen
         case .busy: .systemOrange
+        case .blocked: .systemRed
         }
     }
 
@@ -36,6 +28,17 @@ extension SpaceState {
 
 struct SpaceMenu: View {
     let model: AppModel
+
+    /// "name – state", plus the agent's text shortened to fit a menu.
+    private func title(for space: SpaceStatus, toggling: Bool) -> String {
+        if toggling { return "\(space.space) – …" }
+        var title = "\(space.space) – \(space.state.label)"
+        if let hint = space.hint {
+            let short = hint.count > 60 ? hint.prefix(59) + "…" : Substring(hint)
+            title += ": \(short)"
+        }
+        return title
+    }
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
@@ -67,7 +70,7 @@ struct SpaceMenu: View {
                     model.toggle(space)
                 } label: {
                     Image(nsImage: space.state.dot)
-                    Text("\(space.space) – \(store.toggling.contains(space.space) ? "…" : space.state.label)")
+                    Text(title(for: space, toggling: store.toggling.contains(space.space)))
                 }
                 .disabled(store.toggling.contains(space.space))
             }

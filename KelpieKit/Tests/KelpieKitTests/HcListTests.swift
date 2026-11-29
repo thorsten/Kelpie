@@ -91,7 +91,16 @@ import Testing
         #expect(Space.state(ofAgents: [agent("idle"), agent("idle")]) == .idle)
     }
 
-    @Test(arguments: ["working", "done", "blocked", "error", "something-new", ""])
+    @Test func aBlockedAgentMakesTheSpaceBlockedEvenNextToAWorkingOne() {
+        #expect(Space.state(ofAgents: [agent("blocked")]) == .blocked)
+        #expect(Space.state(ofAgents: [agent("working"), agent("blocked"), agent("idle")]) == .blocked)
+        #expect(SpaceState.blocked.needsForce)
+        #expect(SpaceState.busy.needsForce)
+        #expect(SpaceState.idle.needsForce == false)
+        #expect(SpaceState.off.needsForce == false)
+    }
+
+    @Test(arguments: ["working", "done", "error", "something-new", ""])
     func anyOtherStatusIsBusy(status: String) {
         #expect(Space.state(ofAgents: [agent("idle"), agent(status)]) == .busy)
     }

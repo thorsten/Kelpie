@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct DeckCodecTests {
     static let samples: [DeckMessage] = [
-        .hello(version: 1, host: "Mac mini"),
+        .hello(version: DeckProtocol.version, host: "Mac mini"),
         .status(spaces: [SpaceStatus(
             space: "phpMyFAQ", state: .idle, terminals: 3,
             agents: [AgentStatus(address: "t1", agent: "claude-code", status: "idle")]
@@ -27,6 +27,41 @@ import Testing
         #expect(try DeckCodec.decode(Data(toggle.utf8)) == .toggle(id: "x", space: "phpMyFAQ", force: false))
     }
 
+    @Test func carriesTheBlockedStateAndTheAgentsText() throws {
+        let line = #"{"type":"status","spaces":[{"space":"A","state":"blocked","terminals":2,"agents":[{"address":"t1","agent":"claude-code","status":"working","msg":"Running tests","progress":40},{"address":"t2","agent":"claude-code","status":"blocked","msg":"May I run rm?","kind":"permission"}]}]}"#
+        guard case let .status(spaces)? = try DeckCodec.decode(Data(line.utf8)) else {
+            Issue.record("expected a status")
+            return
+        }
+        #expect(spaces[0].state == .blocked)
+        #expect(spaces[0].agents[0].progress == 40)
+        // The blocked agent leads, not the first one.
+        #expect(spaces[0].leadingAgent?.address == "t2")
+        #expect(spaces[0].detail == "May I run rm?")
+        #expect(spaces[0].leadingAgent?.kind == "permission")
+        #expect(try DeckCodec.decode(DeckCodec.encode(.status(spaces: spaces)).dropLast()) == .status(spaces: spaces))
+    }
+
+    @Test func detailComesFromTheFirstAgentThatIsNotIdle() {
+        func agent(_ status: String, _ msg: String?) -> AgentStatus {
+            AgentStatus(address: "t", agent: "claude-code", status: status, msg: msg)
+        }
+        func space(_ agents: [AgentStatus]) -> SpaceStatus {
+            SpaceStatus(space: "A", state: .busy, terminals: agents.count, agents: agents)
+        }
+        #expect(space([agent("idle", "old"), agent("working", "Reading files")]).detail == "Reading files")
+        #expect(space([agent("idle", "leftover")]).detail == nil)
+        #expect(space([agent("working", nil)]).detail == nil)
+        #expect(space([agent("working", "   ")]).detail == nil)
+        #expect(space([]).detail == nil)
+    }
+
+    @Test func theVersionIsTwo() {
+        #expect(DeckProtocol.version == 2)
+        #expect(String(decoding: DeckCodec.encode(.hello(version: DeckProtocol.version, host: "m")), as: UTF8.self)
+            == #"{"host":"m","type":"hello","v":2}"# + "\n")
+    }
+
     @Test func unknownTypeIsIgnored() throws {
         #expect(try DeckCodec.decode(Data(#"{"type":"future","x":1}"#.utf8)) == nil)
     }
@@ -46,7 +81,7 @@ import Testing
 }
 
 @Suite struct LineFramerTests {
-    let hello = DeckMessage.hello(version: 1, host: "Mac mini")
+    let hello = DeckMessage.hello(version: DeckProtocol.version, host: "Mac mini")
     let toggle = DeckMessage.toggle(id: "1", space: "A", force: false)
 
     @Test func splitLineIsJoined() throws {

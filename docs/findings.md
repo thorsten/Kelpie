@@ -278,3 +278,21 @@ answered `Accepted`, the ticket was stapled, and `spctl --assess --type execute`
 **Confirmed by the user** on 2026-11-29, not observed by the agent: the notarized app
 was installed on the second Mac and works there, including the USB connection to the
 iPad and "Bei der Anmeldung starten" (the login item through `SMAppService`).
+
+## Where an agent's short text comes from
+
+Checked on 2026-11-29 for the `blocked` state and the text under the space name.
+
+- `hc ls --json` prints only the status word. For the terminal of this session it gave
+  `"status":"working"` and nothing else about the status.
+- `hc get <t> --json` has the whole record: `status: {"app":"claude-code","msg":"…",
+  "state":"working"}`. The schema (`Status`) also lists `kind` ("permission, question or
+  auth (blocked only, when the program said)"), `progress` ("0..100") and `title`.
+- Read-only run of the Mac core against the real `hc`: the space of this session came
+  back as `busy` with the `msg` of the command that was running at that moment.
+
+**Not observed:** a real agent in the state `blocked`, and therefore neither a real
+`kind` nor what `hc interrupt` does to an open permission question. The red state and
+its texts are tested with the fake `hc` only. What is known from the manual: `hc send`
+refuses a blocked program without `--force`, which Kelpie never passes; if the interrupt
+does not clear the block, stopping the space fails with hc's message.

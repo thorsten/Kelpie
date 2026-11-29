@@ -206,6 +206,14 @@ struct Rig {
         #expect(await rig.hc.actions.isEmpty)
     }
 
+    @Test func rejectsBlockedWithoutForceAndSaysWhy() async throws {
+        let rig = try Rig()
+        await rig.hc.setStatus("blocked", of: "t1")
+        let outcome = await rig.controller.toggle(space: "phpMyFAQ", force: false)
+        #expect(outcome == ToggleOutcome(ok: false, message: "'phpMyFAQ' waits for an answer; confirm to stop it anyway"))
+        #expect(await rig.hc.actions.isEmpty)
+    }
+
     @Test func stopsBusyWithForce() async throws {
         let rig = try Rig()
         await rig.hc.setStatus("working", of: "t1")
@@ -248,6 +256,52 @@ struct Rig {
             case let .send(_, text): #expect(["sandbox run claude", "/exit"].contains(text))
             }
         }
+    }
+}
+
+@Suite struct SpaceDetailTests {
+    @Test func addsTextReasonAndProgressFromHcGet() async throws {
+        let rig = try Rig()
+        await rig.hc.setStatusDetail(.init(state: "blocked", msg: "May I run rm?", kind: "permission"), of: "t1")
+        await rig.hc.setStatusDetail(.init(state: "working", msg: "Running tests", progress: 40), of: "t2")
+        let spaces = try await rig.controller.spacesWithDetails()
+        let first = try #require(spaces.first { $0.name == "phpMyFAQ" })
+        let second = try #require(spaces.first { $0.name == "phpMyFAQ-4.1" })
+        #expect(first.state == .blocked)
+        #expect(first.status.detail == "May I run rm?")
+        #expect(first.status.agents == [
+            AgentStatus(address: "t1", agent: "claude-code", status: "blocked", msg: "May I run rm?", kind: "permission"),
+        ])
+        #expect(second.state == .busy)
+        #expect(second.status.agents[0].progress == 40)
+        // Only agents are asked, never the shells.
+        #expect(await rig.hc.calls.filter { $0 != .list } == [.get("t1"), .get("t2")])
+        #expect(await rig.hc.actions.isEmpty)
+    }
+
+    @Test func ignoresTextFromAnotherStateThanTheListed() async throws {
+        let rig = try Rig()
+        // `hc ls` said idle; by the time of `hc get` the agent works on something.
+        await rig.hc.setStatusDetail(.init(state: "working", msg: "Too late"), of: "t1")
+        await rig.hc.setStatus("idle", of: "t1")
+        let space = try #require(try await rig.controller.spacesWithDetails().first { $0.name == "phpMyFAQ" })
+        #expect(space.state == .idle)
+        #expect(space.status.agents[0].msg == nil)
+    }
+
+    @Test func cutsVeryLongText() async throws {
+        let rig = try Rig()
+        await rig.hc.setStatusDetail(.init(state: "working", msg: String(repeating: "a", count: 5000)), of: "t1")
+        let space = try #require(try await rig.controller.spacesWithDetails().first { $0.name == "phpMyFAQ" })
+        #expect(space.status.agents[0].msg?.count == SpaceController.maxMessageLength)
+    }
+
+    @Test func decodesTheStatusOfTheRealHcGet() throws {
+        let json = #"{"address":"t1j","foreground":{"argv":["claude"],"cwd":"/x","name":"2.1.332","pid":22072},"pid":14003,"status":{"app":"claude-code","msg":"Inspecting terminal details","state":"working"}}"#
+        let detail = try JSONDecoder().decode(HcTerminalDetail.self, from: Data(json.utf8))
+        #expect(detail.status == .init(state: "working", msg: "Inspecting terminal details"))
+        let shell = #"{"address":"t9","foreground":{"argv":["/bin/zsh","-l"],"cwd":"/x","name":"zsh","pid":1},"pid":1,"status":null}"#
+        #expect(try JSONDecoder().decode(HcTerminalDetail.self, from: Data(shell.utf8)).status == nil)
     }
 }
 

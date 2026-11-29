@@ -14,6 +14,7 @@ public struct ToggleOutcome: Sendable, Equatable {
 public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
     case unknownSpace(String)
     case busy(String)
+    case blocked(String)
     case inProgress(String)
     case noFreeShell(String)
     case stillWorking(terminal: String, status: String?)
@@ -23,6 +24,7 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
         switch self {
         case let .unknownSpace(space): "unknown space '\(space)'"
         case let .busy(space): "'\(space)' is busy; confirm to stop it anyway"
+        case let .blocked(space): "'\(space)' waits for an answer; confirm to stop it anyway"
         case let .inProgress(space): "'\(space)' is already being toggled"
         case let .noFreeShell(space): "no free shell tab in '\(space)': every shell runs a program"
         case let .stillWorking(terminal, status):
@@ -54,8 +56,29 @@ public actor SpaceController {
         self.fallbackAgent = fallbackAgent
     }
 
+    /// Longest `msg` passed on; the rest is cut off.
+    public static let maxMessageLength = 200
+
     public func spaces() async throws -> [Space] {
         Space.spaces(from: try await hc.listTerminals())
+    }
+
+    /// The spaces with what `hc ls` leaves out: each agent's short text, the reason it
+    /// is blocked and its progress, fetched with one `hc get` per agent.
+    public func spacesWithDetails() async throws -> [Space] {
+        var terminals = try await hc.listTerminals()
+        for index in terminals.indices where terminals[index].isAgent && terminals[index].where != nil {
+            // A terminal that vanished since `hc ls`, or any other failure, costs only
+            // the extra text.
+            guard let status = try? await hc.get(terminals[index].address).status,
+                  // Text from another state than the one `hc ls` reported would mislead.
+                  status.state == terminals[index].status
+            else { continue }
+            terminals[index].msg = status.msg.map { String($0.prefix(Self.maxMessageLength)) }
+            terminals[index].kind = status.kind
+            terminals[index].progress = status.progress
+        }
+        return Space.spaces(from: terminals)
     }
 
     private func space(named name: String) async throws -> Space {
@@ -75,7 +98,9 @@ public actor SpaceController {
         defer { inProgress.remove(name) }
         do {
             let space = try await space(named: name)
-            if space.state == .busy && !force { throw SpaceError.busy(name) }
+            if space.state.needsForce && !force {
+                throw space.state == .blocked ? SpaceError.blocked(name) : SpaceError.busy(name)
+            }
             let message = space.agents.isEmpty ? try await up(space) : try await down(space)
             return ToggleOutcome(ok: true, message: message)
         } catch {

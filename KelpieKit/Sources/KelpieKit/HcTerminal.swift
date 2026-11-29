@@ -6,6 +6,7 @@ public struct HcTerminal: Codable, Sendable, Equatable {
     /// `agent` value of a free shell.
     public static let shellAgent = "zsh"
     public static let idleStatus = "idle"
+    public static let blockedStatus = "blocked"
 
     public var address: String
     public var agent: String
@@ -16,6 +17,14 @@ public struct HcTerminal: Codable, Sendable, Equatable {
     public var turn: Int?
     /// `"<space name> / <tab number>"`. Missing for terminals outside a Herdr space.
     public var `where`: String?
+
+    // Not part of `hc ls`: filled in from `hc get` for agents (see `SpaceController`).
+    /// The agent's own short text about what it is doing.
+    public var msg: String?
+    /// Why it is blocked: `permission`, `question` or `auth`.
+    public var kind: String?
+    /// 0 to 100, when the agent says.
+    public var progress: Int?
 
     public init(
         address: String, agent: String, cwd: String? = nil, state: String? = "live",
@@ -32,6 +41,8 @@ public struct HcTerminal: Codable, Sendable, Equatable {
 
     public var isAgent: Bool { agent != Self.shellAgent }
     public var isIdle: Bool { status == Self.idleStatus }
+    /// The agent waits for a person: a permission, a question or a login.
+    public var isBlocked: Bool { status == Self.blockedStatus }
 }
 
 public enum HcListError: Error, Equatable, Sendable {

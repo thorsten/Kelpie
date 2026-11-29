@@ -7,6 +7,11 @@ public enum SpaceState: String, Codable, Sendable, Equatable {
     case idle
     /// At least one agent is not idle (any status word other than `idle`, or none).
     case busy
+    /// At least one agent waits for a person. Wins over `busy`.
+    case blocked
+
+    /// States in which a toggle interrupts something and therefore needs `force`.
+    public var needsForce: Bool { self == .busy || self == .blocked }
 }
 
 public struct SpaceTab: Sendable, Equatable {
@@ -45,6 +50,7 @@ public struct Space: Sendable, Equatable {
 
     public static func state(ofAgents agents: [HcTerminal]) -> SpaceState {
         if agents.isEmpty { return .off }
+        if agents.contains(where: \.isBlocked) { return .blocked }
         return agents.allSatisfy(\.isIdle) ? .idle : .busy
     }
 
@@ -72,7 +78,12 @@ public struct Space: Sendable, Equatable {
             space: name,
             state: state,
             terminals: tabs.count,
-            agents: agents.map { AgentStatus(address: $0.address, agent: $0.agent, status: $0.status) }
+            agents: agents.map {
+                AgentStatus(
+                    address: $0.address, agent: $0.agent, status: $0.status,
+                    msg: $0.msg, kind: $0.kind, progress: $0.progress
+                )
+            }
         )
     }
 }

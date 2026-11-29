@@ -6,7 +6,8 @@ Two native apps that let an iPad start and stop the Herdr spaces of a Mac over a
 cable.
 
 The iPad shows one button per space. The color is the state: gray for off, green for an
-idle agent, orange for a working one. A tap starts the agent in the space's first free
+idle agent, orange for a working one, red for one that waits for you (a permission, a
+question). Under the name the agent says in a few words what it is doing. A tap starts the agent in the space's first free
 shell tab, or shuts it down cleanly with `/exit`. The Mac app sits in the menu bar and
 does the same without an iPad.
 
@@ -54,8 +55,12 @@ your developer account.
    can be changed in the settings, where "Bei der Anmeldung starten" is as well.
 2. Start Kelpie on the iPad and plug it into the Mac. Within a few seconds both sides
    show the connection, and the iPad shows one button per space.
-3. Tap a gray button to start the agent, a green one to stop it. An orange one asks
-   first, because the agent is interrupted before it is stopped.
+3. Tap a gray button to start the agent, a green one to stop it. An orange or red one
+   asks first, because the agent is interrupted before it is stopped.
+
+Both apps have to speak the same protocol version; after an update that changes it,
+update the Mac app and the iPad app together. Until then both show a notice and toggle
+nothing.
 
 For a Mac other than the one you build on, the app has to be signed with a Developer ID
 and notarized, or Gatekeeper refuses it:
