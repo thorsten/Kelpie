@@ -376,7 +376,10 @@ private struct SpaceButton: View {
                 // Whatever the space's state: an action does not touch the agent.
                 Section(Wording.actions(l)) {
                     ForEach(actions, id: \.self) { name in
-                        Button(name, systemImage: "play") { onAction(name) }
+                        // A different sign for what is typed into a tab of the space.
+                        Button(name, systemImage: space.typed?.contains(name) == true ? "terminal" : "play") {
+                            onAction(name)
+                        }
                             .disabled(space.running != nil)
                     }
                 }

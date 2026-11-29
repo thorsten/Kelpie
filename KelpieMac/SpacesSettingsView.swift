@@ -101,6 +101,7 @@ private struct ActionRow: Identifiable, Equatable {
     let id = UUID()
     var name: String
     var run: String
+    var tab: Bool
 }
 
 private struct SpaceEntryEditor: View {
@@ -157,7 +158,7 @@ private struct SpaceEntryEditor: View {
         _hidden = State(initialValue: entry.hidden == true)
         _finished = State(initialValue: entry.notifyFinished.map { $0 ? "yes" : "no" } ?? "inherit")
         _icon = State(initialValue: entry.icon ?? "")
-        _actions = State(initialValue: (entry.actions ?? []).map { ActionRow(name: $0.name, run: $0.run) })
+        _actions = State(initialValue: (entry.actions ?? []).map { ActionRow(name: $0.name, run: $0.run, tab: $0.isTyped) })
     }
 
     /// The names of the defaults' actions, which a space has as well.
@@ -184,7 +185,7 @@ private struct SpaceEntryEditor: View {
             agent: command, up: up, down: down, hidden: hidden,
             notifyFinished: finished == "inherit" ? nil : finished == "yes",
             icon: isDefaults ? nil : icon,
-            actions: actions.map { SpaceAction(name: $0.name, run: $0.run) }
+            actions: actions.map { SpaceAction(name: $0.name, run: $0.run, tab: $0.tab ? true : nil) }
         ).normalized
     }
 
@@ -262,10 +263,13 @@ private struct SpaceEntryEditor: View {
                     HStack {
                         TextField(l.pick("Name", "Name"), text: $row.name, prompt: Text(l.pick("Tests", "Tests")))
                             .labelsHidden()
-                            .frame(width: 150)
+                            .frame(width: 120)
                         TextField(l.pick("Befehl", "Command"), text: $row.run, prompt: Text("make test"))
                             .labelsHidden()
                             .font(.body.monospaced())
+                        Toggle(l.pick("im Tab", "in a tab"), isOn: $row.tab)
+                            .toggleStyle(.checkbox)
+                            .fixedSize()
                         Button(l.pick("Aktion entfernen", "Remove action"), systemImage: "minus.circle") {
                             actions.removeAll { $0.id == row.id }
                         }
@@ -274,7 +278,7 @@ private struct SpaceEntryEditor: View {
                     }
                 }
                 Button(l.pick("Aktion hinzufügen", "Add action"), systemImage: "plus") {
-                    actions.append(ActionRow(name: "", run: ""))
+                    actions.append(ActionRow(name: "", run: "", tab: false))
                 }
                 .disabled(actions.count >= SpaceAction.maxCount)
             } header: {
@@ -282,8 +286,8 @@ private struct SpaceEntryEditor: View {
             } footer: {
                 Text(
                     l.pick(
-                        "Benannte Shell-Befehle wie „Tests“ oder „Container neu starten“, ausgeführt wie die Befehle oben im Ordner des ersten Tabs. Sie stehen im Menü unter „Aktionen“ und auf dem iPad nach langem Druck auf die Taste. Das iPad kennt und sendet nur den Namen. Eine Zeile ohne Name oder Befehl wird nicht gesichert.",
-                        "Named shell commands such as “Tests” or “Restart containers”, run like the commands above in the folder of the first tab. They appear in the menu under “Actions” and on the iPad after a long press on the button. The iPad knows and sends only the name. A line without a name or a command is not saved."
+                        "Benannte Shell-Befehle wie „Tests“ oder „Container neu starten“, ausgeführt wie die Befehle oben im Ordner des ersten Tabs. Sie stehen im Menü unter „Aktionen“ und auf dem iPad nach langem Druck auf die Taste. Das iPad kennt und sendet nur den Namen. Eine Zeile ohne Name oder Befehl wird nicht gesichert. Mit „im Tab“ wird der Befehl stattdessen sichtbar in einen freien Shell-Tab des Space getippt; Kelpie erfährt dann nicht, wie er ausgeht.",
+                        "Named shell commands such as “Tests” or “Restart containers”, run like the commands above in the folder of the first tab. They appear in the menu under “Actions” and on the iPad after a long press on the button. The iPad knows and sends only the name. A line without a name or a command is not saved. With “in a tab” the command is typed visibly into a free shell tab of the space instead; Kelpie then does not learn how it ends."
                     ) + (isDefaults
                         ? l.pick(" Die Aktionen der Vorgabe hat jeder Space.", " Every space has the default's actions.")
                         : inheritedActions.isEmpty

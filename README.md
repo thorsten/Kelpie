@@ -150,7 +150,8 @@ Per space you can set the agent command and two hooks. The easiest way is the ta
   the space's folder, whatever the agent does. You start them from the Mac menu
   ("Actions") or on the iPad with a long press on the space's button. The iPad only
   ever sends the name; the command stays on the Mac. Actions in `defaults` are offered
-  for every space.
+  for every space. With `"tab": true` the command is typed into a free shell tab of the
+  space instead, where you see it run; Kelpie then does not learn how it ends.
 
 The Mac's notifications can be silenced between two times of the day ("Quiet hours" in
 the settings); the menu bar icon and the iPad keep showing the state.

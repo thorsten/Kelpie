@@ -74,7 +74,7 @@ public final class DeckModel {
     @ObservationIgnored private var noteDeadline: ContinuousClock.Instant?
     @ObservationIgnored private let noteDuration: Duration
     /// The actions asked for and not yet answered, by the id of the request.
-    @ObservationIgnored private var actionRequests: [String: (space: String, name: String)] = [:]
+    @ObservationIgnored private var actionRequests: [String: (space: String, name: String, typed: Bool)] = [:]
     /// Ids of requests that were for several spaces at once.
     @ObservationIgnored private var groupRequests: Set<String> = []
     @ObservationIgnored private let wallClock: @MainActor () -> Date
@@ -197,7 +197,9 @@ public final class DeckModel {
             if let request = actionRequests.removeValue(forKey: id) {
                 noteActivity()
                 if ok {
-                    note = "\(request.space): " + Wording.actionDone(request.name, language)
+                    note = "\(request.space): " + (request.typed
+                        ? Wording.actionTyped(request.name, language)
+                        : Wording.actionDone(request.name, language))
                     noteDeadline = .now + noteDuration
                 } else {
                     banner = "\(request.space): " + (problem?.text(language) ?? text)
@@ -258,7 +260,7 @@ public final class DeckModel {
               !actionRequests.values.contains(where: { $0.space == space.space })
         else { return }
         let id = UUID().uuidString
-        actionRequests[id] = (space.space, name)
+        actionRequests[id] = (space.space, name, space.typed?.contains(name) == true)
         send(.action(id: id, space: space.space, name: name))
     }
 

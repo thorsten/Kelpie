@@ -63,7 +63,13 @@ public final class SpacesConfigFile: @unchecked Sendable {
             raw["hidden"] = entry.hidden
             raw["notifyFinished"] = entry.notifyFinished
             raw["icon"] = entry.icon
-            raw["actions"] = entry.actions.map { $0.map { ["name": $0.name, "run": $0.run] } }
+            raw["actions"] = entry.actions.map { actions in
+                actions.map { action -> [String: Any] in
+                    var raw: [String: Any] = ["name": action.name, "run": action.run]
+                    if action.isTyped { raw["tab"] = true }
+                    return raw
+                }
+            }
             root[name] = raw.isEmpty ? nil : raw
 
             do {

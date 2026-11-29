@@ -60,6 +60,9 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     /// The names of the space's actions, from the Mac's configuration. The commands
     /// behind them stay on the Mac.
     public var actions: [String]?
+    /// Those of `actions` that are typed into a shell tab of the space. For them the
+    /// Mac reports that they were typed, not how they ended.
+    public var typed: [String]?
     /// The name of the action that runs for the space right now.
     public var running: String?
 
@@ -84,13 +87,16 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     public static func arranged(
         _ spaces: [SpaceStatus], hidden: (String) -> Bool = { _ in false }, activeFirst: Bool,
         icon: (String) -> String? = { _ in nil },
-        actions: (String) -> [String] = { _ in [] }
+        actions: (String) -> [String] = { _ in [] },
+        typed: (String) -> [String] = { _ in [] }
     ) -> [SpaceStatus] {
         let visible = spaces.filter { !hidden($0.space) }.map { space in
             var space = space
             space.icon = icon(space.space)
             let names = actions(space.space)
             space.actions = names.isEmpty ? nil : names
+            let inTab = typed(space.space).filter(names.contains)
+            space.typed = inTab.isEmpty ? nil : inTab
             return space
         }
         guard activeFirst else { return visible }
@@ -134,8 +140,10 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
 
     public init(
         space: String, state: SpaceState, terminals: Int, agents: [AgentStatus], since: Int? = nil,
-        icon: String? = nil, actions: [String]? = nil, running: String? = nil
+        icon: String? = nil, actions: [String]? = nil, typed: [String]? = nil,
+        running: String? = nil
     ) {
+        self.typed = typed
         self.actions = actions
         self.running = running
         self.icon = icon

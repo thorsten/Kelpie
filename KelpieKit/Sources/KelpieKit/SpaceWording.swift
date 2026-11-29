@@ -167,6 +167,12 @@ public enum Wording {
         language.pick("„\(name)“ ist fertig.", "'\(name)' is done.")
     }
 
+    /// The short note after an action was typed into a shell tab. How it ends is to be
+    /// seen there.
+    public static func actionTyped(_ name: String, _ language: Language) -> String {
+        language.pick("„\(name)“ läuft in einem Tab.", "'\(name)' runs in a tab.")
+    }
+
     public static func cancel(_ language: Language) -> String {
         language.pick("Abbrechen", "Cancel")
     }

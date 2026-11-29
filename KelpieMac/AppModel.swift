@@ -225,7 +225,8 @@ final class AppModel {
                     // On by default; a missing value must not read as off.
                     activeFirst: UserDefaults.standard.object(forKey: SettingsKey.activeFirst) as? Bool ?? true,
                     icon: config.icon(for:),
-                    actions: { config.actions(for: $0).map(\.name) }
+                    actions: { config.actions(for: $0).map(\.name) },
+                    typed: { config.actions(for: $0).filter(\.isTyped).map(\.name) }
                 )
             }
         )

@@ -23,13 +23,19 @@ public struct SpaceAction: Codable, Sendable, Equatable {
     public static let maxCount = 12
 
     public var name: String
-    /// A shell command, run like a hook.
+    /// A shell command. Run like a hook, out of sight, unless `tab` says otherwise.
     public var run: String
+    /// True types the command into a free shell tab of the space instead, where it is
+    /// seen running. Kelpie then does not learn how it ends.
+    public var tab: Bool?
 
-    public init(name: String, run: String) {
+    public init(name: String, run: String, tab: Bool? = nil) {
         self.name = name
         self.run = run
+        self.tab = tab
     }
+
+    public var isTyped: Bool { tab == true }
 }
 
 /// `~/.config/kelpie/spaces.json` (SPEC.md 5.4). A space's own entry wins over
@@ -79,7 +85,7 @@ public struct SpacesConfig: Sendable, Equatable {
                       let name = clean(action.name).map({ String($0.prefix(SpaceAction.maxNameLength)) }),
                       names.insert(name).inserted
                 else { return nil }
-                return SpaceAction(name: name, run: run)
+                return SpaceAction(name: name, run: run, tab: action.isTyped ? true : nil)
             }
             return Entry(
                 agent: clean(agent), up: clean(up), down: clean(down),

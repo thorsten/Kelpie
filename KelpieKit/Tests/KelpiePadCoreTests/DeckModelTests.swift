@@ -334,6 +334,19 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(model.note == nil)
     }
 
+    @Test func anActionTypedIntoATabIsNotCalledDone() async {
+        var a = space("A", .off)
+        a.actions = ["Dev server"]
+        a.typed = ["Dev server"]
+        await connect([a])
+        model.runAction("Dev server", in: model.spaces[0])
+        await eventually("action sent") { mac.heard.count == 2 }
+        guard mac.heard.count == 2, case let .action(id, _, _) = mac.heard[1] else { return }
+        mac.say(.result(id: id, ok: true, message: "typed 'Dev server' into t9b"))
+        await eventually("note") { model.note != nil }
+        #expect(model.note == "A: „Dev server“ läuft in einem Tab.")
+    }
+
     @Test func aSpaceThatRunsAnActionTakesNoSecondOne() async {
         var a = space("A", .idle)
         a.actions = ["Tests"]

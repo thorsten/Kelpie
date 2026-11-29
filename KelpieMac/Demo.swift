@@ -55,6 +55,7 @@ enum Demo {
         "api-gateway": .init(actions: [
             SpaceAction(name: "Run tests", run: "make test"),
             SpaceAction(name: "Restart containers", run: "docker compose restart"),
+            SpaceAction(name: "Dev server", run: "npm run dev", tab: true),
         ]),
     ])
     nonisolated static let hooks = FakeHookRunner()

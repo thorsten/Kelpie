@@ -228,6 +228,10 @@ Rules:
   `unknown_action` or `action_running`, with the action's name in `action`. It is
   rejected like a `toggle` when `v` does not match or the iPad has not said hello. No
   entry in `can` announces it: a Mac that lists `actions` understands it.
+- A space may carry `typed` (from 0.5.1), those of its `actions` that are typed into a
+  shell tab. For them the `result` comes when the command was typed, and the iPad's
+  note says that it runs in a tab instead of that it is done. Optional; an iPad app of
+  0.5.0 ignores it and calls such an action done.
 - The text shown for a space comes from its leading agent: one with the status `blocked`
   or `error` first, else the first that is not idle. A space that is `blocked` because
   of an `error` is labelled „Fehler“ instead of „blockiert“; the color is the same.
@@ -374,6 +378,16 @@ it runs, the space carries its name in `running`. Its end is reported to whoever
 A failure (exit code other than 0, or no result in time) keeps its last lines for the
 Mac menu like a failed hook's (see 5.6).
 
+An action with `"tab": true` (from 0.5.1) is typed into a shell tab of the space
+instead, where it is seen running: `hc send` with the command, to the free shell with
+the highest tab number that sits at its prompt (`hc get`, as for `up`). The agent starts
+in the lowest one, so the two stay apart where the space has more than one shell.
+Without a shell at its prompt nothing is typed (`no_free_shell`); a terminal that runs
+an agent is never typed into. The action counts as done when `hc send` returned, which
+takes a few seconds: Kelpie reports that the command was typed, not how it ends, keeps
+no output of it and sets no time limit. A command that keeps running occupies that
+shell; while every shell of a space is occupied, its agent cannot be started.
+
 ### 5.4 Configuration
 
 File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
@@ -386,7 +400,8 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   "download.phpmyfaq.de": { "agent": "none" },
   "sandbox": { "hidden": true },
   "phpMyFAQ": { "notifyFinished": true, "icon": "questionmark.bubble",
-                "actions": [ { "name": "Tests", "run": "composer test" } ] }
+                "actions": [ { "name": "Tests", "run": "composer test" },
+                             { "name": "Dev server", "run": "npm run dev", "tab": true } ] }
 }
 ```
 
@@ -410,7 +425,8 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   action replaces the one of `defaults` with the same name, in its place. Names and
   commands are trimmed; an action without a name or a command is dropped, of two with
   one name the first counts, a name is cut to 40 characters, and at most 12 actions per
-  space are offered.
+  space are offered. `"tab": true` has the command typed into a shell tab of the space
+  instead of run out of sight (see 5.3).
 - Hooks run through `/bin/zsh -lc` in the `cwd` of the tab with the lowest number.
   Only hooks from this file are ever executed, never text from the iPad.
 - A hook that fails (exit code other than 0, or no result within 300 s) fails the toggle.
@@ -623,7 +639,9 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   working. When the Mac reports the end, a green note "<space>: „<name>“ ist fertig."
   appears above the grid for 6 s (it can be closed earlier), or on failure the red
   banner with the reason, which stays until closed. If the connection ends first, no
-  result is shown; the Mac keeps a failure's output.
+  result is shown; the Mac keeps a failure's output. An action that is typed into a tab
+  has a terminal as its sign in the menu instead of a play triangle, and its note reads
+  "<space>: „<name>“ läuft in einem Tab."
 - A button pulses with a white border for 6 s when its space becomes `blocked` or goes
   from `busy` to `idle`. Changes that happened while disconnected do not count: the
   first `status` of a connection triggers nothing. Can be turned off in the menu. The
@@ -686,7 +704,9 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   compares the name with those in its configuration for that space and runs the command
   written there; text from the iPad is never part of what is run. The command and what
   it printed stay on the Mac: a failure sends the action's name and the last line of
-  its error output.
+  its error output. For an action with `"tab": true` the same command is passed to
+  `hc send`, to a shell at its prompt; like the agent command it comes from the Mac's
+  configuration only.
 - A `stop_idle` from the iPad carries only names of spaces. Each is treated like a
   `toggle` without `force` that can only stop: unknown and hidden names are ignored.
 - Messages over 64 KB and invalid JSON close the connection.
@@ -720,7 +740,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   only in the states it was allowed for; no path can call `kill` or `rm`), which
   problem each error becomes, hooks, the lines kept of a failed hook and how long the
   note stays, actions (the command comes from the configuration, an unknown name runs
-  nothing, one at a time per space, `running`, the note of a failure), stopping all idle spaces (only the named, shown and still idle ones),
+  nothing, one at a time per space, `running`, the note of a failure, typing into the
+  highest free shell at its prompt and nothing without one), stopping all idle spaces (only the named, shown and still idle ones),
   writing `spaces.json`, the shortcut (how it is shown, that it needs a modifier, how
   it is stored), the version in the output of `hc --version`, the event line
   parser, since when a space has its state (from

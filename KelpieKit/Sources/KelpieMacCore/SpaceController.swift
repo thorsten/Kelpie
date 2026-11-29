@@ -200,6 +200,18 @@ public actor SpaceController {
             guard let found = try config().actions(for: name).first(where: { $0.name == action }) else {
                 throw SpaceError.unknownAction(space: name, action: action)
             }
+            if found.isTyped {
+                // The agent starts in the lowest free shell; an action takes the
+                // highest, so the two stay out of each other's way where they can.
+                var target: HcTerminal?
+                for shell in space.freeShells.reversed() where try await hc.get(shell.address).isAtPrompt {
+                    target = shell
+                    break
+                }
+                guard let shell = target else { throw SpaceError.noFreeShell(name) }
+                try await hc.send(shell.address, text: found.run)
+                return ToggleOutcome(ok: true, message: "typed '\(action)' into \(shell.address)")
+            }
             do {
                 try await hooks.run(found.run, cwd: space.cwd, timeout: HookTimeout.action)
             } catch let error as HookError {

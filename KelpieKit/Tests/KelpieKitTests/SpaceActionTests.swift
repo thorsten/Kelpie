@@ -46,6 +46,17 @@ import Testing
         #expect(!entry.isEmpty)
     }
 
+    @Test func tabIsReadAndOnlyTrueIsKept() throws {
+        let config = try SpacesConfig(data: Data(#"""
+        {"S":{"actions":[{"name":"Dev","run":"npm run dev","tab":true},{"name":"Tests","run":"make test","tab":false}]}}
+        """#.utf8))
+        #expect(config.actions(for: "S") == [
+            SpaceAction(name: "Dev", run: "npm run dev", tab: true), SpaceAction(name: "Tests", run: "make test"),
+        ])
+        #expect(Wording.actionTyped("Dev", .de) == "„Dev“ läuft in einem Tab.")
+        #expect(Wording.actionTyped("Dev", .en) == "'Dev' runs in a tab.")
+    }
+
     @Test func noMoreThanTwelveAreOffered() {
         let many = (1...20).map { SpaceAction(name: "A\($0)", run: "true") }
         let config = SpacesConfig(entries: ["S": .init(actions: many)])
