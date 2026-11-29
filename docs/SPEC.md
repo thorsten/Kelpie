@@ -374,8 +374,9 @@ Acceptance on the device (together with the user, on a non-critical space such a
    the device. The listener stays bound to loopback.
 4. ~~Does a loopback `NWListener` trigger the Local Network prompt?~~ Answered: no prompt
    appeared on the iPad (iPad mini, 2026-11-29). No usage description is set.
-5. Does `/exit` end Claude Code cleanly inside the Box as well, and does the shell return
-   to the prompt? Does the Box shut down with it?
+5. ~~Does `/exit` end Claude Code cleanly inside the Box as well, and does the shell
+   return to the prompt? Does the Box shut down with it?~~ Answered: yes to all three
+   (reported by the user after the device acceptance).
 6. ~~Can you tell whether a `zsh` sits at the prompt or runs a foreground program?~~
    Answered: not from `hc ls`, but from `hc get` (see 5.2, step 4). A plain program does
    not change `agent`, so the rule from 2.2 holds.

@@ -247,3 +247,9 @@ is `notes = false` in `~/.config/herdr-core/config.toml`; Kelpie does not rely o
 launch after installation, listener on `127.0.0.1:27042`, connection from the Mac through
 usbmux) and reported that no Local Network dialog appeared. `Info.plist` therefore has no
 `NSLocalNetworkUsageDescription`.
+
+## Point 5: `/exit` inside the Box
+
+**Confirmed by the user** on 2026-11-29, not observed by the agent: after `/exit` (sent
+by Kelpie in acceptance check 4 on Voltopia) Claude Code ends, the shell returns to its
+prompt, the tab stays, and the Box shuts down with it. 5.3 needs no extra step for the Box.
