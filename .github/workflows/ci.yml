@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test
+    # The image with Xcode 27; the project needs Swift 6.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      # All logic and all tests live in the package. They use a fake hc and a fake
+      # usbmuxd; nothing here needs Herdr or a device.
+      - name: Test the package
+        run: swift test --package-path KelpieKit
+
+      # Without Config/Local.xcconfig the Mac app is signed to run locally.
+      - name: Build the Mac app
+        run: >
+          xcodebuild -scheme KelpieMac -destination 'platform=macOS'
+          -derivedDataPath .build/DerivedData build
+
+      - name: Build the iPad app
+        run: >
+          xcodebuild -scheme KelpiePad -destination 'generic/platform=iOS'
+          -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build

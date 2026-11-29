@@ -29,6 +29,11 @@ xcodebuild -scheme KelpiePad -destination 'generic/platform=iOS' -derivedDataPat
 
 Run them after every step. `Kelpie.xcodeproj` is generated and not checked in.
 
+GitHub Actions runs the same on every push to `main` and on pull requests
+(`.github/workflows/ci.yml`, runner image `xcode-27`). It builds without signing and
+publishes nothing; releases of the Mac app are made locally with
+`Scripts/release-mac.sh`.
+
 ## Code conventions
 
 - Swift 6 language mode with strict concurrency. No third-party packages.

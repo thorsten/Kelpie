@@ -1,5 +1,7 @@
 # Kelpie
 
+[![CI](https://github.com/thorsten/Kelpie/actions/workflows/ci.yml/badge.svg)](https://github.com/thorsten/Kelpie/actions/workflows/ci.yml)
+
 Two native apps that let an iPad start and stop the Herdr spaces of a Mac over a USB
 cable.
 
