@@ -48,6 +48,16 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         UserDefaults.standard.bool(forKey: SettingsKey.notifyFinished)
     }
 
+    /// The quiet hours from the settings, nil while they are switched off.
+    static var quietHours: QuietHours? {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: SettingsKey.quietHours) else { return nil }
+        return QuietHours(
+            from: defaults.object(forKey: SettingsKey.quietFrom) as? Int ?? QuietHours.standard.from,
+            until: defaults.object(forKey: SettingsKey.quietUntil) as? Int ?? QuietHours.standard.until
+        )
+    }
+
     func watch(_ store: SpaceStore, config: @escaping () -> SpacesConfig) {
         self.config = config
         self.store = store
@@ -110,6 +120,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private func spacesChanged(_ spaces: [SpaceStatus]) {
         let events = SpaceEvent.events(from: previous, to: spaces)
         previous = spaces
+        // What happens in the quiet hours is not posted later either: by then the menu
+        // bar icon and the iPad say how things stand.
+        if Self.quietHours?.contains(Date()) == true { return }
         for event in events {
             switch event.kind {
             case .needsYou: guard wantsNeedsYou else { continue }

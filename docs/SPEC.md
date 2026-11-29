@@ -467,6 +467,13 @@ settings; a device on the cable comes first.
   change between two consecutive lists counts;
   the first list after a start reports nothing. One notification per space, a newer one
   replaces the older. macOS asks for permission when a switch is on.
+- Quiet hours ("Ruhezeit: keine Mitteilungen", off by default): between two times of
+  the day, 22:00 to 7:00 unless changed, neither of the two notifications is posted,
+  every day. The start belongs to the span, the end does not; a start later than the end
+  runs over midnight, and equal times mean no quiet hours. What happened in that time is
+  not posted afterwards. The menu bar icon, the menu and the iPad (including its tone)
+  are not affected, and neither is the notification about a stop that failed, since it
+  answers a button the user pressed.
 - Each of the two notifications has a button that stops the space: "Agent beenden" under
   "needs you", "Beenden" under "finished". The button stops and never starts: if no
   agent runs any more, nothing happens. It may be pressed long after the notification
@@ -630,7 +637,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   the changes worth a notification, the wording in both languages, the language in
   `hello`, `can` in `hello` and the messages `interrupt`, `stop_idle` and `restart`, `since` and `now`, the wording of a time span, `problem` in a `result` and
   the words for every kind of problem in both languages.
-- `KelpieMacCoreTests`: the space logic against `FakeHcClient` (`up` picks the lowest
+- `KelpieMacCoreTests`: the quiet hours (within a day, over midnight, equal ends, time
+  zone), the space logic against `FakeHcClient` (`up` picks the lowest
   free shell at its prompt and sends exactly the agent command; `down` on `idle` sends
   only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and
   `blocked` without `force` are rejected; an interrupt sends no `/exit`, runs no hook

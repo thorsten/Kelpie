@@ -13,6 +13,11 @@ enum SettingsKey {
     static let notifyNeedsYou = "notifyNeedsYou"
     static let notifyFinished = "notifyFinished"
     static let activeFirst = "activeFirst"
+    /// Whether no notifications are posted between two times of the day, and the two
+    /// times as minutes after midnight.
+    static let quietHours = "quietHours"
+    static let quietFrom = "quietFrom"
+    static let quietUntil = "quietUntil"
     /// "de", "en" or "system".
     static let language = "language"
     /// The `hc` version whose "not checked" notice was dismissed in the menu.

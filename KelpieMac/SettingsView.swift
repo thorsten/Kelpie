@@ -41,6 +41,17 @@ struct GeneralSettingsView: View {
     @AppStorage(SettingsKey.notifyNeedsYou) private var notifyNeedsYou = true
     @AppStorage(SettingsKey.notifyFinished) private var notifyFinished = false
     @AppStorage(SettingsKey.activeFirst) private var activeFirst = true
+    @AppStorage(SettingsKey.quietHours) private var quietHours = false
+    @AppStorage(SettingsKey.quietFrom) private var quietFrom = QuietHours.standard.from
+    @AppStorage(SettingsKey.quietUntil) private var quietUntil = QuietHours.standard.until
+
+    /// A time of the day for a picker, kept as minutes after midnight.
+    private func time(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding(
+            get: { QuietHours.date(minuteOfDay: minutes.wrappedValue) },
+            set: { minutes.wrappedValue = QuietHours.minuteOfDay($0) }
+        )
+    }
 
     @AppStorage(SettingsKey.globalShortcut) private var storedShortcut = ""
     /// The key monitor while the next key press is taken as the new shortcut.
@@ -233,6 +244,25 @@ struct GeneralSettingsView: View {
                 ))
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                Toggle(l.pick("Ruhezeit: keine Mitteilungen", "Quiet hours: no notifications"), isOn: $quietHours)
+                if quietHours {
+                    HStack {
+                        DatePicker(l.pick("von", "from"), selection: time($quietFrom), displayedComponents: .hourAndMinute)
+                        DatePicker(l.pick("bis", "until"), selection: time($quietUntil), displayedComponents: .hourAndMinute)
+                    }
+                    .environment(\.locale, Locale(identifier: l.pick("de_DE", "en_US")))
+                    Text(quietFrom == quietUntil
+                        ? l.pick(
+                            "Beginn und Ende sind gleich: Es gibt keine Ruhezeit.",
+                            "Start and end are the same: there are no quiet hours."
+                        )
+                        : l.pick(
+                            "Jeden Tag in dieser Zeit zeigt der Mac keine Mitteilungen, und sie werden nicht nachgeholt. Das Symbol in der Menüleiste und das iPad zeigen den Stand weiter.",
+                            "Every day during this time the Mac shows no notifications, and they are not shown later. The menu bar icon and the iPad keep showing how things stand."
+                        ))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
                 if let problem = model.notifier.problem(l), notifyNeedsYou || notifyFinished {
                     Text(problem).font(.callout).foregroundStyle(.red)
                 }

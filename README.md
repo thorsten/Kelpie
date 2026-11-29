@@ -144,6 +144,9 @@ Per space you can set the agent command and two hooks. The easiest way is the ta
 - `notifyFinished`: `true` or `false` decides for this space whether the Mac notifies
   when its agent finishes; without it the switch in the settings applies.
 
+The Mac's notifications can be silenced between two times of the day ("Quiet hours" in
+the settings); the menu bar icon and the iPad keep showing the state.
+
 Active spaces are listed first (needs you, working, ready), the ones that are off below;
 this can be turned off in the Mac app's settings.
 
