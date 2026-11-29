@@ -32,7 +32,7 @@ is the older TUI). Kelpie was built and checked against `hc` 0.1.22. It uses:
 | Command | Purpose |
 |---|---|
 | `hc ls --json` | list live terminals |
-| `hc get <t> --json` | details of one terminal: foreground process, full status record |
+| `hc get <t> --json` | details of one terminal: foreground process, full status record, when the status last changed |
 | `hc send <t> <text>` | paste text and press enter |
 | `hc interrupt <t>` | press the stop key, report what happened |
 | `hc wait <t>` | wait until the program stops working |
@@ -198,8 +198,8 @@ Rules:
 - An agent may carry `msg` (its own short text about what it is doing, cut to 200
   characters by the Mac), `kind` (why it is blocked: `permission`, `question` or `auth`)
   and `progress` (0 to 100). All three are optional.
-- A space may carry `since`: when it entered its `state`, in seconds since 1970 by the
-  Mac's clock. `status` then carries `now`, the Mac's clock at the moment of sending.
+- A space may carry `since`: when it entered its `state` (see 5.7), in seconds since
+  1970 by the Mac's clock. `status` then carries `now`, the Mac's clock at the moment of sending.
   The iPad shows `now - since` plus the time that passed on its side since the message
   arrived, so the iPad's own clock setting does not matter. Both fields are optional
   and came with 0.4.0 without a new protocol version: an older iPad app ignores them,
@@ -373,16 +373,23 @@ settings; a device on the cable comes first.
 only when the list changed.
 
 After each `hc ls`, the Mac runs `hc get <t> --json` once per agent terminal (never for
-shells) to learn `msg`, `kind` and `progress` (see 2.2). It takes them only if the
+shells) to learn `msg`, `kind`, `progress` and `status_ms` (see 2.2). It takes them only if the
 `status.state` of `hc get` equals the status `hc ls` reported; otherwise the text would
 belong to another moment. A failing `hc get` costs only the text.
 
-`hc get` has the time an agent's status word last changed (`status_ms`, see
-`docs/findings.md`); Kelpie does not use it yet. The Mac stamps each
-space with the time of the `hc ls` that first showed it in its current state, and sends
-that as `since` (see section 4). Only the space's state counts, not a new `msg`. The
-spaces of the first list after the app's start have no time, because the change was not
-seen; a space that appears later counts from its appearance. The times are kept in
+The same `hc get` has `status_ms`, the time the agent's status word last changed (see
+`docs/findings.md`). From it the Mac works out since when a space has its state and
+sends that as `since` (see section 4):
+
+- `blocked`: the earliest time among the agents that need a person.
+- `busy`: the earliest time among the agents that are not idle.
+- `idle`: the latest time among all agents, that is, when the last one came to rest.
+- `off` has no time. Neither has a state for which one of those agents gave no time.
+
+A space that stays in its state keeps the time it has, so the time does not jump when a
+second agent starts or finishes. Where `hc` gave no time, the Mac uses the time of the
+`hc ls` that first showed the space in its state; in the first list after the app's
+start there is then no time, because the change was not seen. The times are kept in
 memory only.
 
 `hc events` is used as a trigger, not as a data source: its first line is a snapshot,
@@ -470,7 +477,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   free shell at its prompt and sends exactly the agent command; `down` on `idle` sends
   only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and
   `blocked` without `force` are rejected; no path can call `kill` or `rm`), hooks,
-  writing `spaces.json`, the event line parser, the time stamps of state changes, and
+  writing `spaces.json`, the event line parser, since when a space has its state (from
+  `status_ms` and from the Mac's own stamps), and
   the usbmux client against a fake usbmuxd on a temporary socket.
 - `KelpiePadCoreTests`: `DeckModel` against an in-memory connection (pending toggles,
   both deadlines, version mismatch, replaced connection, invalid input, flashing, the

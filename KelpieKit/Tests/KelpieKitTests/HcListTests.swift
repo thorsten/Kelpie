@@ -83,6 +83,25 @@ import Testing
         HcTerminal(address: "t1", agent: "claude-code", status: status)
     }
 
+    @Test func sinceComesFromTheAgentsThatMakeTheState() {
+        func agent(_ status: String, _ since: Int?) -> SpaceTab {
+            var terminal = HcTerminal(address: "t\(since ?? 0)", agent: "claude-code", status: status)
+            terminal.statusSince = since
+            return SpaceTab(number: 1, terminal: terminal)
+        }
+        func since(_ tabs: [SpaceTab]) -> Int? { Space(name: "A", tabs: tabs).since }
+        // Blocked since the first agent that needs a person; the others do not count.
+        #expect(since([agent("working", 100), agent("blocked", 300), agent("error", 200)]) == 200)
+        // Busy since the first agent that is not idle.
+        #expect(since([agent("idle", 50), agent("working", 300), agent("working", 200)]) == 200)
+        // Idle since the last agent came to rest.
+        #expect(since([agent("idle", 100), agent("done", 300)]) == 300)
+        // One of them without a time: unknown.
+        #expect(since([agent("idle", 100), agent("done", nil)]) == nil)
+        #expect(since([agent("working", nil), agent("idle", 100)]) == nil)
+        #expect(since([SpaceTab(number: 1, terminal: HcTerminal(address: "t9", agent: "zsh"))]) == nil)
+    }
+
     @Test func noAgentIsOff() {
         #expect(Space.state(ofAgents: []) == .off)
     }

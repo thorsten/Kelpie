@@ -61,12 +61,24 @@ public struct HcTerminalDetail: Codable, Sendable, Equatable {
     /// What runs in the foreground right now.
     public var foreground: Foreground?
     public var status: Status?
+    /// When the status word last changed, in ms since 1970; nil if the program never
+    /// reported a status.
+    public var statusMs: Int?
 
-    public init(address: String, pid: Int?, foreground: Foreground?, status: Status? = nil) {
+    enum CodingKeys: String, CodingKey {
+        case address, pid, foreground, status
+        case statusMs = "status_ms"
+    }
+
+    public init(
+        address: String, pid: Int?, foreground: Foreground?, status: Status? = nil,
+        statusMs: Int? = nil
+    ) {
         self.address = address
         self.pid = pid
         self.foreground = foreground
         self.status = status
+        self.statusMs = statusMs
     }
 
     /// True when the terminal's own program is the foreground process, which for a

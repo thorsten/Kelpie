@@ -24,6 +24,8 @@ public actor FakeHcClient: HcClient {
     public var occupiedShells: Set<String> = []
     /// What `get` reports beyond `ls` for an agent: its text, block reason, progress.
     public var statusDetails: [String: HcTerminalDetail.Status] = [:]
+    /// What `get` reports as `status_ms`, per terminal.
+    public var statusTimes: [String: Int] = [:]
     /// Name of the agent that a sent command starts.
     public var startedAgent = "claude-code"
 
@@ -44,6 +46,7 @@ public actor FakeHcClient: HcClient {
         if let detail { update(terminal) { $0.status = detail.state } }
     }
 
+    public func setStatusTime(_ milliseconds: Int?, of terminal: String) { statusTimes[terminal] = milliseconds }
     public func setNeverEnding(_ terminals: Set<String>) { neverEnding = terminals }
     public func setStatus(_ status: String?, of terminal: String) { update(terminal) { $0.status = status } }
 
@@ -82,7 +85,8 @@ public actor FakeHcClient: HcClient {
         return HcTerminalDetail(
             address: terminal, pid: 100,
             foreground: .init(pid: occupied ? 200 : 100, name: occupied ? "sleep" : "zsh"),
-            status: statusDetails[terminal] ?? listed?.status.map { .init(state: $0) }
+            status: statusDetails[terminal] ?? listed?.status.map { .init(state: $0) },
+            statusMs: statusTimes[terminal]
         )
     }
 

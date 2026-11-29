@@ -129,9 +129,10 @@ public final class SpaceStore {
         } while refreshAgain
     }
 
-    /// Adds `since` to every space: the time of the refresh that first saw it in its
-    /// current state. `hc` has no such time, so what the first list shows has none; a
-    /// space that appears later counts from then.
+    /// Settles `since` for every space. A space that stays in its state keeps the time
+    /// it has, so the time does not jump when a second agent joins in. A space seen in
+    /// a state for the first time takes the time `hc` gave; without one it takes the
+    /// time of this refresh, or none in the first list, where the change was not seen.
     private func stamped(_ all: [SpaceStatus]) -> [SpaceStatus] {
         let isFirstList = !hasLoaded
         let time = Int(now().timeIntervalSince1970)
@@ -139,9 +140,9 @@ public final class SpaceStore {
         let result = all.map { space in
             var space = space
             if let known = stamps[space.space], known.state == space.state {
-                space.since = known.since
-            } else {
-                space.since = isFirstList ? nil : time
+                space.since = known.since ?? space.since
+            } else if space.since == nil, !isFirstList, space.state != .off {
+                space.since = time
             }
             next[space.space] = (space.state, space.since)
             return space

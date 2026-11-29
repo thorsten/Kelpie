@@ -309,6 +309,25 @@ struct Rig {
         #expect(detail.status == .init(state: "working", msg: "Inspecting terminal details"))
         let shell = #"{"address":"t9","foreground":{"argv":["/bin/zsh","-l"],"cwd":"/x","name":"zsh","pid":1},"pid":1,"status":null}"#
         #expect(try JSONDecoder().decode(HcTerminalDetail.self, from: Data(shell.utf8)).status == nil)
+        // Since when: only newer output was looked at for this field.
+        #expect(detail.statusMs == nil)
+        let timed = #"{"address":"t1","foreground":{"argv":["claude"],"cwd":"/x","name":"2.1.332","pid":12549},"pid":11139,"status":{"app":"claude-code","state":"done"},"status_ms":1795952416476,"turn":142}"#
+        #expect(try JSONDecoder().decode(HcTerminalDetail.self, from: Data(timed.utf8)).statusMs == 1_795_952_416_476)
+        let never = #"{"address":"t9","pid":1,"status":null,"status_ms":null}"#
+        #expect(try JSONDecoder().decode(HcTerminalDetail.self, from: Data(never.utf8)).statusMs == nil)
+    }
+
+    @Test func takesSinceWhenFromHcGet() async throws {
+        let rig = try Rig()
+        await rig.hc.setStatusTime(1_795_952_416_476, of: "t1")
+        // t2's time belongs to another status word than the one `hc ls` listed.
+        await rig.hc.setStatusDetail(.init(state: "working"), of: "t2")
+        await rig.hc.setStatus("idle", of: "t2")
+        await rig.hc.setStatusTime(1_795_960_000_000, of: "t2")
+        let spaces = try await rig.controller.spacesWithDetails()
+        #expect(spaces.first { $0.name == "phpMyFAQ" }?.status.since == 1_795_952_416)
+        #expect(spaces.first { $0.name == "phpMyFAQ-4.1" }?.status.since == nil)
+        #expect(spaces.first { $0.name == "Voltopia" }?.status.since == nil)
     }
 }
 
@@ -401,6 +420,37 @@ struct Rig {
         await rig.hc.setStatus("blocked", of: "t2")
         await store.refresh()
         #expect(since("phpMyFAQ-4.1") == 1_500)
+    }
+
+    @Test func prefersTheTimeHcGivesAndKeepsItWhileTheStateStays() async throws {
+        let rig = try Rig()
+        let clock = TestClock(5_000)
+        let store = SpaceStore(controller: rig.controller, now: { clock.date })
+        func since(_ name: String) -> Int? { store.spaces.first { $0.space == name }?.since }
+
+        // Known from hc right after the start, although nobody saw the change.
+        await rig.hc.setStatusTime(1_000_000, of: "t1")
+        await store.refresh()
+        #expect(since("phpMyFAQ") == 1_000)
+        #expect(since("phpMyFAQ-4.1") == nil)
+
+        // A change takes hc's time, not the moment the Mac noticed.
+        clock.set(5_100)
+        await rig.hc.setStatus("working", of: "t1")
+        await rig.hc.setStatusTime(5_090_000, of: "t1")
+        await store.refresh()
+        #expect(since("phpMyFAQ") == 5_090)
+
+        // Same state, and hc has no time this round: the known one stays.
+        clock.set(5_200)
+        await rig.hc.setStatusTime(nil, of: "t1")
+        await store.refresh()
+        #expect(since("phpMyFAQ") == 5_090)
+
+        // A time that turns up later fills in what was unknown.
+        await rig.hc.setStatusTime(4_000_000, of: "t2")
+        await store.refresh()
+        #expect(since("phpMyFAQ-4.1") == 4_000)
     }
 
     @Test func keepsTheLastListWhenHcFails() async throws {

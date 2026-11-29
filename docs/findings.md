@@ -325,4 +325,5 @@ assumption that `hc` has no such time.
   the status leaves `working`").
 
 What this means: the time a space has been in its state need not start with the Mac
-app. 0.4.0 does not use `status_ms`; it stamps the changes it sees itself (SPEC.md 5.7).
+app. 0.4.0 does not use `status_ms`; it stamps the changes it sees itself. 0.4.1 takes
+`status_ms` and falls back to its own stamps (SPEC.md 5.7).

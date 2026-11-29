@@ -32,6 +32,8 @@ public struct HcTerminal: Codable, Sendable, Equatable {
     public var kind: String?
     /// 0 to 100, when the agent says.
     public var progress: Int?
+    /// When the status word last changed, in seconds since 1970 (`status_ms` of `hc get`).
+    public var statusSince: Int?
 
     public init(
         address: String, agent: String, cwd: String? = nil, state: String? = "live",

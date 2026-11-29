@@ -64,16 +64,19 @@ public actor SpaceController {
     }
 
     /// The spaces with what `hc ls` leaves out: each agent's short text, the reason it
-    /// is blocked and its progress, fetched with one `hc get` per agent.
+    /// is blocked, its progress and since when it has its status, fetched with one
+    /// `hc get` per agent.
     public func spacesWithDetails() async throws -> [Space] {
         var terminals = try await hc.listTerminals()
         for index in terminals.indices where terminals[index].isAgent && terminals[index].where != nil {
             // A terminal that vanished since `hc ls`, or any other failure, costs only
             // the extra text.
-            guard let status = try? await hc.get(terminals[index].address).status,
+            guard let detail = try? await hc.get(terminals[index].address),
+                  let status = detail.status,
                   // Text from another state than the one `hc ls` reported would mislead.
                   status.state == terminals[index].status
             else { continue }
+            terminals[index].statusSince = detail.statusMs.map { $0 / 1000 }
             terminals[index].msg = status.msg.map { String($0.prefix(Self.maxMessageLength)) }
             terminals[index].kind = status.kind
             terminals[index].progress = status.progress

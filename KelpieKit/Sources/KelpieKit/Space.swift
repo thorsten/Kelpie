@@ -55,6 +55,23 @@ public struct Space: Sendable, Equatable {
         return agents.allSatisfy(\.isIdle) ? .idle : .busy
     }
 
+    /// When the space entered its state, as far as the agents' own times tell: for
+    /// `blocked` the first agent that needs a person, for `busy` the first that is not
+    /// idle, for `idle` the last that came to rest. Nil for `off`, and when one of
+    /// those agents has no time.
+    public var since: Int? {
+        let relevant: [HcTerminal]
+        switch state {
+        case .off: return nil
+        case .blocked: relevant = agents.filter(\.needsPerson)
+        case .busy: relevant = agents.filter { !$0.isIdle }
+        case .idle: relevant = agents
+        }
+        let times = relevant.compactMap(\.statusSince)
+        guard times.count == relevant.count else { return nil }
+        return state == .idle ? times.max() : times.min()
+    }
+
     /// Groups live terminals by the space in `where` (never by `cwd`) and sorts the
     /// spaces alphabetically, case-insensitive. Terminals without a parsable `where`
     /// belong to no space and are left out.
@@ -84,7 +101,8 @@ public struct Space: Sendable, Equatable {
                     address: $0.address, agent: $0.agent, status: $0.status,
                     msg: $0.msg, kind: $0.kind, progress: $0.progress
                 )
-            }
+            },
+            since: since
         )
     }
 }
