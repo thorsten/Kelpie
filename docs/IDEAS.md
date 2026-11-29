@@ -27,7 +27,6 @@ These need no new data source; the Mac already has the information.
 | Idea | What it gives you | Effort |
 |---|---|---|
 | Blocked spaces first and larger | When one space is red and nine are gray, the red one could take a double-width tile. | M |
-| Own order and pinning | Sorting is alphabetical within a state. Let a space be pinned to the front, or let the order be set by hand in the Mac's settings (`order` in `spaces.json`). | M |
 | Dimming between two set hours | 0.4.10 dims after a time without changes. A second rule could dim between two hours of the day, whatever happens. | S |
 | iPhone layout | The same app on an iPhone on the cable: a single column instead of a grid. The core does not care about the device. | M |
 | Live Activity or lock screen widget | The count of spaces that need you and that work, visible with the iPad locked. Needs the app to keep its listener alive in the background, which iPadOS limits; to be checked before anything is built. | L |
@@ -105,4 +104,4 @@ touching no line:
 1. Shortcut that toggles a chosen space.
 2. Dimming the iPad between two set hours.
 
-Of the larger ones, an order of one's own (section 2) builds on what is there.
+An order of one's own and pinning followed in 0.5.2.

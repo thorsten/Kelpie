@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.2 – 2026-11-29
+
+### Added
+
+- **Pin a space to the front, and an order of your own.** In the Mac's settings under
+  "Spaces" a space can be pinned: it then always comes first in the menu and on the
+  iPad and no longer moves when its state changes. A space can also get a place, a
+  number: lower ones first, spaces without a number follow by name. With "Show active
+  spaces first" the place counts within a state. In `spaces.json` these are
+  `"pinned": true` and `"order": 1`.
+
+Only the Mac app changed; the iPad shows the list as the Mac sends it. The iPad app of
+0.5.1 works with it unchanged.
+
 ## 0.5.1 – 2026-11-29
 
 ### Added
