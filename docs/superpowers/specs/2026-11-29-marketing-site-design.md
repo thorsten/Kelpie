@@ -59,8 +59,24 @@ The texts are taken from `README.md`; nothing is claimed that the README does no
 
 ## Look
 
-Dark like the apps (background near `#121212`). The four state colors are the only
-accents. System font stack, no web fonts. Responsive down to phone width.
+A light and a dark mode. The page follows the setting of the visitor's system
+(`prefers-color-scheme`); there is no switch on the page, because that would need
+JavaScript and a stored choice. `<meta name="color-scheme" content="light dark">` makes
+the browser's own surfaces (scroll bars, form controls) follow as well.
+
+- Dark: like the apps, background near `#121212`, light text.
+- Light: background near white, dark text.
+
+All colors are custom properties in `style.css`, set once for light and overridden in one
+`@media (prefers-color-scheme: dark)` block; no rule below that names a color directly.
+The four state colors are the only accents and keep their hue in both modes; in each mode
+text on them and text on the page background reaches a contrast of at least 4.5:1.
+
+The screenshots show the apps' dark interface in both modes. They stand in a frame with
+a border, so they do not look like a hole in the light page. `theme-color` is given once
+per mode.
+
+System font stack, no web fonts. Responsive down to phone width.
 `prefers-reduced-motion` switches off the one animation (the pulsing red tile). Each page
 has `lang`, a `hreflang` pair to its other-language version, a description and Open Graph
 tags.
@@ -87,7 +103,7 @@ to "GitHub Actions".
 ## Verification
 
 - Serve `site/` locally with `python3 -m http.server` and look at all four pages at
-  desktop and phone width.
+  desktop and phone width, each in light and in dark mode.
 - Check that every internal link and every image resolves.
 - No Swift code changes, so the Xcode builds are not affected.
 
