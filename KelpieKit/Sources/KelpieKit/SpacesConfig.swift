@@ -15,6 +15,23 @@ public enum SpacesConfigError: Error, Equatable, Sendable, LocalizedError {
     }
 }
 
+/// A named command of a space beyond starting and stopping its agent ("Run tests").
+/// The iPad only ever sees and sends the name.
+public struct SpaceAction: Codable, Sendable, Equatable {
+    public static let maxNameLength = 40
+    /// More than this many per space are not offered.
+    public static let maxCount = 12
+
+    public var name: String
+    /// A shell command, run like a hook.
+    public var run: String
+
+    public init(name: String, run: String) {
+        self.name = name
+        self.run = run
+    }
+}
+
 /// `~/.config/kelpie/spaces.json` (SPEC.md 5.4). A space's own entry wins over
 /// `defaults`; without either, the fallback agent command applies and there are no hooks.
 public struct SpacesConfig: Sendable, Equatable {
@@ -33,11 +50,14 @@ public struct SpacesConfig: Sendable, Equatable {
         public var notifyFinished: Bool?
         /// The name of an SF Symbol shown on the space's button on the iPad.
         public var icon: String?
+        /// Named commands offered next to the space's button, in this order.
+        public var actions: [SpaceAction]?
 
         public init(
             agent: String? = nil, up: String? = nil, down: String? = nil, hidden: Bool? = nil,
-            notifyFinished: Bool? = nil, icon: String? = nil
+            notifyFinished: Bool? = nil, icon: String? = nil, actions: [SpaceAction]? = nil
         ) {
+            self.actions = actions
             self.icon = icon
             self.agent = agent
             self.up = up
@@ -52,16 +72,25 @@ public struct SpacesConfig: Sendable, Equatable {
                 let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 return trimmed.isEmpty ? nil : trimmed
             }
+            // An action needs a name and a command; of two with one name the first stays.
+            var names: Set<String> = []
+            let kept = (actions ?? []).compactMap { action -> SpaceAction? in
+                guard let run = clean(action.run),
+                      let name = clean(action.name).map({ String($0.prefix(SpaceAction.maxNameLength)) }),
+                      names.insert(name).inserted
+                else { return nil }
+                return SpaceAction(name: name, run: run)
+            }
             return Entry(
                 agent: clean(agent), up: clean(up), down: clean(down),
                 hidden: hidden == true ? true : nil, notifyFinished: notifyFinished,
-                icon: clean(icon)
+                icon: clean(icon), actions: kept.isEmpty ? nil : kept
             )
         }
 
         public var isEmpty: Bool {
             agent == nil && up == nil && down == nil && hidden == nil && notifyFinished == nil
-                && icon == nil
+                && icon == nil && actions == nil
         }
     }
 
@@ -147,6 +176,22 @@ public struct SpacesConfig: Sendable, Equatable {
               Self.isSymbolName(name)
         else { return nil }
         return name
+    }
+
+    /// The actions of a space: those of `defaults`, which every space has, then its
+    /// own. An own action replaces the default one of the same name, in its place.
+    public func actions(for space: String) -> [SpaceAction] {
+        var result = entries[Self.defaultsKey]?.normalized.actions ?? []
+        if space != Self.defaultsKey {
+            for action in entries[space]?.normalized.actions ?? [] {
+                if let index = result.firstIndex(where: { $0.name == action.name }) {
+                    result[index] = action
+                } else {
+                    result.append(action)
+                }
+            }
+        }
+        return Array(result.prefix(SpaceAction.maxCount))
     }
 
     /// Whether a notification is wanted when this space's agent finishes: the space's

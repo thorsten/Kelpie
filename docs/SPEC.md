@@ -189,6 +189,7 @@ iPad → Mac:
 {"type":"interrupt","id":"<uuid>","space":"phpMyFAQ"}
 {"type":"stop_idle","id":"<uuid>","spaces":["phpMyFAQ","phpMyFAQ-4.1"]}
 {"type":"restart","id":"<uuid>","space":"phpMyFAQ","force":false}
+{"type":"action","id":"<uuid>","space":"phpMyFAQ","name":"Tests"}
 ```
 
 The iPad answers the Mac's `hello` with its own; otherwise the Mac could not know the
@@ -214,6 +215,19 @@ Rules:
   and for an older Mac app the iPad shows no time.
 - A space may carry `icon`, the name of an SF Symbol from the Mac's configuration (see
   5.4). Optional, from 0.4.11, without a new protocol version.
+- A space may carry `actions`, the names of its actions from the Mac's configuration
+  (see 5.4) in the order to show them, and `running`, the name of the action that runs
+  for it right now. Both are optional, from 0.5.0, without a new protocol version: an
+  older iPad app ignores them, and an older Mac app sends none, so nothing is offered.
+- `action` asks the Mac to run the action `name` of a space (see 5.3). The iPad sends
+  only a name the Mac listed in that space's `actions`, and no second one while the
+  space says `running` or an answer is still due. The Mac starts the command behind the
+  name and answers with one `result` when it has ended, which may take up to 15
+  minutes; the iPad sets no deadline for it and shows no "…" on the button, which stays
+  usable. A failure carries the `problem` code `action_failed`, `action_timeout`,
+  `unknown_action` or `action_running`, with the action's name in `action`. It is
+  rejected like a `toggle` when `v` does not match or the iPad has not said hello. No
+  entry in `can` announces it: a Mac that lists `actions` understands it.
 - The text shown for a space comes from its leading agent: one with the status `blocked`
   or `error` first, else the first that is not idle. A space that is `blocked` because
   of an `error` is labelled „Fehler“ instead of „blockiert“; the color is the same.
@@ -257,7 +271,9 @@ Rules:
   `hc_not_found`, `hc_failed`, `hc_not_runnable`, `hc_timeout`, `hc_unexpected`,
   `hook_failed`, `hook_timeout`, `config_invalid`, `version_mismatch` and `no_hello`,
   from 0.4.5 `not_interrupted` and `partial_interrupt`, from 0.4.6 `stop_idle_partial`
-  (its parts carry `space`), from 0.4.8 `restart_no_prompt`.
+  (its parts carry `space`), from 0.4.8 `restart_no_prompt`, from 0.5.0 `action_failed`,
+  `action_timeout`, `unknown_action` and `action_running` (each with `action`, the
+  action's name; `detail` is the last line of the error output or the seconds waited).
   A receiver shows `message` when there is no `problem` or it does not know the code.
   The field came with 0.4.2 without a new protocol version.
 - An agent's `msg` is shown as it comes. Everything else follows the chosen language.
@@ -345,6 +361,19 @@ Besides the toggle there is a plain stop, used by the buttons of the notificatio
 (see 5.6): it is `down` when an agent runs and nothing otherwise, and it is told in
 which states it may interrupt.
 
+An action (from 0.5.0) is a named shell command of a space from `spaces.json` (see
+5.4), such as "Tests" or "Restart containers". It is started from the Mac menu or from
+the iPad and runs like a hook: through `/bin/zsh -lc` in the `cwd` of the space's tab
+with the lowest number, with up to 15 minutes instead of a hook's 5. It has nothing to
+do with the agent: it runs in any state of the space, types nothing into a terminal,
+and a toggle is not held up by it. One action runs per space at a time; a second is
+refused with `action_running`. The command is looked up by name when the action is
+asked for, in the configuration as it is then, and only for a space that is shown
+(not hidden) and lists that name; any other name runs nothing (`unknown_action`). While
+it runs, the space carries its name in `running`. Its end is reported to whoever asked.
+A failure (exit code other than 0, or no result in time) keeps its last lines for the
+Mac menu like a failed hook's (see 5.6).
+
 ### 5.4 Configuration
 
 File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
@@ -356,7 +385,8 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   "prospektor": { "up": "docker compose up -d", "down": "docker compose down" },
   "download.phpmyfaq.de": { "agent": "none" },
   "sandbox": { "hidden": true },
-  "phpMyFAQ": { "notifyFinished": true, "icon": "questionmark.bubble" }
+  "phpMyFAQ": { "notifyFinished": true, "icon": "questionmark.bubble",
+                "actions": [ { "name": "Tests", "run": "composer test" } ] }
 }
 ```
 
@@ -375,6 +405,12 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   that cannot be a symbol's name (anything but lower-case letters, digits and dots, or
   more than 64 characters) is ignored, and so is `icon` in `defaults`. Whether the
   symbol exists is decided by the device that draws it; an unknown one shows nothing.
+- `"actions"` is a list of named commands, each with `name` and `run`, in the order to
+  show them (see 5.3). A space has the actions of `defaults` and then its own; an own
+  action replaces the one of `defaults` with the same name, in its place. Names and
+  commands are trimmed; an action without a name or a command is dropped, of two with
+  one name the first counts, a name is cut to 40 characters, and at most 12 actions per
+  space are offered.
 - Hooks run through `/bin/zsh -lc` in the `cwd` of the tab with the lowest number.
   Only hooks from this file are ever executed, never text from the iPad.
 - A hook that fails (exit code other than 0, or no result within 300 s) fails the toggle.
@@ -383,7 +419,7 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   each line cut to 200 characters) and shows them in its menu (see 5.6).
 - The file is read again whenever it changed on disk.
 - The file is the only place the configuration lives; the settings window writes to it.
-  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished` and `icon` of the one entry being
+  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon` and `actions` of the one entry being
   edited: other entries and keys the app does not know are kept, an entry without values
   is removed. The file is rewritten with sorted keys, so hand-made formatting is lost.
   The app never overwrites a file it cannot read.
@@ -430,7 +466,10 @@ settings; a device on the cable comes first.
   On `busy` the confirmation has a second choice, "Nur unterbrechen" (see 5.3).
   Below the spaces, the submenu "Neu starten" with every space that has an agent (see
   5.3; with a confirmation on `busy` and `blocked`), and "Alle bereiten Spaces beenden …" (see 5.3), with a confirmation
-  that names them; without an idle space the item is disabled.
+  that names them; without an idle space the item is disabled. If any space has
+  actions (see 5.3), the submenu "Aktionen" lists them under each space's name; a click
+  runs one, and a space whose action runs shows "▶ <name> …" there and in its own line,
+  with its actions disabled until it has ended.
   Problems (no `hc`, failing `hc ls`, invalid `spaces.json`) are shown above the list.
   For an `hc` version Kelpie was not checked against (see 5.1), a note above the list,
   "⚠️ hc <version> ist nicht mit Kelpie geprüft"; its submenu says which version was
@@ -441,6 +480,9 @@ settings; a device on the cable comes first.
   the hook's command and the lines it printed last, cut to 100 characters, with "Ausgabe
   kopieren" for the uncut text and "Hinweis entfernen". One note per space; it goes when
   the space is toggled with success, and it is not kept across a restart of the app.
+  A failed action leaves the same kind of note, "⚠️ <space>: „<name>“ fehlgeschlagen
+  (<time>)", one per action; it goes when that action runs with success. An action
+  started from the menu that fails is also reported in an alert.
   A toggle that failed is reported in an alert, and like a failing `hc ls` in the
   chosen language where Kelpie knows the kind of failure (see section 4); what `hc` or
   a hook said itself is quoted as it is.
@@ -574,6 +616,14 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 - A long press on the button of a space that has an agent opens a menu with "Neu
   starten" ("Restart", see 5.3), with a confirmation on `busy` and `blocked` that sends
   `force:true`. Only when the Mac's `hello` said it can.
+- The same menu lists the space's actions under "Aktionen" (see 5.3), for a space in any
+  state. A tap sends `action`; there is no confirmation, since opening the menu and
+  choosing are two touches already. While an action runs, the button shows "▶ <name> …"
+  above the agent's text and the menu's actions are disabled; the button itself keeps
+  working. When the Mac reports the end, a green note "<space>: „<name>“ ist fertig."
+  appears above the grid for 6 s (it can be closed earlier), or on failure the red
+  banner with the reason, which stays until closed. If the connection ends first, no
+  result is shown; the Mac keeps a failure's output.
 - A button pulses with a white border for 6 s when its space becomes `blocked` or goes
   from `busy` to `idle`. Changes that happened while disconnected do not count: the
   first `status` of a connection triggers nothing. Can be turned off in the menu. The
@@ -632,10 +682,15 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   presses the stop key of agents that work; it types nothing.
 - A `restart` from the iPad carries only the name of a space and `force`. What is typed
   is `/exit` and the agent command configured on the Mac, as for two toggles.
+- An `action` from the iPad carries only the names of a space and of an action. The Mac
+  compares the name with those in its configuration for that space and runs the command
+  written there; text from the iPad is never part of what is run. The command and what
+  it printed stay on the Mac: a failure sends the action's name and the last line of
+  its error output.
 - A `stop_idle` from the iPad carries only names of spaces. Each is treated like a
   `toggle` without `force` that can only stop: unknown and hidden names are ignored.
 - Messages over 64 KB and invalid JSON close the connection.
-- What crosses the cable: space names, their symbols' names, states and since when, terminal addresses, agent
+- What crosses the cable: space names, their symbols' names, the names of their actions, states and since when, terminal addresses, agent
   names, and the agents' short texts and progress. No terminal contents. Of a failed
   hook only its command and the last line of its error output cross (in `problem`); the
   other lines it printed stay on the Mac.
@@ -648,7 +703,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
 - `KelpieKitTests`: the `hc ls` parser with the fixture from 2.2 (6 spaces, tab numbers,
   names with spaces and dots), state derivation including unknown status words, protocol
   and framing (split and concatenated lines, oversized message, invalid JSON),
-  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, `icon`, missing file), ordering,
+  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, `icon`, `actions`, missing file), ordering,
+  `actions` and `running` in `status` and the message `action`,
   the changes worth a notification, the wording in both languages, the language in
   `hello`, `can` in `hello` and the messages `interrupt`, `stop_idle` and `restart`, `since` and `now`, the wording of a time span, `problem` in a `result` and
   the words for every kind of problem in both languages.
@@ -663,7 +719,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   starts an agent and interrupts
   only in the states it was allowed for; no path can call `kill` or `rm`), which
   problem each error becomes, hooks, the lines kept of a failed hook and how long the
-  note stays, stopping all idle spaces (only the named, shown and still idle ones),
+  note stays, actions (the command comes from the configuration, an unknown name runs
+  nothing, one at a time per space, `running`, the note of a failure), stopping all idle spaces (only the named, shown and still idle ones),
   writing `spaces.json`, the shortcut (how it is shown, that it needs a modifier, how
   it is stored), the version in the output of `hc --version`, the event line
   parser, since when a space has its state (from

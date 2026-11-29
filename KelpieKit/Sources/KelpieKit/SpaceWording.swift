@@ -152,6 +152,21 @@ public enum Wording {
         language.pick("Nur unterbrechen", "Interrupt only")
     }
 
+    /// The heading over the actions of a space.
+    public static func actions(_ language: Language) -> String {
+        language.pick("Aktionen", "Actions")
+    }
+
+    /// What is shown while an action runs.
+    public static func actionRunning(_ name: String) -> String {
+        "▶ \(name) …"
+    }
+
+    /// The short note after an action that ended without an error.
+    public static func actionDone(_ name: String, _ language: Language) -> String {
+        language.pick("„\(name)“ ist fertig.", "'\(name)' is done.")
+    }
+
     public static func cancel(_ language: Language) -> String {
         language.pick("Abbrechen", "Cancel")
     }

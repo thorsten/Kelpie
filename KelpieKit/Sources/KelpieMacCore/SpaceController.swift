@@ -52,6 +52,9 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
     case notAllInterrupted(space: String, problems: [SpaceProblem])
     /// A restart stopped the space but found no shell at its prompt to start in.
     case notRestarted(String)
+    case unknownAction(space: String, action: String)
+    /// `running` is the action that already runs for the space.
+    case actionRunning(space: String, running: String)
 
     public var errorDescription: String? {
         switch self {
@@ -67,6 +70,8 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
                 + problems.map { "\($0.terminal ?? "?"): \($0.message)" }.joined(separator: "; ")
         case let .notInterrupted(terminal, status):
             "\(terminal) is still \(status ?? "working") after the interrupt"
+        case let .unknownAction(space, action): "'\(space)' has no action '\(action)'"
+        case let .actionRunning(space, running): "'\(running)' already runs for '\(space)'"
         case let .notRestarted(space):
             "'\(space)' was stopped, but no shell came back to its prompt; the agent was not started again"
         case let .notAllInterrupted(space, problems):
@@ -85,6 +90,9 @@ public actor SpaceController {
     private let config: @Sendable () throws -> SpacesConfig
     private let fallbackAgent: @Sendable () -> String
     private var inProgress: Set<String> = []
+    /// The action that runs for a space, by the space's name. One at a time per space;
+    /// toggles are not held up by it.
+    private var runningActions: [String: String] = [:]
     /// A restart looks this often whether the shell is back at its prompt, for this long.
     private let restartPoll: Duration
     private let restartTimeout: Duration
@@ -173,6 +181,41 @@ public actor SpaceController {
             }
             steps.append(try await up(space))
             return ToggleOutcome(ok: true, message: steps.joined(separator: "; "))
+        } catch {
+            return ToggleOutcome(failure: error)
+        }
+    }
+
+    /// Runs the action of that name from spaces.json in the space's folder, whatever the
+    /// space's state. The command comes from the configuration as it is now; a name
+    /// that is not in it runs nothing. Never throws.
+    public func runAction(_ action: String, space name: String) async -> ToggleOutcome {
+        if let running = runningActions[name] {
+            return ToggleOutcome(failure: SpaceError.actionRunning(space: name, running: running))
+        }
+        runningActions[name] = action
+        defer { runningActions[name] = nil }
+        do {
+            let space = try await space(named: name)
+            guard let found = try config().actions(for: name).first(where: { $0.name == action }) else {
+                throw SpaceError.unknownAction(space: name, action: action)
+            }
+            do {
+                try await hooks.run(found.run, cwd: space.cwd, timeout: HookTimeout.action)
+            } catch let error as HookError {
+                // In the action's name: the command itself is the Mac's business.
+                let problem = error.timeoutSeconds.map {
+                    SpaceProblem(
+                        .actionTimeout, message: "action '\(action)' gave no result within \($0) s",
+                        action: action, detail: String($0)
+                    )
+                } ?? SpaceProblem(
+                    .actionFailed, message: "action '\(action)' failed: \(error.reason)",
+                    action: action, detail: error.reason
+                )
+                return ToggleOutcome(ok: false, message: problem.message, problem: problem, hookError: error)
+            }
+            return ToggleOutcome(ok: true, message: "ran '\(action)' for '\(name)'")
         } catch {
             return ToggleOutcome(failure: error)
         }

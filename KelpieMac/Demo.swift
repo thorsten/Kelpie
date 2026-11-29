@@ -50,7 +50,13 @@ enum Demo {
     /// demo toggles it once, so the menu shows what a failed hook looks like.
     static var showsFailedHook: Bool { ProcessInfo.processInfo.environment["KELPIE_DEMO_HOOK"] == "1" }
     nonisolated static let hookSpace = "blog"
-    nonisolated static let config = SpacesConfig(entries: [hookSpace: .init(up: "docker compose up -d")])
+    nonisolated static let config = SpacesConfig(entries: [
+        hookSpace: .init(up: "docker compose up -d"),
+        "api-gateway": .init(actions: [
+            SpaceAction(name: "Run tests", run: "make test"),
+            SpaceAction(name: "Restart containers", run: "docker compose restart"),
+        ]),
+    ])
     nonisolated static let hooks = FakeHookRunner()
 
     static func failHook() async {

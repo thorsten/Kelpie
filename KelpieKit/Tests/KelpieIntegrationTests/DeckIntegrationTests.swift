@@ -18,6 +18,7 @@ func eventually(_ what: String, within timeout: Duration = .seconds(5), _ condit
 @MainActor
 final class Deck {
     let hc: FakeHcClient
+    let hooks = FakeHookRunner()
     let store: SpaceStore
     let link: DeckLink
     let listener: DeckListener
@@ -30,7 +31,13 @@ final class Deck {
             HcTerminal(address: "t9", agent: "zsh", where: "Voltopia / 1"),
             HcTerminal(address: "t3", agent: "claude-code", status: "working", where: "Busy / 1"),
         ])
-        store = SpaceStore(controller: SpaceController(hc: hc, hooks: FakeHookRunner()))
+        let config = SpacesConfig(entries: [
+            "phpMyFAQ": .init(actions: [SpaceAction(name: "Tests", run: "composer test")]),
+        ])
+        store = SpaceStore(
+            controller: SpaceController(hc: hc, hooks: hooks, config: { config }),
+            arrange: { SpaceStatus.arranged($0, activeFirst: false, actions: { config.actions(for: $0).map(\.name) }) }
+        )
         pad = DeckModel(
             deviceName: "iPad mini", statusTimeout: .milliseconds(600), toggleTimeout: .seconds(5),
             language: .de
@@ -155,6 +162,31 @@ final class Deck {
         #expect(await deck.hc.actions == [.send("t1", "/exit"), .send("t1", "sandbox run claude")])
         await eventually("idle again") { deck.state("phpMyFAQ") == .idle }
         #expect(deck.pad.banner == nil)
+        deck.link.stop()
+        deck.listener.stop()
+    }
+
+    @Test func anActionFromTheIPadRunsTheMacsCommand() async throws {
+        let deck = try await Deck()
+        deck.link.start()
+        await eventually("connected") { deck.pad.isConnected && deck.link.state == .connected(peer: "iPad mini") }
+        let faq = try #require(deck.pad.spaces.first { $0.space == "phpMyFAQ" })
+        #expect(faq.actions == ["Tests"])
+        #expect(deck.pad.spaces.first { $0.space == "Busy" }?.actions == nil)
+        await deck.hooks.setDuration(.milliseconds(300))
+
+        deck.pad.runAction("Tests", in: faq)
+        await eventually("the iPad sees it run") { deck.pad.spaces.first { $0.space == "phpMyFAQ" }?.running == "Tests" }
+        await eventually("done") { deck.pad.note != nil }
+        #expect(deck.pad.note == "phpMyFAQ: „Tests“ ist fertig.")
+        #expect(await deck.hooks.runs.map(\.command) == ["composer test"])
+        #expect(await deck.hc.actions.isEmpty)
+        await eventually("no longer running") { deck.pad.spaces.first { $0.space == "phpMyFAQ" }?.running == nil }
+
+        await deck.hooks.setFailure(HookError(command: "composer test", reason: "3 failures"))
+        deck.pad.runAction("Tests", in: faq)
+        await eventually("failed") { deck.pad.banner != nil }
+        #expect(deck.pad.banner == "phpMyFAQ: „Tests“ ist fehlgeschlagen: 3 failures")
         deck.link.stop()
         deck.listener.stop()
     }

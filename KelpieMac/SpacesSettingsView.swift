@@ -96,6 +96,13 @@ struct SpacesSettingsView: View {
     }
 }
 
+/// One line of the actions' editor.
+private struct ActionRow: Identifiable, Equatable {
+    let id = UUID()
+    var name: String
+    var run: String
+}
+
 private struct SpaceEntryEditor: View {
     enum AgentMode: Hashable {
         case inherit
@@ -119,6 +126,7 @@ private struct SpaceEntryEditor: View {
     /// "inherit", "yes" or "no".
     @State private var finished: String
     @State private var icon: String
+    @State private var actions: [ActionRow]
     @State private var problem: String?
 
     private let saved: SpacesConfig.Entry
@@ -149,6 +157,12 @@ private struct SpaceEntryEditor: View {
         _hidden = State(initialValue: entry.hidden == true)
         _finished = State(initialValue: entry.notifyFinished.map { $0 ? "yes" : "no" } ?? "inherit")
         _icon = State(initialValue: entry.icon ?? "")
+        _actions = State(initialValue: (entry.actions ?? []).map { ActionRow(name: $0.name, run: $0.run) })
+    }
+
+    /// The names of the defaults' actions, which a space has as well.
+    private var inheritedActions: [String] {
+        isDefaults ? [] : (config.entries[SpacesConfig.defaultsKey]?.normalized.actions ?? []).map(\.name)
     }
 
     /// Whether the entered name is a symbol this Mac can draw. The iPad decides for
@@ -169,7 +183,8 @@ private struct SpaceEntryEditor: View {
         return SpacesConfig.Entry(
             agent: command, up: up, down: down, hidden: hidden,
             notifyFinished: finished == "inherit" ? nil : finished == "yes",
-            icon: isDefaults ? nil : icon
+            icon: isDefaults ? nil : icon,
+            actions: actions.map { SpaceAction(name: $0.name, run: $0.run) }
         ).normalized
     }
 
@@ -239,6 +254,45 @@ private struct SpaceEntryEditor: View {
                     "Shell-Befehle, ausgeführt mit /bin/zsh -lc im Ordner des ersten Tabs. Leer heißt: \(isDefaults ? "kein Befehl" : "es gilt die Vorgabe").",
                     "Shell commands, run with /bin/zsh -lc in the folder of the first tab. Empty means: \(isDefaults ? "no command" : "the default applies")."
                 ))
+                    .font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
+                ForEach($actions) { $row in
+                    HStack {
+                        TextField(l.pick("Name", "Name"), text: $row.name, prompt: Text(l.pick("Tests", "Tests")))
+                            .labelsHidden()
+                            .frame(width: 150)
+                        TextField(l.pick("Befehl", "Command"), text: $row.run, prompt: Text("make test"))
+                            .labelsHidden()
+                            .font(.body.monospaced())
+                        Button(l.pick("Aktion entfernen", "Remove action"), systemImage: "minus.circle") {
+                            actions.removeAll { $0.id == row.id }
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                    }
+                }
+                Button(l.pick("Aktion hinzufügen", "Add action"), systemImage: "plus") {
+                    actions.append(ActionRow(name: "", run: ""))
+                }
+                .disabled(actions.count >= SpaceAction.maxCount)
+            } header: {
+                Text(Wording.actions(l))
+            } footer: {
+                Text(
+                    l.pick(
+                        "Benannte Shell-Befehle wie „Tests“ oder „Container neu starten“, ausgeführt wie die Befehle oben im Ordner des ersten Tabs. Sie stehen im Menü unter „Aktionen“ und auf dem iPad nach langem Druck auf die Taste. Das iPad kennt und sendet nur den Namen. Eine Zeile ohne Name oder Befehl wird nicht gesichert.",
+                        "Named shell commands such as “Tests” or “Restart containers”, run like the commands above in the folder of the first tab. They appear in the menu under “Actions” and on the iPad after a long press on the button. The iPad knows and sends only the name. A line without a name or a command is not saved."
+                    ) + (isDefaults
+                        ? l.pick(" Die Aktionen der Vorgabe hat jeder Space.", " Every space has the default's actions.")
+                        : inheritedActions.isEmpty
+                            ? ""
+                            : l.pick(
+                                " Aus der Vorgabe kommen dazu: \(inheritedActions.joined(separator: ", ")). Eine eigene Aktion gleichen Namens ersetzt sie.",
+                                " From the default come as well: \(inheritedActions.joined(separator: ", ")). An own action of the same name replaces it."
+                            ))
+                )
                     .font(.callout).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

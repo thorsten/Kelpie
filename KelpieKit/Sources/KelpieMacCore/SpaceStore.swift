@@ -17,9 +17,11 @@ public final class SpaceStore {
     public private(set) var listProblem: SpaceProblem?
     /// Spaces with a toggle on its way.
     public private(set) var toggling: Set<String> = []
-    /// Hooks that failed, one per space at most, the latest last. Each stays until its
-    /// space is toggled with success or the note is dismissed.
+    /// Hooks and actions that failed, the latest last: one note per space for its hooks
+    /// and one per action. Each stays until the same thing succeeds or it is dismissed.
     public private(set) var hookFailures: [HookFailure] = []
+    /// The action that runs for a space right now, by the space's name.
+    public private(set) var runningActions: [String: String] = [:]
     /// Whether `hc ls` has answered at least once.
     public private(set) var hasLoaded = false
 
@@ -40,6 +42,8 @@ public final class SpaceStore {
     @ObservationIgnored private let now: @Sendable () -> Date
     /// The state each space was last seen in, and when it entered it (nil: not seen).
     @ObservationIgnored private var stamps: [String: (state: SpaceState, since: Int?)] = [:]
+    /// The list of the last refresh, before the running actions were written into it.
+    @ObservationIgnored private var arranged: [SpaceStatus] = []
     @ObservationIgnored private var observers: [UUID: @MainActor ([SpaceStatus]) -> Void] = [:]
 
     /// `arrange` turns the alphabetical list of all spaces into what is shown
@@ -121,19 +125,58 @@ public final class SpaceStore {
                 let all = stamped(try await controller.spacesWithDetails().map(\.status))
                 let names = all.map(\.space)
                 if names != allSpaceNames { allSpaceNames = names }
-                let current = arrange(all)
+                arranged = arrange(all)
                 listError = nil
                 listProblem = nil
                 hasLoaded = true
-                if current != spaces {
-                    spaces = current
-                    for observer in observers.values { observer(current) }
-                }
+                publish()
             } catch {
                 listError = error.localizedDescription
                 listProblem = SpaceProblem(error)
             }
         } while refreshAgain
+    }
+
+    /// Makes the arranged list, with what runs right now, the list that is shown.
+    private func publish() {
+        let current = arranged.map { space in
+            var space = space
+            space.running = runningActions[space.space]
+            return space
+        }
+        if current != spaces {
+            spaces = current
+            for observer in observers.values { observer(current) }
+        }
+    }
+
+    /// Runs an action of a space that is shown and lists it. The space says so in
+    /// `running` for as long as it takes; a failure leaves a note with the output.
+    public func runAction(_ action: String, in space: String) async -> ToggleOutcome {
+        guard let shown = spaces.first(where: { $0.space == space }) else {
+            return ToggleOutcome(failure: SpaceError.unknownSpace(space))
+        }
+        guard shown.actions?.contains(action) == true else {
+            return ToggleOutcome(failure: SpaceError.unknownAction(space: space, action: action))
+        }
+        if let running = runningActions[space] {
+            return ToggleOutcome(failure: SpaceError.actionRunning(space: space, running: running))
+        }
+        runningActions[space] = action
+        publish()
+        let outcome = await controller.runAction(action, space: space)
+        runningActions[space] = nil
+        let id = HookFailure(space: space, action: action, command: "", output: [], date: now()).id
+        if let error = outcome.hookError {
+            hookFailures.removeAll { $0.id == id }
+            hookFailures.append(HookFailure(
+                space: space, action: action, command: error.command, output: error.output, date: now()
+            ))
+        } else if outcome.ok {
+            hookFailures.removeAll { $0.id == id }
+        }
+        publish()
+        return outcome
     }
 
     /// Settles `since` for every space. A space that stays in its state keeps the time
@@ -243,15 +286,22 @@ public final class SpaceStore {
     /// menu, the iPad, a notification). A success clears the space's older note; a
     /// failure for another reason leaves it.
     private func noteHook(of outcome: ToggleOutcome, for space: String) {
+        // The notes of the space's actions are not about its hooks.
         if let error = outcome.hookError {
-            hookFailures.removeAll { $0.space == space }
+            hookFailures.removeAll { $0.space == space && $0.action == nil }
             hookFailures.append(HookFailure(space: space, command: error.command, output: error.output, date: now()))
         } else if outcome.ok {
-            hookFailures.removeAll { $0.space == space }
+            hookFailures.removeAll { $0.space == space && $0.action == nil }
         }
     }
 
+    /// Removes the note about a space's failed hook.
     public func dismissHookFailure(of space: String) {
-        hookFailures.removeAll { $0.space == space }
+        hookFailures.removeAll { $0.space == space && $0.action == nil }
+    }
+
+    /// Removes one note, of a hook or of an action.
+    public func dismiss(_ failure: HookFailure) {
+        hookFailures.removeAll { $0.id == failure.id }
     }
 }

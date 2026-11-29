@@ -37,18 +37,22 @@ public struct HookError: Error, Equatable, Sendable, LocalizedError {
     public var errorDescription: String? { "hook '\(command)' failed: \(reason)" }
 }
 
-/// A hook that failed during a toggle, kept for the Mac menu until the space is toggled
-/// with success or the note is dismissed.
+/// A hook that failed during a toggle, or an action that failed, kept for the Mac menu
+/// until the space is toggled (or the action run) with success or the note is dismissed.
 public struct HookFailure: Sendable, Equatable, Identifiable {
     public var space: String
+    /// The name of the action, nil for a hook.
+    public var action: String?
     public var command: String
     /// What it printed last, oldest line first; may be empty.
     public var output: [String]
     public var date: Date
 
-    public var id: String { space }
+    /// One note per space for its hooks, and one per action.
+    public var id: String { action.map { "\(space)\n\($0)" } ?? space }
 
-    public init(space: String, command: String, output: [String], date: Date) {
+    public init(space: String, action: String? = nil, command: String, output: [String], date: Date) {
+        self.action = action
         self.space = space
         self.command = command
         self.output = output
@@ -56,27 +60,42 @@ public struct HookFailure: Sendable, Equatable, Identifiable {
     }
 }
 
-/// Runs the `up` and `down` hooks from spaces.json. Only text from that file is ever
+/// How long a command from spaces.json may take before it is ended.
+public enum HookTimeout {
+    /// For the `up` and `down` hooks, which a toggle waits for.
+    public static let hook: TimeInterval = 300
+    /// For an action, which nothing waits for: a test run may take its time.
+    public static let action: TimeInterval = 900
+}
+
+/// Runs the hooks and actions from spaces.json. Only text from that file is ever
 /// passed in, never text from the iPad.
 public protocol HookRunner: Sendable {
-    func run(_ command: String, cwd: String?) async throws
+    func run(_ command: String, cwd: String?, timeout: TimeInterval) async throws
+}
+
+extension HookRunner {
+    /// With the time a hook gets.
+    public func run(_ command: String, cwd: String?) async throws {
+        try await run(command, cwd: cwd, timeout: HookTimeout.hook)
+    }
 }
 
 #if os(macOS)
 /// `/bin/zsh -lc <command>` in the working directory of the space.
 public struct ShellHookRunner: HookRunner {
-    public static let timeout: TimeInterval = 300
+    public static let timeout = HookTimeout.hook
 
     public init() {}
 
-    public func run(_ command: String, cwd: String?) async throws {
+    public func run(_ command: String, cwd: String?, timeout: TimeInterval) async throws {
         let directory = cwd.map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? FileManager.default.homeDirectoryForCurrentUser
         let output: ProcessOutput
         do {
             output = try await ProcessRunner.run(
                 executable: URL(fileURLWithPath: "/bin/zsh"), arguments: ["-lc", command],
-                currentDirectory: directory, timeout: Self.timeout
+                currentDirectory: directory, timeout: timeout
             )
         } catch {
             throw HookError(command: command, reason: error.localizedDescription)
@@ -84,8 +103,8 @@ public struct ShellHookRunner: HookRunner {
         let printed = HookError.lastLines(stdout: output.stdout, stderr: output.stderr)
         if output.timedOut {
             throw HookError(
-                command: command, reason: "no result within \(Int(Self.timeout)) s",
-                timeoutSeconds: Int(Self.timeout), output: printed
+                command: command, reason: "no result within \(Int(timeout)) s",
+                timeoutSeconds: Int(timeout), output: printed
             )
         }
         guard output.exitCode == 0 else {

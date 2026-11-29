@@ -219,12 +219,13 @@ final class AppModel {
             controller: controller, eventSource: events,
             arrange: { spaces in
                 // An unreadable spaces.json hides nothing; its problem is shown in the menu.
-                let config = isDemo ? SpacesConfig() : (try? configFile.current()) ?? SpacesConfig()
+                let config = isDemo ? Self.demoConfig : (try? configFile.current()) ?? SpacesConfig()
                 return SpaceStatus.arranged(
                     spaces, hidden: config.isHidden,
                     // On by default; a missing value must not read as off.
                     activeFirst: UserDefaults.standard.object(forKey: SettingsKey.activeFirst) as? Bool ?? true,
-                    icon: config.icon(for:)
+                    icon: config.icon(for:),
+                    actions: { config.actions(for: $0).map(\.name) }
                 )
             }
         )
@@ -382,6 +383,23 @@ final class AppModel {
                 alert.messageText = language.pick(
                     "\(space.space) wurde nicht neu gestartet.", "\(space.space) was not restarted."
                 )
+                alert.informativeText = outcome.text(language)
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+        }
+    }
+
+    /// An action picked in the menu. A failure is shown as an alert; its output stays
+    /// in the menu.
+    func runAction(_ name: String, in space: SpaceStatus) {
+        let language = AppLanguage.current
+        Task {
+            let outcome = await store.runAction(name, in: space.space)
+            if !outcome.ok {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = space.space
                 alert.informativeText = outcome.text(language)
                 NSApp.activate(ignoringOtherApps: true)
                 alert.runModal()

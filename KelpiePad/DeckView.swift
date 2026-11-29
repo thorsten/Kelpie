@@ -60,7 +60,8 @@ struct DeckView: View {
                                 } else {
                                     deck.restart(space)
                                 }
-                            }
+                            },
+                            onAction: { deck.runAction($0, in: space) }
                         ) {
                             if space.state.needsForce {
                                 confirming = space
@@ -231,6 +232,9 @@ struct DeckView: View {
         if let banner = deck.banner {
             Notice(text: banner, l: l) { deck.banner = nil }
         }
+        if let note = deck.note {
+            Notice(text: note, l: l, isGood: true) { deck.note = nil }
+        }
         if let warning = profile?.warning(at: Date(), l), profileWarningClosedOn != day(Date()) {
             Notice(text: warning, l: l) { profileWarningClosedOn = day(Date()) }
         }
@@ -240,11 +244,13 @@ struct DeckView: View {
 private struct Notice: View {
     let text: String
     let l: Language
+    /// Good news (an action that is done) instead of a problem.
+    var isGood = false
     let onDismiss: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .top) {
-            Image(systemName: "exclamationmark.triangle.fill")
+            Image(systemName: isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
             Text(text).frame(maxWidth: .infinity, alignment: .leading)
             if let onDismiss {
                 Button(l.pick("Schließen", "Close"), systemImage: "xmark", action: onDismiss)
@@ -253,7 +259,10 @@ private struct Notice: View {
         }
         .font(.callout)
         .padding(12)
-        .background(Color(red: 0.45, green: 0.12, blue: 0.12), in: RoundedRectangle(cornerRadius: 12))
+        .background(
+            isGood ? Color(red: 0.10, green: 0.34, blue: 0.18) : Color(red: 0.45, green: 0.12, blue: 0.12),
+            in: RoundedRectangle(cornerRadius: 12)
+        )
         .padding(.horizontal, 14)
         .padding(.bottom, 8)
     }
@@ -268,6 +277,8 @@ private struct SpaceButton: View {
     let secondsInState: (Date) -> Int?
     /// Nil where a restart is not on offer.
     let onRestart: (() -> Void)?
+    /// Runs the action of that name; the names come from the space.
+    let onAction: (String) -> Void
     let action: () -> Void
     @State private var pulse = false
 
@@ -276,6 +287,17 @@ private struct SpaceButton: View {
     private func breakable(_ name: String) -> String {
         name.replacingOccurrences(of: ".", with: ".\u{200B}")
             .replacingOccurrences(of: "-", with: "-\u{200B}")
+    }
+
+    /// What VoiceOver says for the button.
+    private var spokenLabel: String {
+        var parts = [space.space, isPending ? l.pick("wird geschaltet", "toggling") : space.stateLabel(l)]
+        if let hint = space.hint(l) { parts.append(hint) }
+        if let progress = space.progress { parts.append("\(progress) %") }
+        if let running = space.running {
+            parts.append(l.pick("„\(running)“ läuft", "'\(running)' is running"))
+        }
+        return parts.joined(separator: ", ")
     }
 
     var body: some View {
@@ -298,6 +320,11 @@ private struct SpaceButton: View {
                     }
                 }
                 Spacer(minLength: 4)
+                if let running = space.running {
+                    Text(Wording.actionRunning(running))
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                }
                 if !isPending, let hint = space.hint(l) {
                     Text(hint)
                         .font(.caption)
@@ -345,13 +372,18 @@ private struct SpaceButton: View {
             if let onRestart {
                 Button(Wording.restart(l), systemImage: "arrow.clockwise", action: onRestart)
             }
+            if let actions = space.actions, !actions.isEmpty {
+                // Whatever the space's state: an action does not touch the agent.
+                Section(Wording.actions(l)) {
+                    ForEach(actions, id: \.self) { name in
+                        Button(name, systemImage: "play") { onAction(name) }
+                            .disabled(space.running != nil)
+                    }
+                }
+            }
         }
         .disabled(isPending)
-        .accessibilityLabel(
-            "\(space.space), \(isPending ? l.pick("wird geschaltet", "toggling") : space.stateLabel(l))"
-                + (space.hint(l).map { ", \($0)" } ?? "")
-                + (space.progress.map { ", \($0) %" } ?? "")
-        )
+        .accessibilityLabel(spokenLabel)
     }
 }
 

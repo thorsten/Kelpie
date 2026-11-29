@@ -25,6 +25,8 @@ public final class DeckModel {
     public private(set) var pending: [String: Pending] = [:]
     /// The latest problem, shown as a banner until dismissed.
     public var banner: String?
+    /// The latest good news (an action that is done), shown for a short while.
+    public var note: String?
     /// The language of the user interface. The Mac sets it in `hello`; until the first
     /// connection it is what the app was started with.
     public private(set) var language: Language
@@ -69,6 +71,10 @@ public final class DeckModel {
     @ObservationIgnored private var hasStatusOnThisConnection = false
     /// The last time a space changed its state, a connection began or the screen was touched.
     @ObservationIgnored private var lastActivity = ContinuousClock.now
+    @ObservationIgnored private var noteDeadline: ContinuousClock.Instant?
+    @ObservationIgnored private let noteDuration: Duration
+    /// The actions asked for and not yet answered, by the id of the request.
+    @ObservationIgnored private var actionRequests: [String: (space: String, name: String)] = [:]
     /// Ids of requests that were for several spaces at once.
     @ObservationIgnored private var groupRequests: Set<String> = []
     @ObservationIgnored private let wallClock: @MainActor () -> Date
@@ -83,12 +89,14 @@ public final class DeckModel {
         toggleTimeout: Duration = DeckProtocol.toggleTimeout,
         restartTimeout: Duration = DeckProtocol.restartTimeout,
         flashDuration: Duration = .seconds(6),
+        noteDuration: Duration = .seconds(6),
         language: Language = .system,
         rememberLanguage: @escaping @MainActor (Language) -> Void = { _ in },
         wallClock: @escaping @MainActor () -> Date = { Date() },
         onEvents: @escaping @MainActor ([SpaceEvent]) -> Void = { _ in }
     ) {
         self.onEvents = onEvents
+        self.noteDuration = noteDuration
         self.wallClock = wallClock
         self.language = language
         self.rememberLanguage = rememberLanguage
@@ -138,6 +146,8 @@ public final class DeckModel {
         isConnected = false
         // Whether a toggle on its way still arrived is unknown; the next status shows it.
         pending.removeAll()
+        // An action's result will not come any more; the Mac keeps a failure's output.
+        actionRequests.removeAll()
     }
 
     private func handle(_ message: DeckMessage, connectionID id: Int) {
@@ -184,6 +194,16 @@ public final class DeckModel {
                 pending[name] = nil
             }
         case let .result(id, ok, text, problem):
+            if let request = actionRequests.removeValue(forKey: id) {
+                noteActivity()
+                if ok {
+                    note = "\(request.space): " + Wording.actionDone(request.name, language)
+                    noteDeadline = .now + noteDuration
+                } else {
+                    banner = "\(request.space): " + (problem?.text(language) ?? text)
+                }
+                return
+            }
             let waiting = pending.filter { $0.value.id == id }.map(\.key)
             if ok {
                 for name in waiting where pending[name]?.endsWithResult == true { pending[name] = nil }
@@ -194,7 +214,7 @@ public final class DeckModel {
             let reason = problem?.text(language) ?? text
             // A request for several spaces names the spaces in its text.
             banner = groupRequests.remove(id) != nil ? reason : "\(space): \(reason)"
-        case .toggle, .interrupt, .stopIdle, .restart:
+        case .toggle, .interrupt, .stopIdle, .restart, .action:
             // Only the iPad sends these.
             break
         }
@@ -228,6 +248,18 @@ public final class DeckModel {
         let id = UUID().uuidString
         pending[space.space] = Pending(id: id, stateAtTap: space.state, deadline: .now + toggleTimeout)
         send(.interrupt(id: id, space: space.space))
+    }
+
+    /// Runs one of the actions the Mac listed for the space. The space says in
+    /// `running` that it runs; the Mac's `result` brings a short note or the problem.
+    public func runAction(_ name: String, in space: SpaceStatus) {
+        noteActivity()
+        guard canToggle, space.actions?.contains(name) == true, space.running == nil,
+              !actionRequests.values.contains(where: { $0.space == space.space })
+        else { return }
+        let id = UUID().uuidString
+        actionRequests[id] = (space.space, name)
+        send(.action(id: id, space: space.space, name: name))
     }
 
     /// Stops the space and starts it again. The caller has asked for confirmation
@@ -290,6 +322,10 @@ public final class DeckModel {
             isConnected = false
         }
         updateQuiet()
+        if let noteDeadline, now > noteDeadline {
+            self.noteDeadline = nil
+            note = nil
+        }
         for (space, deadline) in flashDeadlines where now > deadline {
             flashDeadlines[space] = nil
             flashing[space] = nil

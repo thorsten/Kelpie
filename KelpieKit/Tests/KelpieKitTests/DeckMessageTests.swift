@@ -81,7 +81,7 @@ import Testing
 
     @Test func everyKindOfProblemHasWordsInBothLanguages() {
         for code in SpaceProblem.Code.allCases {
-            let problem = SpaceProblem(code, message: "english fallback", command: "make up", detail: "detail")
+            let problem = SpaceProblem(code, message: "english fallback", command: "make up", action: "Tests", detail: "detail")
             for language in [Language.de, .en] {
                 let text = problem.text(language)
                 #expect(!text.isEmpty && text != "english fallback", "\(code) in \(language)")

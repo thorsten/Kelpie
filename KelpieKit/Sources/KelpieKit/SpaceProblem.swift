@@ -31,6 +31,13 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
         case hcUnexpected = "hc_unexpected"
         case hookFailed = "hook_failed"
         case hookTimeout = "hook_timeout"
+        /// An action's command ended with an error; `action` is its name.
+        case actionFailed = "action_failed"
+        case actionTimeout = "action_timeout"
+        /// The space has no action of that name (any more).
+        case unknownAction = "unknown_action"
+        /// An action already runs for the space.
+        case actionRunning = "action_running"
         case configInvalid = "config_invalid"
         case versionMismatch = "version_mismatch"
         case noHello = "no_hello"
@@ -45,14 +52,18 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
     public var terminal: String?
     /// The hook that failed.
     public var command: String?
+    /// The name of the action that is meant.
+    public var action: String?
     /// Text that is shown as it is: what `hc` or a hook said, a path, a number.
     public var detail: String?
     public var parts: [SpaceProblem]?
 
     public init(
         _ code: Code, message: String, space: String? = nil, terminal: String? = nil,
-        command: String? = nil, detail: String? = nil, parts: [SpaceProblem]? = nil
+        command: String? = nil, action: String? = nil, detail: String? = nil,
+        parts: [SpaceProblem]? = nil
     ) {
+        self.action = action
         self.code = code.rawValue
         self.message = message
         self.space = space
@@ -67,6 +78,7 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
     public func text(_ l: Language) -> String {
         let detail = detail ?? ""
         let command = command ?? ""
+        let action = action ?? ""
         switch Code(rawValue: code) {
         case nil:
             return message
@@ -148,6 +160,24 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
             return l.pick(
                 "Der Hook „\(command)“ hat nach \(detail) s kein Ergebnis geliefert.",
                 "The hook '\(command)' gave no result within \(detail) s."
+            )
+        case .actionFailed:
+            return detail.isEmpty
+                ? l.pick("„\(action)“ ist fehlgeschlagen.", "'\(action)' failed.")
+                : l.pick("„\(action)“ ist fehlgeschlagen: \(detail)", "'\(action)' failed: \(detail)")
+        case .actionTimeout:
+            return l.pick(
+                "„\(action)“ hat nach \(detail) s kein Ergebnis geliefert und wurde beendet.",
+                "'\(action)' gave no result within \(detail) s and was ended."
+            )
+        case .unknownAction:
+            return l.pick(
+                "Die Aktion „\(action)“ gibt es für diesen Space nicht mehr.",
+                "This space no longer has the action '\(action)'."
+            )
+        case .actionRunning:
+            return l.pick(
+                "Für diesen Space läuft schon „\(action)“.", "'\(action)' already runs for this space."
             )
         case .configInvalid:
             return l.pick("spaces.json ist nicht gültig: \(detail)", "spaces.json is not valid: \(detail)")

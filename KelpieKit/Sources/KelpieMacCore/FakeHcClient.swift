@@ -148,13 +148,21 @@ public actor FakeHookRunner: HookRunner {
 
     public private(set) var runs: [Run] = []
     public var failure: HookError?
+    /// The time each run was given, in the order of `runs`.
+    public private(set) var timeouts: [TimeInterval] = []
+    /// How long each run takes.
+    public var duration: Duration?
 
     public init() {}
 
     public func setFailure(_ failure: HookError?) { self.failure = failure }
 
-    public func run(_ command: String, cwd: String?) async throws {
+    public func setDuration(_ duration: Duration?) { self.duration = duration }
+
+    public func run(_ command: String, cwd: String?, timeout: TimeInterval) async throws {
         runs.append(Run(command: command, cwd: cwd))
+        timeouts.append(timeout)
+        if let duration { try? await Task.sleep(for: duration) }
         if let failure { throw failure }
     }
 }

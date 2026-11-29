@@ -145,6 +145,12 @@ Per space you can set the agent command and two hooks. The easiest way is the ta
 - `hidden`: `true` keeps a space out of the Mac menu and off the iPad.
 - `notifyFinished`: `true` or `false` decides for this space whether the Mac notifies
   when its agent finishes; without it the switch in the settings applies.
+- `actions`: named commands of your own, for example
+  `"actions": [ { "name": "Tests", "run": "composer test" } ]`. They run like hooks in
+  the space's folder, whatever the agent does. You start them from the Mac menu
+  ("Actions") or on the iPad with a long press on the space's button. The iPad only
+  ever sends the name; the command stays on the Mac. Actions in `defaults` are offered
+  for every space.
 
 The Mac's notifications can be silenced between two times of the day ("Quiet hours" in
 the settings); the menu bar icon and the iPad keep showing the state.

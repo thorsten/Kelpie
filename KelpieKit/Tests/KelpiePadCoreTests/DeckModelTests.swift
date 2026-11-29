@@ -109,7 +109,7 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
 @Suite @MainActor struct DeckModelTests {
     let model = DeckModel(
         deviceName: "iPad mini", statusTimeout: .milliseconds(400), toggleTimeout: .milliseconds(600),
-        flashDuration: .milliseconds(300), language: .de
+        flashDuration: .milliseconds(300), noteDuration: .milliseconds(400), language: .de
     )
     let mac = FakeMac()
 
@@ -286,6 +286,62 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         await eventually("banner") { model.banner != nil }
         #expect(model.banner == "C: Der Space wurde beendet, aber kein Shell-Tab ist frei geworden. Der Agent wurde nicht neu gestartet.")
         #expect(model.pending.isEmpty)
+    }
+
+    @Test func anActionIsAskedForByNameAndItsResultIsANoteOrABanner() async {
+        var a = space("A", .off)
+        a.actions = ["Tests", "Pull"]
+        await connect([a, space("B", .idle)])
+        // Only what the Mac listed for the space is ever sent.
+        model.runAction("Deploy", in: model.spaces[0])
+        model.runAction("Tests", in: model.spaces[1])
+        model.runAction("Tests", in: model.spaces[0])
+        // One at a time per space, also before the Mac says that it runs.
+        model.runAction("Pull", in: model.spaces[0])
+        await eventually("action sent") { mac.heard.count == 2 }
+        guard case let .action(id, name, action) = mac.heard[1] else {
+            Issue.record("expected an action")
+            return
+        }
+        #expect(name == "A")
+        #expect(action == "Tests")
+        // The button stays usable while the action runs.
+        #expect(model.pending.isEmpty)
+
+        a.running = "Tests"
+        mac.say(.status(spaces: [a, space("B", .idle)]))
+        await eventually("running") { model.spaces[0].running == "Tests" }
+        a.running = nil
+        mac.say(.status(spaces: [a, space("B", .idle)]))
+        mac.say(.result(id: id, ok: true, message: "ran 'Tests' for 'A'"))
+        await eventually("note") { model.note != nil }
+        #expect(model.note == "A: „Tests“ ist fertig.")
+        #expect(model.banner == nil)
+        // The note goes by itself.
+        await eventually("note gone") { model.note == nil }
+
+        // Meanwhile the heartbeat was due.
+        mac.say(.status(spaces: [a, space("B", .idle)]))
+        await eventually("still connected") { model.canToggle }
+        model.runAction("Pull", in: model.spaces[0])
+        await eventually("second action sent") { mac.heard.count == 3 }
+        guard mac.heard.count == 3, case let .action(next, _, _) = mac.heard[2] else { return }
+        mac.say(.result(id: next, ok: false, message: "x", problem: SpaceProblem(
+            .actionFailed, message: "x", action: "Pull", detail: "fatal: not a git repository"
+        )))
+        await eventually("banner") { model.banner != nil }
+        #expect(model.banner == "A: „Pull“ ist fehlgeschlagen: fatal: not a git repository")
+        #expect(model.note == nil)
+    }
+
+    @Test func aSpaceThatRunsAnActionTakesNoSecondOne() async {
+        var a = space("A", .idle)
+        a.actions = ["Tests"]
+        a.running = "Tests"
+        await connect([a])
+        model.runAction("Tests", in: model.spaces[0])
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(mac.heard.count == 1)
     }
 
     @Test func aToggleWithoutAnyEffectTimesOut() async {

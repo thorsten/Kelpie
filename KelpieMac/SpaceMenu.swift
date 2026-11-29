@@ -25,6 +25,7 @@ struct SpaceMenu: View {
     private func title(for space: SpaceStatus, toggling: Bool) -> String {
         if toggling { return "\(space.state.marker) \(space.space) – …" }
         var title = "\(space.state.marker) \(space.space) – \(space.stateLabel(l))"
+        if let running = space.running { title += " · " + Wording.actionRunning(running) }
         if let hint = space.hint(l) {
             let short = hint.count > 60 ? hint.prefix(59) + "…" : Substring(hint)
             title += ": \(short)"
@@ -108,13 +109,18 @@ struct SpaceMenu: View {
         }
         ForEach(store.hookFailures) { failure in
             // A submenu, so the output does not push the spaces down the menu.
-            Menu(l.pick(
+            Menu(failure.action.map { action in
+                l.pick(
+                    "⚠️ \(failure.space): „\(action)“ fehlgeschlagen (\(Self.time(failure.date)))",
+                    "⚠️ \(failure.space): '\(action)' failed (\(Self.time(failure.date)))"
+                )
+            } ?? l.pick(
                 "⚠️ \(failure.space): Hook fehlgeschlagen (\(Self.time(failure.date)))",
                 "⚠️ \(failure.space): hook failed (\(Self.time(failure.date)))"
             )) {
                 Text("$ " + Self.shortened(failure.command))
                 if failure.output.isEmpty {
-                    Text(l.pick("Der Hook hat nichts ausgegeben.", "The hook printed nothing."))
+                    Text(l.pick("Der Befehl hat nichts ausgegeben.", "The command printed nothing."))
                 } else {
                     ForEach(Array(failure.output.enumerated()), id: \.offset) { line in
                         Text(Self.shortened(line.element))
@@ -128,7 +134,7 @@ struct SpaceMenu: View {
                     )
                 }
                 Button(l.pick("Hinweis entfernen", "Remove this note")) {
-                    store.dismissHookFailure(of: failure.space)
+                    store.dismiss(failure)
                 }
             }
         }
@@ -155,6 +161,19 @@ struct SpaceMenu: View {
                 }
             }
             .disabled(store.spaces.allSatisfy { $0.state == .off })
+            let withActions = store.spaces.filter { !($0.actions ?? []).isEmpty }
+            if !withActions.isEmpty {
+                Menu(Wording.actions(l)) {
+                    ForEach(withActions) { space in
+                        Section(space.running.map { "\(space.space) · " + Wording.actionRunning($0) } ?? space.space) {
+                            ForEach(space.actions ?? [], id: \.self) { name in
+                                Button(name) { model.runAction(name, in: space) }
+                                    .disabled(space.running != nil)
+                            }
+                        }
+                    }
+                }
+            }
             Button(Wording.stopIdle(l) + " …") { model.stopIdle() }
                 .disabled(SpaceStatus.idleNames(in: store.spaces).isEmpty)
         }
