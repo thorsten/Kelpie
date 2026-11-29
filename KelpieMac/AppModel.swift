@@ -201,6 +201,33 @@ final class AppModel {
         }
     }
 
+    /// "Stop all ready spaces" in the menu: asks with the names, then stops those.
+    func stopIdle() {
+        let language = AppLanguage.current
+        let names = SpaceStatus.idleNames(in: store.spaces)
+        guard !names.isEmpty else { return }
+        let question = Wording.stopIdleQuestion(names, language)
+        let alert = NSAlert()
+        alert.messageText = question.title
+        alert.informativeText = question.text
+        alert.addButton(withTitle: Wording.stop(language))
+        alert.addButton(withTitle: Wording.cancel(language))
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task {
+            let outcome = await store.stopIdle(names)
+            if !outcome.ok {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                // The text starts with what went wrong; the title says what was asked.
+                alert.messageText = Wording.stopIdle(language)
+                alert.informativeText = outcome.text(language)
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+        }
+    }
+
     private func interrupt(_ space: SpaceStatus, _ language: Language) {
         Task {
             let outcome = await store.interrupt(space.space)

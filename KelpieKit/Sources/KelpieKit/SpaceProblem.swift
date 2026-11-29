@@ -19,6 +19,8 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
         case notInterrupted = "not_interrupted"
         /// Some working agents could not be interrupted; `parts` says which and why.
         case partialInterrupt = "partial_interrupt"
+        /// Some of several spaces could not be stopped; `parts` says which and why.
+        case stopIdlePartial = "stop_idle_partial"
         case hcBlocked = "hc_blocked"
         case hcNotFound = "hc_not_found"
         case hcFailed = "hc_failed"
@@ -35,6 +37,8 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
     public var code: String
     /// The same in English, complete in itself.
     public var message: String
+    /// The space it happened in, where the problem is one of several spaces'.
+    public var space: String?
     /// The terminal it happened in, where one is meant.
     public var terminal: String?
     /// The hook that failed.
@@ -44,11 +48,12 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
     public var parts: [SpaceProblem]?
 
     public init(
-        _ code: Code, message: String, terminal: String? = nil, command: String? = nil,
-        detail: String? = nil, parts: [SpaceProblem]? = nil
+        _ code: Code, message: String, space: String? = nil, terminal: String? = nil,
+        command: String? = nil, detail: String? = nil, parts: [SpaceProblem]? = nil
     ) {
         self.code = code.rawValue
         self.message = message
+        self.space = space
         self.terminal = terminal
         self.command = command
         self.detail = detail
@@ -100,6 +105,12 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
                 ? l.pick("Nicht vollständig beendet.", "Not stopped completely.")
                 : l.pick("Nicht alle Agenten unterbrochen.", "Not every agent was interrupted.")
             return ([summary] + reasons).joined(separator: " ")
+        case .stopIdlePartial:
+            let reasons = (parts ?? []).map { part in
+                (part.space.map { "\($0): " } ?? "") + part.text(l)
+            }
+            return ([l.pick("Nicht alle Spaces wurden beendet.", "Not every space was stopped.")] + reasons)
+                .joined(separator: " ")
         case .hcBlocked:
             return l.pick(
                 "Der Agent ist blockiert und nimmt keine Eingabe an.",

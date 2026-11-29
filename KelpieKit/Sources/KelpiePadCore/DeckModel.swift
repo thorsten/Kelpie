@@ -33,6 +33,10 @@ public final class DeckModel {
     /// Whether the connected Mac can interrupt an agent without stopping it (its
     /// `hello` says so; a Mac app before 0.4.5 cannot).
     public private(set) var macCanInterrupt = false
+    /// Whether the connected Mac can stop all idle spaces at once (from 0.4.6).
+    public private(set) var macCanStopIdle = false
+    /// The spaces "stop all" would stop right now.
+    public var idleNames: [String] { SpaceStatus.idleNames(in: spaces) }
 
     @ObservationIgnored private let deviceName: String
     @ObservationIgnored private let rememberLanguage: @MainActor (Language) -> Void
@@ -48,6 +52,8 @@ public final class DeckModel {
     /// False until the first `status` of a connection: what changed while nobody was
     /// connected is not news.
     @ObservationIgnored private var hasStatusOnThisConnection = false
+    /// Ids of requests that were for several spaces at once.
+    @ObservationIgnored private var groupRequests: Set<String> = []
     @ObservationIgnored private let wallClock: @MainActor () -> Date
     @ObservationIgnored private let onEvents: @MainActor ([SpaceEvent]) -> Void
     /// How far the Mac's clock is ahead of this device's, from the latest `status`.
@@ -86,6 +92,7 @@ public final class DeckModel {
         mismatchedVersion = nil
         hasStatusOnThisConnection = false
         macCanInterrupt = false
+        macCanStopIdle = false
         startWatchdog()
         readTask = Task { [weak self] in
             var framer = LineFramer()
@@ -118,6 +125,7 @@ public final class DeckModel {
         switch message {
         case let .hello(version, host, wanted, can):
             macCanInterrupt = can.contains(DeckProtocol.canInterrupt)
+            macCanStopIdle = can.contains(DeckProtocol.canStopIdle)
             if let wanted, wanted != language {
                 language = wanted
                 rememberLanguage(wanted)
@@ -149,11 +157,14 @@ public final class DeckModel {
                 pending[name] = nil
             }
         case let .result(id, ok, text, problem):
-            guard !ok, let space = pending.first(where: { $0.value.id == id })?.key else { return }
-            pending[space] = nil
+            let waiting = pending.filter { $0.value.id == id }.map(\.key)
+            guard !ok, let space = waiting.first else { return }
+            for name in waiting { pending[name] = nil }
             // In the user's language when the Mac said what kind of problem it is.
-            banner = "\(space): \(problem?.text(language) ?? text)"
-        case .toggle, .interrupt:
+            let reason = problem?.text(language) ?? text
+            // A request for several spaces names the spaces in its text.
+            banner = groupRequests.remove(id) != nil ? reason : "\(space): \(reason)"
+        case .toggle, .interrupt, .stopIdle:
             // Only the iPad sends these.
             break
         }
@@ -171,6 +182,20 @@ public final class DeckModel {
         let id = UUID().uuidString
         pending[space.space] = Pending(id: id, stateAtTap: space.state, deadline: .now + toggleTimeout)
         send(.interrupt(id: id, space: space.space))
+    }
+
+    /// Stops the named spaces, which the caller has shown and had confirmed; the Mac
+    /// stops each only if it is still idle. Every one of them shows "…" until its
+    /// state changes.
+    public func stopIdle(_ names: [String]) {
+        let wanted = spaces.filter { names.contains($0.space) && pending[$0.space] == nil }
+        guard canToggle, macCanStopIdle, !wanted.isEmpty else { return }
+        let id = UUID().uuidString
+        groupRequests.insert(id)
+        for space in wanted {
+            pending[space.space] = Pending(id: id, stateAtTap: space.state, deadline: .now + toggleTimeout)
+        }
+        send(.stopIdle(id: id, spaces: wanted.map(\.space)))
     }
 
     /// For how many seconds the space has been in its state at `date` (a time of this

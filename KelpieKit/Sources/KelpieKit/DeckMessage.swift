@@ -13,6 +13,8 @@ public enum DeckProtocol {
     /// What the Mac may say it can do, in `can` of its `hello`: interrupt a working
     /// agent without stopping it.
     public static let canInterrupt = "interrupt"
+    /// Also in `can`: stop several idle spaces with one message.
+    public static let canStopIdle = "stop_idle"
     /// How long a button waits for its toggle to show an effect.
     public static let toggleTimeout: Duration = .seconds(30)
 }
@@ -57,6 +59,11 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     public var leadingAgent: AgentStatus? {
         agents.first { $0.status.map(HcTerminal.needsPersonStatuses.contains) ?? false }
             ?? agents.first { !($0.status.map(HcTerminal.restingStatuses.contains) ?? false) }
+    }
+
+    /// The names of the spaces "stop all" would stop: those whose agents are all idle.
+    public static func idleNames(in spaces: [SpaceStatus]) -> [String] {
+        spaces.filter { $0.state == .idle }.map(\.space)
     }
 
     /// What the Mac menu and the iPad show: without the hidden spaces and, if wanted,
@@ -133,6 +140,9 @@ public enum DeckMessage: Sendable, Equatable {
     /// Interrupt the working agents of the space; they stay. Sent only to a Mac whose
     /// `hello` said it can.
     case interrupt(id: String, space: String)
+    /// Stop these spaces, each only if it is idle by then. Sent only to a Mac whose
+    /// `hello` said it can.
+    case stopIdle(id: String, spaces: [String])
 }
 
 public enum DeckCodecError: Error, Equatable, Sendable {
@@ -178,6 +188,12 @@ public enum DeckCodec {
         var force: Bool?
     }
 
+    private struct StopIdle: Codable {
+        var type = "stop_idle"
+        var id: String
+        var spaces: [String]
+    }
+
     private struct Interrupt: Codable {
         var type = "interrupt"
         var id: String
@@ -203,6 +219,8 @@ public enum DeckCodec {
                 body = try encoder.encode(Toggle(id: id, space: space, force: force))
             case let .interrupt(id, space):
                 body = try encoder.encode(Interrupt(id: id, space: space))
+            case let .stopIdle(id, spaces):
+                body = try encoder.encode(StopIdle(id: id, spaces: spaces))
             }
         } catch {
             // Only strings, integers and booleans are encoded; this cannot fail.
@@ -236,6 +254,9 @@ public enum DeckCodec {
             case "interrupt":
                 let interrupt = try decoder.decode(Interrupt.self, from: line)
                 return .interrupt(id: interrupt.id, space: interrupt.space)
+            case "stop_idle":
+                let stop = try decoder.decode(StopIdle.self, from: line)
+                return .stopIdle(id: stop.id, spaces: stop.spaces)
             default:
                 return nil
             }

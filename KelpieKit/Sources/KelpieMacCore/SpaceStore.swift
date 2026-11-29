@@ -167,6 +167,49 @@ public final class SpaceStore {
         return outcome
     }
 
+    /// Stops each of the named spaces that is shown and idle by the time its turn
+    /// comes, one after the other. A space that works or waits for a person by then,
+    /// or that is gone, is left alone and is no failure. For "stop all ready spaces",
+    /// where the names are the ones the user was shown.
+    public func stopIdle(_ names: [String]) async -> ToggleOutcome {
+        // The controller looks again before it stops; this keeps out what is hidden,
+        // gone or was never idle.
+        let wanted = names.filter { name in spaces.contains { $0.space == name && $0.state == .idle } }
+        toggling.formUnion(wanted)
+        var stopped: [String] = []
+        var problems: [SpaceProblem] = []
+        let leftAlone: Set<String> = [
+            SpaceProblem.Code.busy.rawValue, SpaceProblem.Code.blocked.rawValue,
+            SpaceProblem.Code.unknownSpace.rawValue,
+        ]
+        for name in wanted {
+            let outcome = await controller.stop(space: name, interrupting: [])
+            toggling.remove(name)
+            noteHook(of: outcome, for: name)
+            if outcome.ok {
+                stopped.append(name)
+            } else if !leftAlone.contains(outcome.problem?.code ?? "") {
+                var problem = outcome.problem
+                    ?? SpaceProblem(.hcFailed, message: outcome.message, detail: outcome.message)
+                problem.space = name
+                problems.append(problem)
+            }
+        }
+        await refresh()
+        guard problems.isEmpty else {
+            return ToggleOutcome(SpaceProblem(
+                .stopIdlePartial,
+                message: "not every space was stopped: "
+                    + problems.map { "\($0.space ?? "?"): \($0.message)" }.joined(separator: "; "),
+                parts: problems
+            ))
+        }
+        return ToggleOutcome(
+            ok: true,
+            message: stopped.isEmpty ? "no idle space to stop" : "stopped \(stopped.joined(separator: ", "))"
+        )
+    }
+
     /// Stops a space without ever starting it (see `SpaceController.stop`).
     public func stop(_ space: String, interrupting: Set<SpaceState>) async -> ToggleOutcome {
         toggling.insert(space)

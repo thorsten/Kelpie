@@ -126,6 +126,22 @@ final class Deck {
         deck.listener.stop()
     }
 
+    @Test func stopAllFromTheIPadStopsOnlyWhatIsIdle() async throws {
+        let deck = try await Deck()
+        deck.link.start()
+        await eventually("connected") { deck.pad.isConnected && deck.link.state == .connected(peer: "iPad mini") }
+        await eventually("the Mac said what it can") { deck.pad.macCanStopIdle }
+        #expect(deck.pad.idleNames == ["phpMyFAQ"])
+
+        deck.pad.stopIdle(deck.pad.idleNames)
+        await eventually("stopped") { deck.state("phpMyFAQ") == .off && deck.pad.pending.isEmpty }
+        #expect(await deck.hc.actions == [.send("t1", "/exit")])
+        #expect(deck.state("Busy") == .busy)
+        #expect(deck.pad.banner == nil)
+        deck.link.stop()
+        deck.listener.stop()
+    }
+
     @Test func statusFollowsChangesOnTheMac() async throws {
         let deck = try await Deck()
         deck.link.start()

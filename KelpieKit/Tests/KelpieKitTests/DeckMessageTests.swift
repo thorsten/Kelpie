@@ -50,6 +50,13 @@ import Testing
         // An app before 0.4.5 says nothing, and nothing is assumed.
         #expect(try DeckCodec.decode(Data(#"{"type":"hello","v":2,"host":"m"}"#.utf8)) == .hello(version: 2, host: "m", can: []))
 
+        let stop = DeckMessage.stopIdle(id: "y", spaces: ["api", "docs.example.org"])
+        #expect(String(decoding: DeckCodec.encode(stop), as: UTF8.self) == #"{"id":"y","spaces":["api","docs.example.org"],"type":"stop_idle"}"# + "\n")
+        #expect(try DeckCodec.decode(DeckCodec.encode(stop).dropLast()) == stop)
+        #expect(Wording.stopIdleQuestion(["api"], .de).title == "1 bereiten Space beenden?")
+        #expect(Wording.stopIdleQuestion(["api", "blog"], .en).title == "Stop 2 ready spaces?")
+        #expect(Wording.stopIdleQuestion(["api", "blog"], .en).text.hasPrefix("api, blog\n\n"))
+
         let interrupt = DeckMessage.interrupt(id: "x", space: "phpMyFAQ")
         #expect(String(decoding: DeckCodec.encode(interrupt), as: UTF8.self) == #"{"id":"x","space":"phpMyFAQ","type":"interrupt"}"# + "\n")
         #expect(try DeckCodec.decode(DeckCodec.encode(interrupt).dropLast()) == interrupt)

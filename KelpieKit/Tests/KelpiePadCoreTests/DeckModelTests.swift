@@ -162,6 +162,39 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(model.macCanInterrupt == false)
     }
 
+    @Test func stopAllAsksForTheIdleSpacesAndEachWaitsForItsState() async {
+        let spaces = [space("A", .idle), space("B", .idle), space("C", .busy), space("D", .off)]
+        await connect(spaces)
+        #expect(model.idleNames == ["A", "B"])
+        // A Mac app before 0.4.6 is not asked.
+        model.stopIdle(model.idleNames)
+        #expect(model.pending.isEmpty)
+
+        mac.say(.hello(version: DeckProtocol.version, host: "Mac mini", can: [DeckProtocol.canStopIdle]))
+        await eventually("can stop idle") { model.macCanStopIdle }
+        // Names that are not on the board are not passed on.
+        model.stopIdle(["A", "B", "nope"])
+        #expect(Set(model.pending.keys) == ["A", "B"])
+        await eventually("sent") { mac.heard.count == 3 }
+        guard case let .stopIdle(id, names) = mac.heard[2] else {
+            Issue.record("expected stop_idle")
+            return
+        }
+        #expect(names == ["A", "B"])
+
+        // A is off now; B could not be stopped, and the Mac says so for the whole request.
+        mac.say(.status(spaces: [space("A", .off), space("B", .idle), space("C", .busy), space("D", .off)]))
+        await eventually("A done") { model.pending["A"] == nil }
+        #expect(model.pending["B"] != nil)
+        var part = SpaceProblem(.noFreeShell, message: "x")
+        part.space = "B"
+        mac.say(.result(id: id, ok: false, message: "not every space was stopped: B: x",
+                        problem: SpaceProblem(.stopIdlePartial, message: "not every space was stopped: B: x", parts: [part])))
+        await eventually("banner") { model.banner != nil }
+        #expect(model.banner == "Nicht alle Spaces wurden beendet. B: Kein freier Shell-Tab: In jedem läuft ein Programm.")
+        #expect(model.pending.isEmpty)
+    }
+
     @Test func aToggleWithoutAnyEffectTimesOut() async {
         await connect()
         model.toggle(model.spaces[0])

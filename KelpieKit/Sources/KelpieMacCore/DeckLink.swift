@@ -75,7 +75,7 @@ public final class DeckLink {
     private var hello: DeckMessage {
         .hello(
             version: DeckProtocol.version, host: hostName, language: language(),
-            can: [DeckProtocol.canInterrupt]
+            can: [DeckProtocol.canInterrupt, DeckProtocol.canStopIdle]
         )
     }
 
@@ -139,6 +139,8 @@ public final class DeckLink {
             answer(id, on: connection) { [store] in await store.toggle(space, force: force) }
         case let .interrupt(id, space):
             answer(id, on: connection) { [store] in await store.interrupt(space) }
+        case let .stopIdle(id, spaces):
+            answer(id, on: connection) { [store] in await store.stopIdle(spaces) }
         case .status, .result:
             // Only the Mac sends these.
             break

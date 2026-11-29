@@ -617,6 +617,44 @@ struct Rig {
         #expect(long[0].hasSuffix("…"))
     }
 
+    @Test func stopsTheNamedSpacesThatAreStillIdleAndLeavesTheRestAlone() async throws {
+        let rig = try Rig()
+        let store = SpaceStore(controller: rig.controller, arrange: { spaces in
+            SpaceStatus.arranged(spaces, hidden: { $0 == "www.phpmyfaq.de" }, activeFirst: false)
+        })
+        await rig.hc.setTerminals(await rig.hc.terminals + [
+            HcTerminal(address: "t30", agent: "claude-code", status: "idle", where: "www.phpmyfaq.de / 4"),
+        ])
+        await store.refresh()
+        #expect(SpaceStatus.idleNames(in: store.spaces) == ["phpMyFAQ", "phpMyFAQ-4.1"])
+
+        // Between the question and the answer, one of them got new work.
+        await rig.hc.setStatus("working", of: "t2")
+        let outcome = await store.stopIdle(["phpMyFAQ", "phpMyFAQ-4.1", "Voltopia", "www.phpmyfaq.de", "nope"])
+        #expect(outcome == ToggleOutcome(ok: true, message: "stopped phpMyFAQ"))
+        // Only the idle agent got `/exit`: not the working one, not the hidden space's,
+        // and the space without an agent was not started.
+        #expect(await rig.hc.actions == [.send("t1", "/exit")])
+        #expect(store.toggling.isEmpty)
+        #expect(store.spaces.first { $0.space == "phpMyFAQ" }?.state == .off)
+        #expect(store.spaces.first { $0.space == "phpMyFAQ-4.1" }?.state == .busy)
+    }
+
+    @Test func saysWhichSpacesCouldNotBeStopped() async throws {
+        let rig = try Rig()
+        let store = SpaceStore(controller: rig.controller)
+        await store.refresh()
+        await rig.hc.setSendError(.failed(command: "send", exitCode: 9, kind: "blocked", message: "t2 is blocked"), for: "t2")
+        let outcome = await store.stopIdle(["phpMyFAQ", "phpMyFAQ-4.1"])
+        #expect(outcome.ok == false)
+        #expect(outcome.problem?.code == "stop_idle_partial")
+        #expect(outcome.problem?.parts?.map(\.space) == ["phpMyFAQ-4.1"])
+        #expect(outcome.text(.de) == "Nicht alle Spaces wurden beendet. phpMyFAQ-4.1: Nicht vollständig beendet. t2: Der Agent ist blockiert und nimmt keine Eingabe an.")
+        // The other one was stopped all the same.
+        #expect(store.spaces.first { $0.space == "phpMyFAQ" }?.state == .off)
+        #expect(await store.stopIdle([]) == ToggleOutcome(ok: true, message: "no idle space to stop"))
+    }
+
     @Test func keepsTheLastListWhenHcFails() async throws {
         let rig = try Rig()
         let store = SpaceStore(controller: rig.controller)

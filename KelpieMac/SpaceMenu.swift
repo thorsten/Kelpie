@@ -112,6 +112,8 @@ struct SpaceMenu: View {
                 }
                 .disabled(store.toggling.contains(space.space))
             }
+            Button(Wording.stopIdle(l) + " …") { model.stopIdle() }
+                .disabled(SpaceStatus.idleNames(in: store.spaces).isEmpty)
         }
         Divider()
         Button(l.pick("Konfigurationsdatei öffnen", "Open configuration file")) { model.openConfigFile() }

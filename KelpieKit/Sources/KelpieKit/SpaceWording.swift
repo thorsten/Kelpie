@@ -102,6 +102,27 @@ public enum Wording {
         language.pick("Trotzdem beenden", "Stop anyway")
     }
 
+    /// The button that stops every space whose agents are all idle.
+    public static func stopIdle(_ language: Language) -> String {
+        language.pick("Alle bereiten Spaces beenden", "Stop all ready spaces")
+    }
+
+    /// Title and text of the question asked before that; `names` are the spaces meant.
+    public static func stopIdleQuestion(_ names: [String], _ language: Language) -> (title: String, text: String) {
+        let title = names.count == 1
+            ? language.pick("1 bereiten Space beenden?", "Stop 1 ready space?")
+            : language.pick("\(names.count) bereite Spaces beenden?", "Stop \(names.count) ready spaces?")
+        let rest = language.pick(
+            "Spaces, die arbeiten oder auf dich warten, bleiben unberührt.",
+            "Spaces that work or wait for you are left alone."
+        )
+        return (title, names.joined(separator: ", ") + "\n\n" + rest)
+    }
+
+    public static func stop(_ language: Language) -> String {
+        language.pick("Beenden", "Stop")
+    }
+
     public static func interruptOnly(_ language: Language) -> String {
         language.pick("Nur unterbrechen", "Interrupt only")
     }

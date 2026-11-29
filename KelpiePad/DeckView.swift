@@ -21,6 +21,8 @@ struct DeckView: View {
     @AppStorage("flashButtons") private var flashButtons = true
     @AppStorage("soundNeedsYou") private var soundNeedsYou = false
     @State private var confirming: SpaceStatus?
+    /// The spaces "stop all" was asked for, while its question is on screen.
+    @State private var confirmingStopIdle: [String]?
     private var l: Language { deck.language }
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 12)]
@@ -68,6 +70,16 @@ struct DeckView: View {
         } message: { space in
             Text(space.stopQuestion(l, canInterrupt: deck.macCanInterrupt).text)
         }
+        .alert(
+            Wording.stopIdleQuestion(confirmingStopIdle ?? [], l).title,
+            isPresented: Binding(get: { confirmingStopIdle != nil }, set: { if !$0 { confirmingStopIdle = nil } }),
+            presenting: confirmingStopIdle
+        ) { names in
+            Button(Wording.stop(l), role: .destructive) { deck.stopIdle(names) }
+            Button(Wording.cancel(l), role: .cancel) {}
+        } message: { names in
+            Text(Wording.stopIdleQuestion(names, l).text)
+        }
         .onChange(of: deck.isConnected, initial: true) { applyIdleTimer() }
         .onChange(of: keepAwake) { applyIdleTimer() }
         // Switching it on plays the tone once, so you know what to listen for.
@@ -108,6 +120,14 @@ struct DeckView: View {
                 Toggle(l.pick("Bildschirm anlassen, solange verbunden", "Keep the screen on while connected"), isOn: $keepAwake)
                 Toggle(l.pick("Tasten aufleuchten lassen, wenn sich etwas tut", "Let buttons pulse when something happens"), isOn: $flashButtons)
                 Toggle(l.pick("Ton, wenn ein Space dich braucht", "Sound when a space needs you"), isOn: $soundNeedsYou)
+                if deck.macCanStopIdle {
+                    Section {
+                        Button(Wording.stopIdle(l) + " …", role: .destructive) {
+                            confirmingStopIdle = deck.idleNames
+                        }
+                        .disabled(!deck.canToggle || deck.idleNames.isEmpty)
+                    }
+                }
                 Section {
                     Text(appInfo)
                 }
