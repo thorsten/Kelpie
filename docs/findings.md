@@ -253,3 +253,10 @@ usbmux) and reported that no Local Network dialog appeared. `Info.plist` therefo
 **Confirmed by the user** on 2026-11-29, not observed by the agent: after `/exit` (sent
 by Kelpie in acceptance check 4 on Voltopia) Claude Code ends, the shell returns to its
 prompt, the tab stays, and the Box shuts down with it. 5.3 needs no extra step for the Box.
+
+## Point 7: `/exit` with a draft in the agent's input field
+
+**Confirmed by the user** on 2026-11-29, not observed by the agent: stopping a space
+through Kelpie ends the agent even when its input field holds a draft. How exactly was
+not recorded (hc holds a send back for up to 60 s after the person's last key, see point
+1). Kelpie sends only `/exit` and presses no keys first.

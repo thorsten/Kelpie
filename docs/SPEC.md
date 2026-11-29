@@ -380,8 +380,9 @@ Acceptance on the device (together with the user, on a non-critical space such a
 6. ~~Can you tell whether a `zsh` sits at the prompt or runs a foreground program?~~
    Answered: not from `hc ls`, but from `hc get` (see 5.2, step 4). A plain program does
    not change `agent`, so the rule from 2.2 holds.
-7. If the agent's input field holds a draft, `/exit` is appended instead of executed.
-   Check whether `hc keys` (for example `ctrl+c` or `esc` first) solves that reliably.
+7. ~~If the agent's input field holds a draft, `/exit` is appended instead of executed.~~
+   Answered: stopping through Kelpie works with a draft in the input field too (tested by
+   the user). No `hc keys` step is added.
 8. May a self-signed, non-notarized app launch on the target Mac? Otherwise plan
    notarization through the developer account.
 
