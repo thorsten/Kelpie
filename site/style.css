@@ -153,12 +153,10 @@ code {
 
 h1 {
   margin: 0 0 1.25rem;
-  max-width: 14ch;
   font-size: clamp(2.4rem, 7vw, 4.75rem);
   font-weight: 800;
   line-height: 1.02;
   letter-spacing: -0.035em;
-  hyphens: auto;
 }
 
 .lead {
@@ -225,7 +223,6 @@ h2 {
   font-size: clamp(1.6rem, 3.5vw, 2.4rem);
   line-height: 1.1;
   letter-spacing: -0.02em;
-  hyphens: auto;
 }
 
 h3 {
@@ -393,7 +390,6 @@ section p {
 }
 
 .prose h1 {
-  max-width: none;
   font-size: clamp(2rem, 5vw, 2.75rem);
 }
 

@@ -16,16 +16,11 @@ from pathlib import Path
 # local files; every other absolute URL may only be the target of a link.
 BASE = "https://thorsten.github.io/Kelpie/"
 
-# Page and the language it is written in.
+# Page and the language it is written in. The site is English only.
 PAGES = {
     "index.html": "en",
     "legal.html": "en",
-    "de/index.html": "de",
-    "de/impressum.html": "de",
 }
-
-# English page and its German counterpart.
-PAIRS = [("index.html", "de/index.html"), ("legal.html", "de/impressum.html")]
 
 FILES = [
     "style.css",
@@ -153,15 +148,8 @@ def check_page(site, rel, lang, pages, errors):
     canonicals = [a.get("href") for a in links if a.get("rel") == "canonical"]
     if canonicals != [canonical(rel)]:
         fault(f"canonical must be {canonical(rel)}")
-    english, german = next(pair for pair in PAIRS if rel in pair)
-    wanted = {
-        "en": canonical(english),
-        "de": canonical(german),
-        "x-default": canonical(english),
-    }
-    found = {a.get("hreflang"): a.get("href") for a in links if a.get("rel") == "alternate"}
-    if found != wanted:
-        fault(f"hreflang links must be {wanted}")
+    if any(a.get("rel") == "alternate" for a in links):
+        fault("hreflang links are not allowed; there is no other language version")
 
     # Everything the page points to.
     for tag, attributes, _ in tags:
@@ -326,6 +314,12 @@ def main(argv):
     for name in list(PAGES) + FILES:
         if not (site / name).is_file():
             errors.append(f"missing: {name}")
+
+    # A page the checker does not know would be published unchecked.
+    for path in sorted(site.rglob("*.html")):
+        rel = path.relative_to(site).as_posix()
+        if rel not in PAGES:
+            errors.append(f"{rel}: not a known page; add it to PAGES or remove it")
 
     pages = {rel: parse(site / rel) for rel in PAGES if (site / rel).is_file()}
     for rel in pages:

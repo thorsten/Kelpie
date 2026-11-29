@@ -11,8 +11,8 @@ carries the legal notice ("Impressum") that German law requires.
 
 ## Decisions
 
-- German and English, as two sets of static pages with a language switch. English is the
-  start page, German lives under `de/`.
+- English only. A first version also had German pages under `de/`; they were removed on
+  2026-11-29 at the owner's wish.
 - Handwritten HTML and one stylesheet in a new folder `site/`. No build step, no
   dependencies. The only JavaScript is the small script of the theme switch.
 - Published by a GitHub Actions workflow of its own. `docs/` (specification, findings,
@@ -24,12 +24,10 @@ carries the legal notice ("Impressum") that German law requires.
 
 | Path | Contents |
 |---|---|
-| `site/index.html` | start page, English |
-| `site/de/index.html` | start page, German |
-| `site/legal.html` | legal notice and privacy, English |
-| `site/de/impressum.html` | Impressum and Datenschutz, German |
-| `site/style.css` | the one stylesheet, used by all four pages |
-| `site/theme.js` | the theme switch, used by all four pages |
+| `site/index.html` | start page |
+| `site/legal.html` | legal notice ("Impressum") and privacy |
+| `site/style.css` | the one stylesheet, used by both pages |
+| `site/theme.js` | the theme switch, used by both pages |
 | `site/images/` | `ipad.png`, `mac.png`, the app icon, the favicon |
 | `site/.nojekyll` | keeps Pages from running Jekyll |
 | `.github/workflows/pages.yml` | deploys `site/` |
@@ -40,9 +38,9 @@ relative, so the site works under the path `/Kelpie/` and from a local web serve
 
 ## Start page
 
-Both languages have the same sections in the same order:
+The sections, in order:
 
-1. Header: icon, name, language switch, theme switch, link to the repository.
+1. Header: icon, name, theme switch, link to the repository.
 2. Hero: one sentence of benefit, a button "Download the Mac app" (releases page), a
    button "Source code" (repository), and below them the iPad screenshot.
 3. The four colors: gray off, green ready, orange working, red needs you; one sentence
@@ -66,12 +64,12 @@ A light and a dark mode, with a switch in the header of every page.
 
 - Without a choice the page follows the visitor's system (`prefers-color-scheme`).
 - The switch is one button that changes to the other mode. The choice is kept in
-  `localStorage` under the key `kelpie-theme` (`light` or `dark`) and applies to all four
+  `localStorage` under the key `kelpie-theme` (`light` or `dark`) and applies to both
   pages. Nothing else is stored, and nothing is sent anywhere.
 - The chosen mode is the attribute `data-theme` on `<html>`. `theme.js` is loaded in
   `<head>` without `defer`, so the attribute is set before the first paint and the page
   does not flash in the wrong mode.
-- The button is a `<button>` with an `aria-label` in the page's language that names what
+- The button is a `<button>` with an `aria-label` that names what
   a press does ("Switch to light mode"), and `aria-pressed` is not used, because the
   label already changes. It carries the attribute `hidden` in the HTML and the script
   removes it, so without JavaScript there is no dead button and the page simply follows
@@ -96,16 +94,15 @@ per mode, and the script sets it to the chosen mode.
 
 System font stack, no web fonts. Responsive down to phone width.
 `prefers-reduced-motion` switches off the one animation (the pulsing red tile). Each page
-has `lang`, a `hreflang` pair to its other-language version, a description and Open Graph
-tags.
+has `lang`, a description and Open Graph tags.
 
 ## Legal notice
 
-`site/de/impressum.html` holds the "Angaben gemäß § 5 DDG" with name, address and
-e-mail, and a short "Datenschutz" section: the page itself sets no cookies, loads nothing
+`site/legal.html` holds the information according to § 5 DDG with name, address and
+e-mail, under a heading that carries the word "Impressum", and a short privacy section: the page itself sets no cookies, loads nothing
 from other servers and collects nothing; GitHub as the host processes IP addresses in
 its server logs. It also says that the theme switch keeps the chosen mode in the
-browser's local storage, that this entry stays on the device, and how to remove it. `site/legal.html` says the same in English. The text is not legal
+browser's local storage, that this entry stays on the device, and how to remove it. The text is not legal
 advice and is for the operator to check.
 
 ## Deployment
@@ -121,10 +118,10 @@ to "GitHub Actions".
 
 ## Verification
 
-- Serve `site/` locally with `python3 -m http.server` and look at all four pages at
+- Serve `site/` locally with `python3 -m http.server` and look at both pages at
   desktop and phone width, each in light and in dark mode.
 - Check the switch: it changes the mode, the choice survives a reload and a change of
-  page and language, and with JavaScript switched off the button is absent and the page
+  page, and with JavaScript switched off the button is absent and the page
   follows the system.
 - Check that every internal link and every image resolves.
 - No Swift code changes, so the Xcode builds are not affected.

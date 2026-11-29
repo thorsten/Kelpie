@@ -42,9 +42,9 @@ GitHub Actions runs the same on every push to `main` and on pull requests
 publishes nothing; releases of the Mac app are made locally with
 `Scripts/release-mac.sh`.
 
-The website in `site/` is handwritten HTML in English (`site/`) and German (`site/de/`),
-with one stylesheet and one script; change both languages together. A push to `main`
-that touches `site/` publishes it on GitHub Pages (`.github/workflows/pages.yml`).
+The website in `site/` is handwritten HTML with one stylesheet and one script. Unlike the
+apps it is in English only. A push to `main` that touches `site/` publishes it on GitHub
+Pages (`.github/workflows/pages.yml`).
 
 ## Code conventions
 
