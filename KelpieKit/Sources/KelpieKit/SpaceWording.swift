@@ -75,6 +75,23 @@ extension SpaceStatus {
     }
 }
 
+extension SpaceStatus {
+    /// Title and text of the question asked before a space in this state is restarted.
+    public func restartQuestion(_ language: Language) -> (title: String, text: String) {
+        let title = stopQuestion(language).title
+        if state == .blocked && !hasError {
+            return (title, language.pick(
+                "Die offene Frage wird abgebrochen, der Agent beendet und neu gestartet.",
+                "The open question will be cancelled, the agent stopped and started again."
+            ))
+        }
+        return (title, language.pick(
+            "Der Agent wird unterbrochen, beendet und neu gestartet.",
+            "The agent will be interrupted, stopped and started again."
+        ))
+    }
+}
+
 /// Words that are the same wherever they appear.
 public enum Wording {
     public static func activeCount(_ active: Int, of total: Int, _ language: Language) -> String {
@@ -121,6 +138,14 @@ public enum Wording {
 
     public static func stop(_ language: Language) -> String {
         language.pick("Beenden", "Stop")
+    }
+
+    public static func restart(_ language: Language) -> String {
+        language.pick("Neu starten", "Restart")
+    }
+
+    public static func restartAnyway(_ language: Language) -> String {
+        language.pick("Trotzdem neu starten", "Restart anyway")
     }
 
     public static func interruptOnly(_ language: Language) -> String {

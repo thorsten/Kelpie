@@ -246,6 +246,36 @@ final class AppModel {
         }
     }
 
+    /// "Restart" in the menu: asks before a space that works or waits for you.
+    func restart(_ space: SpaceStatus) {
+        let language = AppLanguage.current
+        var force = false
+        if space.state.needsForce {
+            let question = space.restartQuestion(language)
+            let alert = NSAlert()
+            alert.messageText = question.title
+            alert.informativeText = [space.hint(language), question.text].compactMap { $0 }.joined(separator: "\n\n")
+            alert.addButton(withTitle: Wording.restartAnyway(language))
+            alert.addButton(withTitle: Wording.cancel(language))
+            NSApp.activate(ignoringOtherApps: true)
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            force = true
+        }
+        Task {
+            let outcome = await store.restart(space.space, force: force)
+            if !outcome.ok {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = language.pick(
+                    "\(space.space) wurde nicht neu gestartet.", "\(space.space) was not restarted."
+                )
+                alert.informativeText = outcome.text(language)
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+        }
+    }
+
     /// "Stop all ready spaces" in the menu: asks with the names, then stops those.
     func stopIdle() {
         let language = AppLanguage.current

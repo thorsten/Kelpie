@@ -132,6 +132,13 @@ struct SpaceMenu: View {
                 }
                 .disabled(store.toggling.contains(space.space))
             }
+            Menu(Wording.restart(l)) {
+                ForEach(store.spaces.filter { $0.state != .off }) { space in
+                    Button("\(space.state.marker) \(space.space)") { model.restart(space) }
+                        .disabled(store.toggling.contains(space.space))
+                }
+            }
+            .disabled(store.spaces.allSatisfy { $0.state == .off })
             Button(Wording.stopIdle(l) + " …") { model.stopIdle() }
                 .disabled(SpaceStatus.idleNames(in: store.spaces).isEmpty)
         }

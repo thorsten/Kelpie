@@ -23,6 +23,8 @@ struct DeckView: View {
     @State private var confirming: SpaceStatus?
     /// The spaces "stop all" was asked for, while its question is on screen.
     @State private var confirmingStopIdle: [String]?
+    /// The space whose restart needs a yes first.
+    @State private var confirmingRestart: SpaceStatus?
     private var l: Language { deck.language }
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 12)]
@@ -38,7 +40,15 @@ struct DeckView: View {
                             space: space, l: l, isPending: deck.pending[space.space] != nil,
                             isFlashing: flashButtons && deck.flashing[space.space] != nil,
                             // A time that nobody keeps up to date would only mislead.
-                            secondsInState: { deck.isConnected ? deck.secondsInState(space, at: $0) : nil }
+                            secondsInState: { deck.isConnected ? deck.secondsInState(space, at: $0) : nil },
+                            // A long press on a running space offers the restart.
+                            onRestart: space.state == .off || !deck.macCanRestart ? nil : {
+                                if space.state.needsForce {
+                                    confirmingRestart = space
+                                } else {
+                                    deck.restart(space)
+                                }
+                            }
                         ) {
                             if space.state.needsForce {
                                 confirming = space
@@ -69,6 +79,16 @@ struct DeckView: View {
             Button(Wording.cancel(l), role: .cancel) {}
         } message: { space in
             Text(space.stopQuestion(l, canInterrupt: deck.macCanInterrupt).text)
+        }
+        .alert(
+            confirmingRestart?.restartQuestion(l).title ?? "",
+            isPresented: Binding(get: { confirmingRestart != nil }, set: { if !$0 { confirmingRestart = nil } }),
+            presenting: confirmingRestart
+        ) { space in
+            Button(Wording.restartAnyway(l), role: .destructive) { deck.restart(space, force: true) }
+            Button(Wording.cancel(l), role: .cancel) {}
+        } message: { space in
+            Text(space.restartQuestion(l).text)
         }
         .alert(
             Wording.stopIdleQuestion(confirmingStopIdle ?? [], l).title,
@@ -194,6 +214,8 @@ private struct SpaceButton: View {
     let isFlashing: Bool
     /// For how long the space has been in its state at the given moment, if known.
     let secondsInState: (Date) -> Int?
+    /// Nil where a restart is not on offer.
+    let onRestart: (() -> Void)?
     let action: () -> Void
     @State private var pulse = false
 
@@ -256,6 +278,11 @@ private struct SpaceButton: View {
             }
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            if let onRestart {
+                Button(Wording.restart(l), systemImage: "arrow.clockwise", action: onRestart)
+            }
+        }
         .disabled(isPending)
         .accessibilityLabel(
             "\(space.space), \(isPending ? l.pick("wird geschaltet", "toggling") : space.stateLabel(l))"

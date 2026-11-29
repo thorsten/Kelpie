@@ -21,6 +21,8 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
         case partialInterrupt = "partial_interrupt"
         /// Some of several spaces could not be stopped; `parts` says which and why.
         case stopIdlePartial = "stop_idle_partial"
+        /// A restart stopped the space, but no shell came back to its prompt in time.
+        case restartNoPrompt = "restart_no_prompt"
         case hcBlocked = "hc_blocked"
         case hcNotFound = "hc_not_found"
         case hcFailed = "hc_failed"
@@ -111,6 +113,11 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
             }
             return ([l.pick("Nicht alle Spaces wurden beendet.", "Not every space was stopped.")] + reasons)
                 .joined(separator: " ")
+        case .restartNoPrompt:
+            return l.pick(
+                "Der Space wurde beendet, aber kein Shell-Tab ist frei geworden. Der Agent wurde nicht neu gestartet.",
+                "The space was stopped, but no shell tab became free. The agent was not started again."
+            )
         case .hcBlocked:
             return l.pick(
                 "Der Agent ist blockiert und nimmt keine Eingabe an.",

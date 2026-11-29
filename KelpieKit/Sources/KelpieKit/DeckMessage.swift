@@ -15,6 +15,10 @@ public enum DeckProtocol {
     public static let canInterrupt = "interrupt"
     /// Also in `can`: stop several idle spaces with one message.
     public static let canStopIdle = "stop_idle"
+    /// Also in `can`: stop a space and start it again with one message.
+    public static let canRestart = "restart"
+    /// How long a button waits for a restart, which is a stop, a wait and a start.
+    public static let restartTimeout: Duration = .seconds(90)
     /// How long a button waits for its toggle to show an effect.
     public static let toggleTimeout: Duration = .seconds(30)
 }
@@ -143,6 +147,9 @@ public enum DeckMessage: Sendable, Equatable {
     /// Stop these spaces, each only if it is idle by then. Sent only to a Mac whose
     /// `hello` said it can.
     case stopIdle(id: String, spaces: [String])
+    /// Stop the space and start it again. `force` as for `toggle`. Sent only to a Mac
+    /// whose `hello` said it can.
+    case restart(id: String, space: String, force: Bool)
 }
 
 public enum DeckCodecError: Error, Equatable, Sendable {
@@ -188,6 +195,13 @@ public enum DeckCodec {
         var force: Bool?
     }
 
+    private struct Restart: Codable {
+        var type = "restart"
+        var id: String
+        var space: String
+        var force: Bool?
+    }
+
     private struct StopIdle: Codable {
         var type = "stop_idle"
         var id: String
@@ -221,6 +235,8 @@ public enum DeckCodec {
                 body = try encoder.encode(Interrupt(id: id, space: space))
             case let .stopIdle(id, spaces):
                 body = try encoder.encode(StopIdle(id: id, spaces: spaces))
+            case let .restart(id, space, force):
+                body = try encoder.encode(Restart(id: id, space: space, force: force))
             }
         } catch {
             // Only strings, integers and booleans are encoded; this cannot fail.
@@ -257,6 +273,9 @@ public enum DeckCodec {
             case "stop_idle":
                 let stop = try decoder.decode(StopIdle.self, from: line)
                 return .stopIdle(id: stop.id, spaces: stop.spaces)
+            case "restart":
+                let restart = try decoder.decode(Restart.self, from: line)
+                return .restart(id: restart.id, space: restart.space, force: restart.force ?? false)
             default:
                 return nil
             }

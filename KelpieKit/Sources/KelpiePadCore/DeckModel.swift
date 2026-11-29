@@ -11,6 +11,9 @@ public final class DeckModel {
         /// The state when the button was tapped; the "…" ends when it changes.
         public var stateAtTap: SpaceState
         var deadline: ContinuousClock.Instant
+        /// A restart passes through other states on its way; its "…" ends with the
+        /// Mac's `result`, not with the first change.
+        var endsWithResult = false
     }
 
     /// As delivered by the Mac. Kept after a disconnect, so the last state stays visible.
@@ -35,6 +38,8 @@ public final class DeckModel {
     public private(set) var macCanInterrupt = false
     /// Whether the connected Mac can stop all idle spaces at once (from 0.4.6).
     public private(set) var macCanStopIdle = false
+    /// Whether the connected Mac can restart a space with one message (from 0.4.8).
+    public private(set) var macCanRestart = false
     /// The spaces "stop all" would stop right now.
     public var idleNames: [String] { SpaceStatus.idleNames(in: spaces) }
 
@@ -42,6 +47,7 @@ public final class DeckModel {
     @ObservationIgnored private let rememberLanguage: @MainActor (Language) -> Void
     @ObservationIgnored private let statusTimeout: Duration
     @ObservationIgnored private let toggleTimeout: Duration
+    @ObservationIgnored private let restartTimeout: Duration
     @ObservationIgnored private var connection: (any DeckConnection)?
     @ObservationIgnored private var connectionID = 0
     @ObservationIgnored private var readTask: Task<Void, Never>?
@@ -64,6 +70,7 @@ public final class DeckModel {
         deviceName: String,
         statusTimeout: Duration = DeckProtocol.statusTimeout,
         toggleTimeout: Duration = DeckProtocol.toggleTimeout,
+        restartTimeout: Duration = DeckProtocol.restartTimeout,
         flashDuration: Duration = .seconds(6),
         language: Language = .system,
         rememberLanguage: @escaping @MainActor (Language) -> Void = { _ in },
@@ -78,6 +85,7 @@ public final class DeckModel {
         self.deviceName = deviceName
         self.statusTimeout = statusTimeout
         self.toggleTimeout = toggleTimeout
+        self.restartTimeout = restartTimeout
     }
 
     /// Takes over a new connection from the Mac. There is exactly one: a new one
@@ -93,6 +101,7 @@ public final class DeckModel {
         hasStatusOnThisConnection = false
         macCanInterrupt = false
         macCanStopIdle = false
+        macCanRestart = false
         startWatchdog()
         readTask = Task { [weak self] in
             var framer = LineFramer()
@@ -126,6 +135,7 @@ public final class DeckModel {
         case let .hello(version, host, wanted, can):
             macCanInterrupt = can.contains(DeckProtocol.canInterrupt)
             macCanStopIdle = can.contains(DeckProtocol.canStopIdle)
+            macCanRestart = can.contains(DeckProtocol.canRestart)
             if let wanted, wanted != language {
                 language = wanted
                 rememberLanguage(wanted)
@@ -149,7 +159,8 @@ public final class DeckModel {
             lastStatus = .now
             isConnected = true
             for space in newSpaces {
-                if let waiting = pending[space.space], waiting.stateAtTap != space.state {
+                if let waiting = pending[space.space], !waiting.endsWithResult,
+                   waiting.stateAtTap != space.state {
                     pending[space.space] = nil
                 }
             }
@@ -158,13 +169,16 @@ public final class DeckModel {
             }
         case let .result(id, ok, text, problem):
             let waiting = pending.filter { $0.value.id == id }.map(\.key)
+            if ok {
+                for name in waiting where pending[name]?.endsWithResult == true { pending[name] = nil }
+            }
             guard !ok, let space = waiting.first else { return }
             for name in waiting { pending[name] = nil }
             // In the user's language when the Mac said what kind of problem it is.
             let reason = problem?.text(language) ?? text
             // A request for several spaces names the spaces in its text.
             banner = groupRequests.remove(id) != nil ? reason : "\(space): \(reason)"
-        case .toggle, .interrupt, .stopIdle:
+        case .toggle, .interrupt, .stopIdle, .restart:
             // Only the iPad sends these.
             break
         }
@@ -182,6 +196,17 @@ public final class DeckModel {
         let id = UUID().uuidString
         pending[space.space] = Pending(id: id, stateAtTap: space.state, deadline: .now + toggleTimeout)
         send(.interrupt(id: id, space: space.space))
+    }
+
+    /// Stops the space and starts it again. The caller has asked for confirmation
+    /// before passing `force`. The "…" stays until the Mac reports the result.
+    public func restart(_ space: SpaceStatus, force: Bool = false) {
+        guard canToggle, macCanRestart, pending[space.space] == nil else { return }
+        let id = UUID().uuidString
+        pending[space.space] = Pending(
+            id: id, stateAtTap: space.state, deadline: .now + restartTimeout, endsWithResult: true
+        )
+        send(.restart(id: id, space: space.space, force: force))
     }
 
     /// Stops the named spaces, which the caller has shown and had confirmed; the Mac

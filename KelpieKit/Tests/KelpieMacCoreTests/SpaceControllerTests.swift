@@ -316,6 +316,55 @@ struct Rig {
         #expect(await rig.hc.actions == [.interrupt("t1"), .wait("t1")])
     }
 
+    @Test func restartStopsThenStartsWithBothHooks() async throws {
+        let rig = try Rig(config: SpacesConfig(entries: [
+            "phpMyFAQ": .init(up: "docker compose up -d", down: "docker compose down"),
+        ]))
+        let outcome = await rig.controller.restart(space: "phpMyFAQ", force: false)
+        #expect(outcome == ToggleOutcome(ok: true, message: "sent '/exit' to t1; started 'sandbox run claude' in t1"))
+        #expect(await rig.hc.actions == [.send("t1", "/exit"), .send("t1", "sandbox run claude")])
+        #expect(await rig.hooks.runs.map(\.command) == ["docker compose down", "docker compose up -d"])
+        #expect(try await rig.controller.spaces().first { $0.name == "phpMyFAQ" }?.state == .idle)
+    }
+
+    @Test func restartAsksLikeAStopAndInterruptsWithForce() async throws {
+        let rig = try Rig()
+        await rig.hc.setStatus("working", of: "t1")
+        #expect(await rig.controller.restart(space: "phpMyFAQ", force: false).problem?.code == "busy")
+        #expect(await rig.hc.actions.isEmpty)
+        #expect(await rig.controller.restart(space: "phpMyFAQ", force: true).ok)
+        #expect(await rig.hc.actions == [
+            .interrupt("t1"), .wait("t1"), .send("t1", "/exit"), .send("t1", "sandbox run claude"),
+        ])
+        // A space without an agent is simply started; an unknown one is refused.
+        #expect(await rig.controller.restart(space: "Voltopia", force: false).message == "started 'sandbox run claude' in t9")
+        #expect(await rig.controller.restart(space: "nope", force: true).problem?.code == "unknown_space")
+    }
+
+    @Test func restartDoesNotStartWhenNoShellComesBackToItsPrompt() async throws {
+        let hc = try FakeHcClient(listOutput: listFixture)
+        let controller = SpaceController(
+            hc: hc, hooks: FakeHookRunner(),
+            restartPoll: .milliseconds(10), restartTimeout: .milliseconds(80)
+        )
+        // Whatever ran in the tabs keeps running: none of them reaches the prompt.
+        await hc.setOccupiedShells(["t1", "t12", "t1h"])
+        let outcome = await controller.restart(space: "phpMyFAQ", force: false)
+        #expect(outcome.ok == false)
+        #expect(outcome.problem?.code == "restart_no_prompt")
+        #expect(outcome.text(.de) == "Der Space wurde beendet, aber kein Shell-Tab ist frei geworden. Der Agent wurde nicht neu gestartet.")
+        // Stopped, and nothing typed into a shell that is busy.
+        #expect(await hc.actions == [.send("t1", "/exit")])
+    }
+
+    @Test func restartDoesNotStartWhenTheStopFailed() async throws {
+        let rig = try Rig()
+        await rig.hc.setSendError(.failed(command: "send", exitCode: 9, kind: "blocked", message: "t1 is blocked"), for: "t1")
+        let outcome = await rig.controller.restart(space: "phpMyFAQ", force: false)
+        #expect(outcome.problem?.code == "partial")
+        #expect(await rig.hc.actions == [.send("t1", "/exit")])
+    }
+
     @Test func anInvalidConfigurationTogglesNothing() async throws {
         let hc = try FakeHcClient(listOutput: listFixture)
         let controller = SpaceController(hc: hc, hooks: FakeHookRunner(), config: {

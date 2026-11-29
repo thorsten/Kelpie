@@ -195,6 +195,43 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(model.pending.isEmpty)
     }
 
+    @Test func aRestartWaitsForTheResultNotForTheFirstChange() async {
+        await connect()
+        // A Mac app before 0.4.8 is not asked.
+        model.restart(model.spaces[1])
+        #expect(model.pending.isEmpty)
+        mac.say(.hello(version: DeckProtocol.version, host: "Mac mini", can: [DeckProtocol.canRestart]))
+        await eventually("can restart") { model.macCanRestart }
+
+        model.restart(model.spaces[1])
+        await eventually("restart sent") { mac.heard.count == 3 }
+        guard case let .restart(id, name, force) = mac.heard[2] else {
+            Issue.record("expected a restart")
+            return
+        }
+        #expect(name == "B")
+        #expect(force == false)
+
+        // On its way the space is off for a moment: the "…" stays.
+        mac.say(.status(spaces: [space("A", .off), space("B", .off), space("C", .busy)]))
+        await eventually("off seen") { model.spaces[1].state == .off }
+        #expect(model.pending["B"] != nil)
+        mac.say(.status(spaces: [space("A", .off), space("B", .idle), space("C", .busy)]))
+        mac.say(.result(id: id, ok: true, message: "sent '/exit' to t1; started 'sandbox run claude' in t1"))
+        await eventually("done") { model.pending.isEmpty }
+        #expect(model.banner == nil)
+
+        // A failed restart says why.
+        model.restart(model.spaces[2], force: true)
+        await eventually("second restart sent") { mac.heard.count == 4 }
+        guard case let .restart(next, _, forced) = mac.heard[3] else { return }
+        #expect(forced)
+        mac.say(.result(id: next, ok: false, message: "x", problem: SpaceProblem(.restartNoPrompt, message: "x")))
+        await eventually("banner") { model.banner != nil }
+        #expect(model.banner == "C: Der Space wurde beendet, aber kein Shell-Tab ist frei geworden. Der Agent wurde nicht neu gestartet.")
+        #expect(model.pending.isEmpty)
+    }
+
     @Test func aToggleWithoutAnyEffectTimesOut() async {
         await connect()
         model.toggle(model.spaces[0])

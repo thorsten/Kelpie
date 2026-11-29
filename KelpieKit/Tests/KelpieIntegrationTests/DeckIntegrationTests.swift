@@ -142,6 +142,23 @@ final class Deck {
         deck.listener.stop()
     }
 
+    @Test func aRestartFromTheIPadStopsAndStartsTheAgent() async throws {
+        let deck = try await Deck()
+        deck.link.start()
+        await eventually("connected") { deck.pad.isConnected && deck.link.state == .connected(peer: "iPad mini") }
+        await eventually("the Mac said what it can") { deck.pad.macCanRestart }
+        let idle = try #require(deck.pad.spaces.first { $0.space == "phpMyFAQ" })
+
+        deck.pad.restart(idle)
+        #expect(deck.pad.pending["phpMyFAQ"] != nil)
+        await eventually("restarted") { deck.pad.pending.isEmpty }
+        #expect(await deck.hc.actions == [.send("t1", "/exit"), .send("t1", "sandbox run claude")])
+        await eventually("idle again") { deck.state("phpMyFAQ") == .idle }
+        #expect(deck.pad.banner == nil)
+        deck.link.stop()
+        deck.listener.stop()
+    }
+
     @Test func statusFollowsChangesOnTheMac() async throws {
         let deck = try await Deck()
         deck.link.start()

@@ -50,6 +50,8 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
     /// After an interrupt that was meant to leave the agent running.
     case notInterrupted(terminal: String, status: String?)
     case notAllInterrupted(space: String, problems: [SpaceProblem])
+    /// A restart stopped the space but found no shell at its prompt to start in.
+    case notRestarted(String)
 
     public var errorDescription: String? {
         switch self {
@@ -65,6 +67,8 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
                 + problems.map { "\($0.terminal ?? "?"): \($0.message)" }.joined(separator: "; ")
         case let .notInterrupted(terminal, status):
             "\(terminal) is still \(status ?? "working") after the interrupt"
+        case let .notRestarted(space):
+            "'\(space)' was stopped, but no shell came back to its prompt; the agent was not started again"
         case let .notAllInterrupted(space, problems):
             "not every agent in '\(space)' was interrupted: "
                 + problems.map { "\($0.terminal ?? "?"): \($0.message)" }.joined(separator: "; ")
@@ -81,12 +85,18 @@ public actor SpaceController {
     private let config: @Sendable () throws -> SpacesConfig
     private let fallbackAgent: @Sendable () -> String
     private var inProgress: Set<String> = []
+    /// A restart looks this often whether the shell is back at its prompt, for this long.
+    private let restartPoll: Duration
+    private let restartTimeout: Duration
 
     public init(
         hc: any HcClient, hooks: any HookRunner,
         config: @escaping @Sendable () throws -> SpacesConfig = { SpacesConfig() },
-        fallbackAgent: @escaping @Sendable () -> String = { SpacesConfig.builtInAgent }
+        fallbackAgent: @escaping @Sendable () -> String = { SpacesConfig.builtInAgent },
+        restartPoll: Duration = .milliseconds(500), restartTimeout: Duration = .seconds(30)
     ) {
+        self.restartPoll = restartPoll
+        self.restartTimeout = restartTimeout
         self.hc = hc
         self.hooks = hooks
         self.config = config
@@ -141,6 +151,47 @@ public actor SpaceController {
     /// be interrupted for it; in any other state that needs it, the stop is refused.
     public func stop(space name: String, interrupting: Set<SpaceState>) async -> ToggleOutcome {
         await change(name, interrupting: interrupting, mayStart: false)
+    }
+
+    /// Stops the space, waits until a shell of it sits at its prompt, and starts it
+    /// again: `down` with its hook, then `up` with its hook. `force` as for a toggle. A
+    /// space without an agent is simply started.
+    public func restart(space name: String, force: Bool) async -> ToggleOutcome {
+        guard inProgress.insert(name).inserted else {
+            return ToggleOutcome(failure: SpaceError.inProgress(name))
+        }
+        defer { inProgress.remove(name) }
+        do {
+            var space = try await space(named: name)
+            if space.state.needsForce && !force {
+                throw space.state == .blocked ? SpaceError.blocked(name) : SpaceError.busy(name)
+            }
+            var steps: [String] = []
+            if !space.agents.isEmpty {
+                steps.append(try await down(space))
+                space = try await spaceAtPrompt(named: name)
+            }
+            steps.append(try await up(space))
+            return ToggleOutcome(ok: true, message: steps.joined(separator: "; "))
+        } catch {
+            return ToggleOutcome(failure: error)
+        }
+    }
+
+    /// The space once its agents are gone and one of its shells waits at the prompt.
+    /// After `/exit` that takes a moment: the agent has to end and the Box to shut down.
+    private func spaceAtPrompt(named name: String) async throws -> Space {
+        let deadline = ContinuousClock.now + restartTimeout
+        while true {
+            let space = try await space(named: name)
+            if space.agents.isEmpty {
+                for shell in space.freeShells where (try? await hc.get(shell.address).isAtPrompt) == true {
+                    return space
+                }
+            }
+            guard ContinuousClock.now < deadline else { throw SpaceError.notRestarted(name) }
+            try await Task.sleep(for: restartPoll)
+        }
     }
 
     /// Interrupts the agents of the space that work, and leaves them running: no

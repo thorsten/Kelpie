@@ -188,6 +188,7 @@ iPad → Mac:
 {"type":"toggle","id":"<uuid>","space":"phpMyFAQ","force":false}
 {"type":"interrupt","id":"<uuid>","space":"phpMyFAQ"}
 {"type":"stop_idle","id":"<uuid>","spaces":["phpMyFAQ","phpMyFAQ-4.1"]}
+{"type":"restart","id":"<uuid>","space":"phpMyFAQ","force":false}
 ```
 
 The iPad answers the Mac's `hello` with its own; otherwise the Mac could not know the
@@ -224,7 +225,8 @@ Rules:
   the iPad sends no `toggle`, and the Mac answers any `toggle` with `ok:false`. The Mac
   also rejects a `toggle` that arrives before the iPad's `hello`.
 - The Mac's `hello` may carry `can`, a list of what it understands beyond the plain
-  protocol: `interrupt` (from 0.4.5) and `stop_idle` (from 0.4.6). The field is
+  protocol: `interrupt` (from 0.4.5), `stop_idle` (from 0.4.6) and `restart` (from
+  0.4.8). The field is
   optional and needed no new protocol version.
 - `interrupt` asks the Mac to interrupt the working agents of a space and leave them
   running (see 5.3). It is answered with a `result` like a `toggle`, and rejected under
@@ -236,6 +238,11 @@ Rules:
   one `result` for all of them; a failure carries the `problem` code
   `stop_idle_partial`, whose `parts` name each `space` that could not be stopped. Like
   `interrupt`, it is sent only to a Mac whose `hello` named it in `can`.
+- `restart` asks the Mac to stop a space and start it again (see 5.3). `force` means the
+  same as for `toggle`, and it is rejected under the same conditions. The space passes
+  through `off` on its way, so here the button's "…" ends with the `result`, not with
+  the first changed state; the iPad waits for it for up to 90 s. Sent only to a Mac
+  whose `hello` named it in `can`.
 - A `result` with `ok:true` does not end the button's "…"; only the changed state in a
   later `status` does.
 - The `message` of a `result` is always English, as are the error texts of `hc`. A
@@ -248,7 +255,7 @@ Rules:
   `hc_not_found`, `hc_failed`, `hc_not_runnable`, `hc_timeout`, `hc_unexpected`,
   `hook_failed`, `hook_timeout`, `config_invalid`, `version_mismatch` and `no_hello`,
   from 0.4.5 `not_interrupted` and `partial_interrupt`, from 0.4.6 `stop_idle_partial`
-  (its parts carry `space`).
+  (its parts carry `space`), from 0.4.8 `restart_no_prompt`.
   A receiver shows `message` when there is no `problem` or it does not know the code.
   The field came with 0.4.2 without a new protocol version.
 - An agent's `msg` is shown as it comes. Everything else follows the chosen language.
@@ -314,6 +321,15 @@ the agent stays and waits at its prompt. An agent that waits for a person is not
 touched, because the interrupt would cancel its open question. If a wait comes back with
 `ended: false`, the agent is reported as still working. A space without a working agent
 is left as it is and counts as done.
+
+**Restart.** One action instead of a stop, a wait and a start: the space is stopped as
+above, including its `down` hook; then the Mac looks every 0.5 s, for up to 30 s,
+whether the space has no agent left and one of its shells sits at its prompt (5.2, step
+4), because the agent and its Box need a moment to end; then the space is started as in
+5.2, including its `up` hook. If the stop fails, nothing is started. If no shell reaches
+its prompt in time, nothing is typed anywhere and the failure says that the space was
+stopped but not started again. A space that is `busy` or `blocked` is restarted only
+with `force`, as for a stop. A space without an agent is simply started.
 
 **Stop all ready spaces.** For the end of the day: every space that is shown and whose
 state is `idle` is stopped as in the steps above, one after the other, including its
@@ -405,7 +421,8 @@ settings; a device on the cable comes first.
   colored character (⚪️ off, 🟢 idle, 🟠 busy, 🔴 blocked); images in menu items did
   not appear on screen. A click toggles, with a confirmation on `busy` and `blocked`.
   On `busy` the confirmation has a second choice, "Nur unterbrechen" (see 5.3).
-  Below the spaces, "Alle bereiten Spaces beenden …" (see 5.3), with a confirmation
+  Below the spaces, the submenu "Neu starten" with every space that has an agent (see
+  5.3; with a confirmation on `busy` and `blocked`), and "Alle bereiten Spaces beenden …" (see 5.3), with a confirmation
   that names them; without an idle space the item is disabled.
   Problems (no `hc`, failing `hc ls`, invalid `spaces.json`) are shown above the list.
   For an `hc` version Kelpie was not checked against (see 5.1), a note above the list,
@@ -516,6 +533,9 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   On `busy` the confirmation has a second choice, "Nur unterbrechen" ("Interrupt
   only"), which sends `interrupt` instead; the button shows "…" until the state changes,
   as after a toggle. The choice is there only when the Mac's `hello` said it can.
+- A long press on the button of a space that has an agent opens a menu with "Neu
+  starten" ("Restart", see 5.3), with a confirmation on `busy` and `blocked` that sends
+  `force:true`. Only when the Mac's `hello` said it can.
 - A button pulses with a white border for 6 s when its space becomes `blocked` or goes
   from `busy` to `idle`. Changes that happened while disconnected do not count: the
   first `status` of a connection triggers nothing. Can be turned off in the menu. The
@@ -553,6 +573,8 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 - Kelpie never forces a send into a blocked program.
 - An `interrupt` from the iPad carries only the name of a space, like a `toggle`, and
   presses the stop key of agents that work; it types nothing.
+- A `restart` from the iPad carries only the name of a space and `force`. What is typed
+  is `/exit` and the agent command configured on the Mac, as for two toggles.
 - A `stop_idle` from the iPad carries only names of spaces. Each is treated like a
   `toggle` without `force` that can only stop: unknown and hidden names are ignored.
 - Messages over 64 KB and invalid JSON close the connection.
@@ -571,13 +593,15 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   and framing (split and concatenated lines, oversized message, invalid JSON),
   `spaces.json` (defaults, overrides, `agent: none`, `hidden`, missing file), ordering,
   the changes worth a notification, the wording in both languages, the language in
-  `hello`, `can` in `hello` and the messages `interrupt` and `stop_idle`, `since` and `now`, the wording of a time span, `problem` in a `result` and
+  `hello`, `can` in `hello` and the messages `interrupt`, `stop_idle` and `restart`, `since` and `now`, the wording of a time span, `problem` in a `result` and
   the words for every kind of problem in both languages.
 - `KelpieMacCoreTests`: the space logic against `FakeHcClient` (`up` picks the lowest
   free shell at its prompt and sends exactly the agent command; `down` on `idle` sends
   only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and
   `blocked` without `force` are rejected; an interrupt sends no `/exit`, runs no hook
-  and leaves idle and blocked agents alone; a stop never starts an agent and interrupts
+  and leaves idle and blocked agents alone; a restart stops and starts with both hooks,
+  and starts nothing after a failed stop or without a shell at its prompt; a stop never
+  starts an agent and interrupts
   only in the states it was allowed for; no path can call `kill` or `rm`), which
   problem each error becomes, hooks, the lines kept of a failed hook and how long the
   note stays, stopping all idle spaces (only the named, shown and still idle ones),
@@ -587,13 +611,15 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   the usbmux client against a fake usbmuxd on a temporary socket.
 - `KelpiePadCoreTests`: `DeckModel` against an in-memory connection (pending toggles,
   both deadlines, version mismatch, replaced connection, an interrupt only for a Mac
-  that can, stop all with one request for several spaces, invalid input, a known and an
+  that can, stop all with one request for several spaces, a restart that waits for the
+  result, invalid input, a known and an
   unknown problem in the banner, flashing, the
   time in a state with a clock that differs from the Mac's, what is reported for the
   tone, the tone as a WAV file).
 - `KelpieIntegrationTests`: the Mac core and the iPad core connected over TCP on
   `127.0.0.1` with a fake `hc`: a toggle from the iPad to `hc` and the status back,
-  `force`, an interrupt that leaves the agent running, stop all from the iPad, disconnect detection and
+  `force`, an interrupt that leaves the agent running, stop all and a restart from the
+  iPad, disconnect detection and
   reconnecting.
 
 Build:

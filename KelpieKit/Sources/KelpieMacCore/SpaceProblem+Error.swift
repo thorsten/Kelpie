@@ -20,6 +20,7 @@ extension SpaceProblem {
                 self.init(.partial, message: message, parts: problems)
             case let .notInterrupted(terminal, _):
                 self.init(.notInterrupted, message: message, terminal: terminal)
+            case .notRestarted: self.init(.restartNoPrompt, message: message)
             case let .notAllInterrupted(_, problems):
                 self.init(.partialInterrupt, message: message, parts: problems)
             }

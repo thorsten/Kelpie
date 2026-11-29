@@ -57,6 +57,11 @@ import Testing
         #expect(Wording.stopIdleQuestion(["api", "blog"], .en).title == "Stop 2 ready spaces?")
         #expect(Wording.stopIdleQuestion(["api", "blog"], .en).text.hasPrefix("api, blog\n\n"))
 
+        let restart = DeckMessage.restart(id: "z", space: "api", force: true)
+        #expect(String(decoding: DeckCodec.encode(restart), as: UTF8.self) == #"{"force":true,"id":"z","space":"api","type":"restart"}"# + "\n")
+        #expect(try DeckCodec.decode(DeckCodec.encode(restart).dropLast()) == restart)
+        #expect(try DeckCodec.decode(Data(#"{"type":"restart","id":"z","space":"api"}"#.utf8)) == .restart(id: "z", space: "api", force: false))
+
         let interrupt = DeckMessage.interrupt(id: "x", space: "phpMyFAQ")
         #expect(String(decoding: DeckCodec.encode(interrupt), as: UTF8.self) == #"{"id":"x","space":"phpMyFAQ","type":"interrupt"}"# + "\n")
         #expect(try DeckCodec.decode(DeckCodec.encode(interrupt).dropLast()) == interrupt)
