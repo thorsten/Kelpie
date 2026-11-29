@@ -9,6 +9,7 @@ import Observation
 enum SettingsKey {
     static let hcPath = "hcPath"
     static let agentCommand = "agentCommand"
+    static let useSimulator = "useSimulator"
 }
 
 @MainActor
@@ -33,9 +34,13 @@ final class AppModel {
             }
         )
         store = SpaceStore(controller: controller, eventSource: ProcessHcEventSource(path: path))
-        // Until the USB transport exists (step 5): the iPad simulator on this Mac.
+        // USB first; the iPad simulator on this Mac only when switched on in the settings.
+        let transport = FallbackTransport(
+            primary: UsbmuxTransport(), secondary: TCPDeckTransport(),
+            useSecondary: { UserDefaults.standard.bool(forKey: SettingsKey.useSimulator) }
+        )
         link = DeckLink(
-            store: store, transport: TCPDeckTransport(),
+            store: store, transport: transport,
             hostName: Host.current().localizedName ?? "Mac"
         )
         Task { await self.start() }
