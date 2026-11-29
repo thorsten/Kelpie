@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.11 – 2026-11-29
+
+### Added
+
+- **A symbol per space.** A space can have a symbol of its own, drawn in the corner of
+  its button on the iPad, so you find it by its shape and not only by its name. It is
+  set in the Mac's settings under "Spaces" (the field "Symbol", with a preview), or with
+  `"icon": "shippingbox"` in `spaces.json`. The value is the name of an SF Symbol, such
+  as `globe`, `book` or `shippingbox`.
+
+The color of a button still means its state and nothing else, which is why a space gets
+a symbol and not a color of its own. The Mac menu does not show the symbol.
+
+Both apps changed, and the protocol version is still 2. The symbol needs both apps of
+0.4.11; an older app on either side simply shows none.
+
 ## 0.4.10 – 2026-11-29
 
 ### Added
