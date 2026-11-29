@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.9 – 2026-11-29
+
+### Added
+
+- **A global keyboard shortcut for the Mac menu.** In the settings, "Open the menu
+  with" records a shortcut of your choice. Pressed in any app, it opens Kelpie's menu,
+  and closes it again; the spaces are then chosen with the arrow keys and return. There
+  is no shortcut until you record one, and it needs ⌃, ⌥ or ⌘. Kelpie asks for no
+  Accessibility permission for it. If macOS refuses the shortcut, usually because
+  another app uses it, the settings say so.
+
+The shortcut only opens the menu; it toggles no space by itself.
+
+Only the Mac app changed. The iPad app of 0.4.8 works with it unchanged.
+
 ## 0.4.8 – 2026-11-29
 
 ### Added

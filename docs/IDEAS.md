@@ -47,7 +47,7 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 
 | Idea | What it gives you | Effort |
 |---|---|---|
-| Global keyboard shortcut | Open the menu, or toggle a chosen space, from anywhere. | S |
+| Shortcut that toggles a chosen space | The global shortcut of 0.4.9 opens the menu. A second kind could toggle one chosen space directly, without the menu. | S |
 | Shortcuts and App Intents | "Start space", "Stop space", "Spaces that need me" as actions for the Shortcuts app, and with that for Focus modes, automations and Spotlight. | M |
 | Quiet hours | No notifications during a Focus mode of your choice, or between two set hours. | S |
 | Desktop widget | A WidgetKit widget with the same list as the menu. Needs an app group and a shared snapshot file; the app has no sandbox today, so the widget extension would be the first sandboxed part. | M |
@@ -101,10 +101,11 @@ the menu bar icon with the overall state in 0.4.0, the tone on the iPad in 0.4.1
 reasons for a failed toggle in both languages in 0.4.2, the stop button on the Mac's
 notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4, interrupt
 without stopping in 0.4.5, stop all ready spaces in 0.4.6, the `hc` version check in
-0.4.7, restarting a space in 0.4.8. Next in line, small and touching no line:
+0.4.7, restarting a space in 0.4.8, a global shortcut for the Mac menu in 0.4.9. Next
+in line, small and touching no line:
 
-1. Global keyboard shortcut for the Mac menu.
-2. Night dimming of the iPad's screen.
+1. Night dimming of the iPad's screen.
+2. Color or symbol per space.
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the
