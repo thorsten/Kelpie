@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.14 – 2026-11-29
+
+### Added
+
+- **A note when a newer Kelpie is released.** With "Check for new versions" switched on
+  in the settings, the Mac app asks GitHub at most once a day for the latest release and
+  shows "Kelpie x is available" in the menu, with a link to the release page. The note
+  can be hidden per version, and the settings have a "Check now" button. Nothing is
+  downloaded or installed. Off by default: without the switch Kelpie still sends no
+  request to the network, and with it the request contains nothing about you or your Mac.
+
+Only the Mac app changed. The iPad app of 0.4.12 works with it unchanged.
+
 ## 0.4.13 – 2026-11-29
 
 ### Added
