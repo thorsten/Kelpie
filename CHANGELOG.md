@@ -2,33 +2,55 @@
 
 ## 0.2.0 – 2026-11-29
 
-The first release. Earlier builds were all called 0.1.0 and were never published.
+The first published release.
 
-### What Kelpie does
+### Added
+
+- **A fourth state, red:** a space whose agent waits for a permission or an answer, or
+  reports an error, is shown as „blockiert“ or „Fehler“ instead of „arbeitet“.
+- **What the agent is doing:** its own short text under the space's name on the iPad
+  and behind the state in the Mac menu.
+- **Notifications on the Mac** when a space starts to need you and, if switched on,
+  when an agent finishes. On the iPad the button pulses for a few seconds.
+- **Colored markers in the Mac menu** in front of every space.
+- **Hiding spaces** that should not appear in Kelpie, and **active spaces first**:
+  needs you, working, ready, then off.
+- **A settings tab for `spaces.json`:** agent command, hooks and hiding per space,
+  without editing the file by hand.
+- **Version and git commit** at the bottom of the Mac settings and in the iPad's menu,
+  with a copyright notice.
+- A release script for the Mac app (Developer ID, notarization) and a GitHub Actions
+  workflow that builds and tests.
+
+### Changed
+
+- The protocol between the two apps is version 2. A Mac app and an iPad app of
+  different protocol versions show a notice and toggle nothing; update both together.
+- Stopping a waiting space asks for confirmation, like stopping a working one.
+
+## 0.1.0 – 2026-11-29
+
+The first working version. Not published.
 
 - **iPad:** a grid with one button per Herdr space. Gray is off, green ready, orange
-  working, red needs you (the agent waits for a permission or an answer, or reports an
-  error). Under the name the agent's own short text. A tap starts the agent in the
-  space's first free shell tab or shuts it down with `/exit`; working and waiting agents
-  ask for confirmation first. A button pulses when its space starts to need you or its
-  agent finishes.
+  working. A tap starts the agent in the space's first free shell tab or shuts it down
+  with `/exit`; a working agent asks for confirmation first and is interrupted before
+  it is stopped. Grayed out with the last known state while the Mac is not connected.
 - **Mac:** a menu bar app with the same list and the same toggles, usable without an
-  iPad. Notifications when a space needs you and, if switched on, when an agent
-  finishes. Launch at login.
+  iPad. Settings for the path to `hc` and the agent command. Launch at login.
 - **Connection:** over the USB cable only. The Mac app talks to the usbmuxd service of
-  macOS directly; nothing listens on the network.
-- **Configuration:** per space the agent command, an `up` and a `down` hook, and whether
-  the space is hidden, in the settings window or in `~/.config/kelpie/spaces.json`.
-  Active spaces are listed first.
+  macOS directly, without `iproxy`; nothing listens on the network. Both sides
+  reconnect by themselves after the cable was pulled or an app was restarted.
+- **Configuration:** `~/.config/kelpie/spaces.json` with an agent command per space,
+  `up` and `down` hooks, and `agent: none` for spaces without an agent.
+- **Safety:** only the configured agent command or `/exit` is ever typed into a
+  terminal; `hc kill` and `hc rm` are never used; an agent is started only in a shell
+  that sits at its prompt.
 
-### Requirements
+## Requirements and limits
 
-- macOS 14 or later with the Herdr app and `hc` (built and checked against `hc` 0.1.22)
-- iPadOS 17 or later; the iPad app has to be built from source
-- Both apps speak protocol version 2 and have to be updated together when it changes
-
-### Known limits
-
+- macOS 14 or later with the Herdr app and `hc` (built and checked against `hc` 0.1.22;
+  a later `hc` may need a later Kelpie)
+- iPadOS 17 or later. The iPad app is not in the App Store and there is no binary of
+  it; it has to be built from source.
 - The user interface is German only.
-- The iPad app is not in the App Store and there is no binary of it.
-- Kelpie follows what `hc` 0.1.22 prints; a later `hc` may need a later Kelpie.
