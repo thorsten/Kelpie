@@ -42,7 +42,6 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 | Several agent commands per space | `"agents": {"Claude": "sandbox run claude", "Codex": "sandbox run codex"}`. A tap starts the first, a long press offers the others by name. | M |
 | Extra buttons for configured commands | Named actions per space in `spaces.json` ("Run tests", "Restart containers"), run like hooks through `/bin/zsh -lc` on the Mac. The iPad sends the action's name, never a command. Turns the iPad into a small switch panel for the project. | M |
 | Groups | "Start everything for phpMyFAQ", "Shut everything down for the day". A group is a named list of spaces in the configuration; its button toggles them one after another and reports what did not stop. | M |
-| Stop all | One button with confirmation that sends `/exit` to every idle agent and leaves working ones alone, for the end of the day. | S |
 
 ## 4. The Mac app on its own
 
@@ -103,10 +102,11 @@ The first small ones shipped: progress on the button, time in the current state 
 the menu bar icon with the overall state in 0.4.0, the tone on the iPad in 0.4.1, the
 reasons for a failed toggle in both languages in 0.4.2, the stop button on the Mac's
 notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4, interrupt
-without stopping in 0.4.5. Next in line, small and touching no line:
+without stopping in 0.4.5, stop all ready spaces in 0.4.6. Next in line, small and
+touching no line:
 
-1. Stop all: one button that sends `/exit` to every idle agent.
-2. `hc` version check: a notice for a version Kelpie was never tested with.
+1. `hc` version check: a notice for a version Kelpie was never tested with.
+2. Restart a space: stop, wait for the shell prompt, start again.
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the

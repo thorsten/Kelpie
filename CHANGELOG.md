@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.6 – 2026-11-29
+
+### Added
+
+- **Stop all ready spaces.** One item for the end of the day, below the spaces in the
+  Mac menu and in the iPad's "…" menu. It asks first and names the spaces it means, then
+  stops each of them like a tap would: `/exit` to its agents, then its `down` hook.
+  - Only spaces whose agents are all idle are stopped. A space that works or waits for
+    you is left alone, also when one of its agents is idle, and so are hidden spaces.
+  - Nothing is interrupted and nothing is started. A space that got new work between
+    the question and its turn is left alone as well.
+  - If one space cannot be stopped, the others are stopped all the same, and one
+    message says which failed and why.
+
+Both apps changed, and the protocol version is still 2. On the iPad the item needs both
+apps of 0.4.6: the iPad shows it only when the Mac says it can. In the Mac menu it needs
+only the Mac app of 0.4.6.
+
 ## 0.4.5 – 2026-11-29
 
 ### Added
