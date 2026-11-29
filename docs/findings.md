@@ -276,4 +276,5 @@ answered `Accepted`, the ticket was stapled, and `spctl --assess --type execute`
 `accepted`, `source=Notarized Developer ID`. The result is `.build/dist/Kelpie.zip`.
 
 **Confirmed by the user** on 2026-11-29, not observed by the agent: the notarized app
-was installed on the second Mac and works there.
+was installed on the second Mac and works there, including the USB connection to the
+iPad and "Bei der Anmeldung starten" (the login item through `SMAppService`).
