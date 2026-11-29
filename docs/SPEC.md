@@ -581,6 +581,13 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   case-insensitive, and with the setting "Aktive Spaces zuerst anzeigen" (on by default)
   grouped by state first: `blocked`, `busy`, `idle`, then `off`. Hidden spaces are not
   sent. The same list is the Mac menu. Buttons animate to their new place.
+- The app warns before its development profile expires (see section 8). It reads the
+  expiry date from its own `embedded.mobileprovision` and shows a notice above the grid
+  from 14 days before, or from 2 days before for a profile that lasts less than 60 days
+  (the week-long one of a free developer account). The notice says the date and that the
+  app has to be installed again from the Mac. Closing it hides it until the next day. A
+  build without an embedded profile (the simulator) never warns. The "…" menu shows the
+  date at all times ("Installiert bis …").
 - The "…" menu holds the three switches, the choice for dimming, "Alle bereiten Spaces beenden …" (see 5.3;
   with a confirmation that names them, sends `stop_idle`, and every space meant shows
   "…" until its state changes; only when the Mac's `hello` said it can) and a line with version, git commit and copyright.
@@ -644,7 +651,7 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   result, invalid input, a known and an
   unknown problem in the banner, flashing, the
   time in a state with a clock that differs from the Mac's, going quiet and waking for
-  the dimming, what is reported for the
+  the dimming, the dates in a provisioning profile and when the app warns, what is reported for the
   tone, the tone as a WAV file).
 - `KelpieIntegrationTests`: the Mac core and the iPad core connected over TCP on
   `127.0.0.1` with a fake `hc`: a toggle from the iPad to `hc` and the status back,
@@ -670,7 +677,8 @@ run locally. Every build is stamped with its git commit (`Scripts/stamp-commit.s
 
 - iPad: built for the device and installed with `xcrun devicectl device install app`.
   The iPad needs Developer Mode and is registered in the developer account by the first
-  build. The app carries a development profile, which expires and then needs a reinstall.
+  build. The app carries a development profile, which expires and then needs a reinstall;
+  the app says so ahead of time (see section 6).
 - Mac: `Scripts/release-mac.sh` builds Release, signs with Developer ID, has Apple
   notarize the app and staples the ticket. Without notarization Gatekeeper rejects the
   app on any Mac other than the one it was built on.

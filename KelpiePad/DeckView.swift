@@ -23,6 +23,15 @@ struct DeckView: View {
     /// Minutes without news or a touch after which the screen is dimmed; 0 for never.
     @AppStorage("dimAfterMinutes") private var dimAfterMinutes = 0
     @Environment(\.scenePhase) private var scenePhase
+    /// The day (as a date's description) on which the expiry warning was closed; it
+    /// comes back the next day.
+    @AppStorage("profileWarningClosedOn") private var profileWarningClosedOn = ""
+    /// Read once: the profile does not change while the app runs.
+    private let profile = ProvisioningProfile.embedded()
+
+    private func day(_ date: Date) -> String {
+        date.formatted(.iso8601.year().month().day())
+    }
     @State private var confirming: SpaceStatus?
     /// The spaces "stop all" was asked for, while its question is on screen.
     @State private var confirmingStopIdle: [String]?
@@ -185,6 +194,11 @@ struct DeckView: View {
                 }
                 Section {
                     Text(appInfo)
+                    if let profile {
+                        Text(l.pick(
+                            "Installiert bis \(profile.expiryDate(l))", "Installed until \(profile.expiryDate(l))"
+                        ))
+                    }
                 }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3)
@@ -216,6 +230,9 @@ struct DeckView: View {
         }
         if let banner = deck.banner {
             Notice(text: banner, l: l) { deck.banner = nil }
+        }
+        if let warning = profile?.warning(at: Date(), l), profileWarningClosedOn != day(Date()) {
+            Notice(text: warning, l: l) { profileWarningClosedOn = day(Date()) }
         }
     }
 }

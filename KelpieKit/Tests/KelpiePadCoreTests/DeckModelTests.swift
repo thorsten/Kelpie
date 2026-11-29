@@ -50,6 +50,62 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
     SpaceStatus(space: name, state: state, terminals: 1, agents: [])
 }
 
+@Suite struct ProvisioningProfileTests {
+    static func date(_ text: String) -> Date {
+        ISO8601DateFormatter().date(from: text)!
+    }
+
+    /// A file like `embedded.mobileprovision`: a property list inside binary wrapping.
+    static func file(created: String, expires: String) -> Data {
+        let plist = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict>
+        <key>AppIDName</key><string>Kelpie</string>
+        <key>CreationDate</key><date>\(created)</date>
+        <key>ExpirationDate</key><date>\(expires)</date>
+        </dict></plist>
+        """
+        return Data([0x30, 0x82, 0x00, 0xFF, 0x06]) + Data(plist.utf8) + Data([0x00, 0xA0, 0x82, 0x01])
+    }
+
+    @Test func readsTheDatesOutOfTheSignedFile() {
+        let profile = ProvisioningProfile(data: Self.file(created: "2026-11-29T09:00:00Z", expires: "2027-11-29T09:00:00Z"))
+        #expect(profile?.expires == Self.date("2027-11-29T09:00:00Z"))
+        #expect(profile?.created == Self.date("2026-11-29T09:00:00Z"))
+        #expect(ProvisioningProfile(data: Data("no plist in here".utf8)) == nil)
+        #expect(ProvisioningProfile(data: Data("<?xml ?><plist><dict></dict></plist>".utf8)) == nil)
+    }
+
+    @Test func warnsTwoWeeksAheadForAYearLongProfile() {
+        let profile = ProvisioningProfile(
+            created: Self.date("2026-11-29T09:00:00Z"), expires: Self.date("2027-11-29T09:00:00Z")
+        )
+        #expect(profile.warningDays == 14)
+        #expect(profile.warning(at: Self.date("2027-11-01T09:00:00Z"), .de) == nil)
+        #expect(profile.daysLeft(at: Self.date("2027-11-14T08:00:00Z")) == 15)
+        #expect(profile.warning(at: Self.date("2027-11-14T08:00:00Z"), .de) == nil)
+        #expect(profile.warning(at: Self.date("2027-11-19T09:00:00Z"), .de)
+            == "Diese App läuft in 10 Tagen ab (29. November 2027). Danach startet sie nicht mehr: bitte vorher vom Mac aus neu installieren.")
+        #expect(profile.warning(at: Self.date("2027-11-19T09:00:00Z"), .en)
+            == "This app expires in 10 days (November 29, 2027). After that it no longer starts: please install it again from the Mac before then.")
+        #expect(profile.warning(at: Self.date("2027-11-28T08:00:00Z"), .en)?.hasPrefix("This app expires tomorrow (November 29, 2027). ") == true)
+        #expect(profile.warning(at: Self.date("2027-11-29T08:00:00Z"), .de)?.hasPrefix("Diese App läuft heute ab. ") == true)
+        #expect(profile.warning(at: Self.date("2027-11-30T09:00:00Z"), .de)?.hasPrefix("Das Profil dieser App ist seit dem 29. November 2027 abgelaufen.") == true)
+    }
+
+    @Test func aWeekLongProfileWarnsOnlyInItsLastDays() {
+        let profile = ProvisioningProfile(
+            created: Self.date("2026-11-29T09:00:00Z"), expires: Self.date("2026-12-06T09:00:00Z")
+        )
+        #expect(profile.warningDays == 2)
+        #expect(profile.warning(at: Self.date("2026-11-30T09:00:00Z"), .en) == nil)
+        #expect(profile.warning(at: Self.date("2026-12-04T09:00:00Z"), .en)?.hasPrefix("This app expires in 2 days") == true)
+        // Without a creation date the long lead applies.
+        #expect(ProvisioningProfile(created: nil, expires: profile.expires).warningDays == 14)
+    }
+}
+
 @Suite @MainActor struct DeckModelTests {
     let model = DeckModel(
         deviceName: "iPad mini", statusTimeout: .milliseconds(400), toggleTimeout: .milliseconds(600),
