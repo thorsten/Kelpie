@@ -87,6 +87,11 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
         return text
     }
 
+    /// How far the leading agent says it is, 0 to 100. Nil when it does not say.
+    public var progress: Int? {
+        leadingAgent?.progress.map { min(max($0, 0), 100) }
+    }
+
     public init(space: String, state: SpaceState, terminals: Int, agents: [AgentStatus]) {
         self.space = space
         self.state = state

@@ -391,7 +391,8 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   text as well, not only as color. Above the state, in small type and at most two lines,
   the agent's `msg`; for a blocked agent without `msg` a sentence derived from `kind`
   („wartet auf eine Erlaubnis“, „wartet auf eine Antwort“, „wartet auf eine Anmeldung“),
-  for an error „meldet einen Fehler“.
+  for an error „meldet einen Fehler“. If the leading agent reports `progress`, a thin
+  bar along the bottom edge of the button shows it.
 - A tap sends `toggle`; the button shows "…" until the state changes or a `result` with
   `ok:false` arrives (then the error is shown as a banner). Timeout 30 s.
 - A tap on `busy` or `blocked` asks for confirmation and only then sends `force:true`.

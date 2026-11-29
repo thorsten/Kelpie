@@ -42,6 +42,21 @@ import Testing
         #expect(try DeckCodec.decode(DeckCodec.encode(.status(spaces: spaces)).dropLast()) == .status(spaces: spaces))
     }
 
+    @Test func progressComesFromTheLeadingAgentAndStaysWithinBounds() {
+        func space(_ agents: [AgentStatus]) -> SpaceStatus {
+            SpaceStatus(space: "A", state: .busy, terminals: agents.count, agents: agents)
+        }
+        func agent(_ status: String, _ progress: Int?) -> AgentStatus {
+            AgentStatus(address: "t", agent: "claude-code", status: status, progress: progress)
+        }
+        #expect(space([agent("idle", 10), agent("working", 40)]).progress == 40)
+        #expect(space([agent("working", nil), agent("working", 40)]).progress == nil)
+        #expect(space([agent("working", 140)]).progress == 100)
+        #expect(space([agent("working", -5)]).progress == 0)
+        // An idle agent's leftover number is not shown.
+        #expect(space([agent("done", 100)]).progress == nil)
+    }
+
     @Test func detailComesFromTheFirstAgentThatIsNotIdle() {
         func agent(_ status: String, _ msg: String?) -> AgentStatus {
             AgentStatus(address: "t", agent: "claude-code", status: status, msg: msg)

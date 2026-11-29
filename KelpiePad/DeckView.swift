@@ -194,7 +194,14 @@ private struct SpaceButton: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
-            .background(space.state.color, in: RoundedRectangle(cornerRadius: 16))
+            .background(space.state.color)
+            // How far the agent says it is, as a thin bar along the bottom edge.
+            .overlay(alignment: .bottom) {
+                if !isPending, let progress = space.progress {
+                    ProgressBar(fraction: Double(progress) / 100)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 16))
             .foregroundStyle(.white)
             .opacity(isPending ? 0.5 : 1)
             // Draws attention when the space starts to need you or its agent finished.
@@ -217,6 +224,25 @@ private struct SpaceButton: View {
         .accessibilityLabel(
             "\(space.space), \(isPending ? l.pick("wird geschaltet", "toggling") : space.stateLabel(l))"
                 + (space.hint(l).map { ", \($0)" } ?? "")
+                + (space.progress.map { ", \($0) %" } ?? "")
         )
+    }
+}
+
+private struct ProgressBar: View {
+    /// 0 to 1.
+    let fraction: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.white.opacity(0.2))
+                Rectangle().fill(.white.opacity(0.85))
+                    .frame(width: geometry.size.width * fraction)
+            }
+        }
+        .frame(height: 5)
+        .animation(.default, value: fraction)
+        .accessibilityHidden(true)
     }
 }
