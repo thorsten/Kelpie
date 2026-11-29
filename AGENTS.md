@@ -1,0 +1,51 @@
+# Instructions for coding agents
+
+Kelpie is two native apps (macOS menu bar, iPadOS) that start and stop the Herdr spaces
+of a Mac from an iPad over USB. Read `docs/SPEC.md` before changing behavior and
+`docs/findings.md` before assuming anything about `hc` or usbmuxd.
+
+## Rules that protect the user's machine
+
+The development Mac runs real Herdr spaces with live agents.
+
+- Read-only `hc` commands (`ls`, `get`, `schema`, `events`, `--help`, `--skill`, `read`)
+  are fine at any time.
+- Anything that changes state (`hc send`, `interrupt`, `keys`): only in the space
+  `Voltopia`, and only after asking the user.
+- Never run `hc kill` or `hc rm`. Never add them to `HcClient`.
+- If you run `hc send` from inside a Herdr terminal, unset `HC_TERMINAL_ID` first
+  (`env -u HC_TERMINAL_ID hc send …`). Otherwise hc wraps the text in `<hc from="…">`.
+- Do not guess. If `hc` or usbmuxd behaves differently from `docs/SPEC.md`, stop and
+  report it; then record the fact in `docs/findings.md` and fix the specification.
+
+## Build and test
+
+```bash
+xcodegen generate                      # after changing project.yml or adding app files
+swift test --package-path KelpieKit    # fast, covers all logic
+xcodebuild -scheme KelpieMac -destination 'platform=macOS' -derivedDataPath .build/DerivedData build test
+xcodebuild -scheme KelpiePad -destination 'generic/platform=iOS' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+```
+
+Run them after every step. `Kelpie.xcodeproj` is generated and not checked in.
+
+## Code conventions
+
+- Swift 6 language mode with strict concurrency. No third-party packages.
+- Logic lives in the package `KelpieKit` (targets `KelpieKit`, `KelpieMacCore`,
+  `KelpiePadCore`); the app targets `KelpieMac` and `KelpiePad` hold only user interface.
+- Space logic is written against the protocol `HcClient` and tested with `FakeHcClient`.
+  Tests never call the real `hc` and never open `/var/run/usbmuxd`
+  (`FakeUsbmuxd` in the tests stands in for it).
+- External programs are started with `Process` and an argument array, never a shell
+  line. The only exception is the hooks from `spaces.json`, which are shell commands by
+  definition.
+- Tests use Swift Testing (`import Testing`).
+- User-visible text in both apps is German; code, comments, messages on the wire and
+  documentation are English.
+- Personal signing values go in `Config/Local.xcconfig`, which stays out of git.
+
+## Commits
+
+- One commit per finished step, with a message that says what the step delivers.
+- Do not add a `Co-Authored-By` line or any other tool attribution to commit messages.

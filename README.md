@@ -1,0 +1,83 @@
+# Kelpie
+
+Two native apps that let an iPad start and stop the Herdr spaces of a Mac over a USB
+cable.
+
+The iPad shows one button per space. The color is the state: gray for off, green for an
+idle agent, orange for a working one. A tap starts the agent in the space's first free
+shell tab, or shuts it down cleanly with `/exit`. The Mac app sits in the menu bar and
+does the same without an iPad.
+
+The connection runs over the USB cable only (usbmux). Nothing listens on the network.
+
+**Status:** work in progress. The Mac app toggles spaces locally and both apps talk to
+each other in the iPad simulator. The USB transport is implemented and tested against a
+fake usbmuxd; acceptance on a real iPad is still open. See `docs/SPEC.md` section 10.
+
+## Requirements
+
+- macOS 14 or later with the Herdr app and its command line tool `hc`
+- iPadOS 17 or later
+- Xcode with Swift 6, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate
+  the project file (a build-time tool; the apps have no third-party dependencies)
+
+## Build
+
+```bash
+xcodegen generate
+swift test --package-path KelpieKit
+xcodebuild -scheme KelpieMac -destination 'platform=macOS' build test
+xcodebuild -scheme KelpiePad -destination 'generic/platform=iOS' build
+```
+
+Without further setup the Mac app is signed to run locally. For a device build, copy
+`Config/Local.xcconfig.example` to `Config/Local.xcconfig` and enter your Apple team ID
+and a bundle ID prefix. That file is not checked in.
+
+To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switch on
+"Auch den iPad-Simulator verbinden" in the Mac app's settings.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `KelpieKit/` | Swift package with all logic and all tests |
+| `KelpieKit/Sources/KelpieKit` | shared: `hc ls` parser, space model, protocol, framing, configuration |
+| `KelpieKit/Sources/KelpieMacCore` | Mac: `HcClient`, `SpaceController`, status source, `DeckLink`, usbmux client |
+| `KelpieKit/Sources/KelpiePadCore` | iPad: loopback listener, `DeckModel` |
+| `KelpieMac/` | menu bar app (user interface only) |
+| `KelpiePad/` | iPad app (user interface only) |
+| `docs/SPEC.md` | the specification |
+| `docs/findings.md` | what was verified on a real machine, and how |
+| `docs/prototype/` | the three scripts the apps replace |
+
+## Configuration
+
+Optional file `~/.config/kelpie/spaces.json`:
+
+```json
+{
+  "defaults": { "agent": "sandbox run claude" },
+  "prospektor": { "up": "docker compose up -d", "down": "docker compose down" },
+  "download.phpmyfaq.de": { "agent": "none" }
+}
+```
+
+- `agent`: the command typed into the shell to start the agent; `none` for a space
+  without one.
+- `up` / `down`: hooks run through `/bin/zsh -lc` in the space's folder before the agent
+  starts and after it has stopped.
+
+Spaces without an entry still appear; the list always comes from `hc ls`.
+
+## How it stays safe
+
+- Kelpie only ever sends the configured agent command or `/exit` to a terminal. Text from
+  the iPad never reaches a shell.
+- It never calls `hc kill` or `hc rm`; the shell tabs of a space stay.
+- It toggles only spaces that are in the current `hc ls`.
+- The iPad app listens on loopback only.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
