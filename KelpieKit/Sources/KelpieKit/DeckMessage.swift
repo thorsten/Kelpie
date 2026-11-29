@@ -53,6 +53,27 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
             ?? agents.first { $0.status != HcTerminal.idleStatus }
     }
 
+    /// What the Mac menu and the iPad show: without the hidden spaces and, if wanted,
+    /// with the active ones first (needs you, working, ready, then off). Within a group
+    /// the given order stays, which is alphabetical.
+    public static func arranged(
+        _ spaces: [SpaceStatus], hidden: (String) -> Bool = { _ in false }, activeFirst: Bool
+    ) -> [SpaceStatus] {
+        let visible = spaces.filter { !hidden($0.space) }
+        guard activeFirst else { return visible }
+        func rank(_ state: SpaceState) -> Int {
+            switch state {
+            case .blocked: 0
+            case .busy: 1
+            case .idle: 2
+            case .off: 3
+            }
+        }
+        return visible.enumerated()
+            .sorted { (rank($0.element.state), $0.offset) < (rank($1.element.state), $1.offset) }
+            .map(\.element)
+    }
+
     /// True when the space is `blocked` because of an agent's error, not a question.
     public var hasError: Bool {
         state == .blocked && leadingAgent?.status == HcTerminal.errorStatus

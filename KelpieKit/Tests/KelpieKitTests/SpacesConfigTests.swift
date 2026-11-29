@@ -61,3 +61,41 @@ import Testing
         #expect(throws: SpacesConfigError.self) { try SpacesConfig(data: Data(#"{"a":{"agent":5}}"#.utf8)) }
     }
 }
+
+@Suite struct HiddenAndArrangedTests {
+    func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
+        SpaceStatus(space: name, state: state, terminals: 1, agents: [])
+    }
+
+    @Test func hiddenComesOnlyFromTheSpacesOwnEntry() throws {
+        let config = try SpacesConfig(data: Data(#"""
+        { "defaults": { "hidden": true }, "A": { "hidden": true }, "B": { "hidden": false }, "C": { "agent": "none" } }
+        """#.utf8))
+        #expect(config.isHidden("A"))
+        #expect(config.isHidden("B") == false)
+        #expect(config.isHidden("C") == false)
+        #expect(config.isHidden("unknown") == false)
+        #expect(config.isHidden("defaults") == false)
+    }
+
+    @Test func normalizedDropsHiddenFalse() {
+        #expect(SpacesConfig.Entry(hidden: false).normalized.isEmpty)
+        #expect(SpacesConfig.Entry(hidden: true).normalized.isEmpty == false)
+    }
+
+    @Test func activeFirstOrdersByNeedAndKeepsTheAlphabetWithinAGroup() {
+        let spaces = [
+            space("a", .off), space("b", .idle), space("c", .busy), space("d", .blocked),
+            space("e", .off), space("f", .busy), space("g", .idle), space("h", .blocked),
+        ]
+        #expect(SpaceStatus.arranged(spaces, activeFirst: true).map(\.space) == ["d", "h", "c", "f", "b", "g", "a", "e"])
+        #expect(SpaceStatus.arranged(spaces, activeFirst: false).map(\.space) == ["a", "b", "c", "d", "e", "f", "g", "h"])
+    }
+
+    @Test func hiddenSpacesAreLeftOutEitherWay() {
+        let spaces = [space("a", .off), space("b", .blocked), space("c", .idle)]
+        let hidden: (String) -> Bool = { $0 == "b" }
+        #expect(SpaceStatus.arranged(spaces, hidden: hidden, activeFirst: true).map(\.space) == ["c", "a"])
+        #expect(SpaceStatus.arranged(spaces, hidden: hidden, activeFirst: false).map(\.space) == ["a", "c"])
+    }
+}

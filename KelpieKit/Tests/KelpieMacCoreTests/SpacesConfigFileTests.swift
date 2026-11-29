@@ -77,6 +77,24 @@ import Testing
         #expect(try file.current().agentCommand(for: "A") == "sandbox run claude")
     }
 
+    @Test func writesAndRemovesHidden() throws {
+        defer { cleanup() }
+        let file = SpacesConfigFile(url: url)
+        try file.setEntry(.init(agent: "claude", hidden: true), for: "A")
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: [String: Any]]
+        #expect(raw?["A"]?["hidden"] as? Bool == true)
+        #expect(try file.current().isHidden("A"))
+
+        try file.setEntry(.init(agent: "claude", hidden: false), for: "A")
+        #expect(try json() == ["A": ["agent": "claude"]])
+        #expect(try file.current().isHidden("A") == false)
+
+        // Hidden alone is a reason to keep the entry.
+        try file.setEntry(.init(hidden: true), for: "B")
+        #expect(try file.current().isHidden("B"))
+        #expect(try file.current().agentCommand(for: "B") == "sandbox run claude")
+    }
+
     @Test func writesTheDefaults() throws {
         defer { cleanup() }
         let file = SpacesConfigFile(url: url)

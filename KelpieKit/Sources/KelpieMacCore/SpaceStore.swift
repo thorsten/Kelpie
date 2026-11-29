@@ -7,7 +7,10 @@ import Observation
 @MainActor
 @Observable
 public final class SpaceStore {
+    /// The spaces to show: arranged, and without the hidden ones.
     public private(set) var spaces: [SpaceStatus] = []
+    /// Every space of `hc ls` by name, hidden ones included, for the settings.
+    public private(set) var allSpaceNames: [String] = []
     /// Why the last `hc ls` failed, nil while it works.
     public private(set) var listError: String?
     /// Spaces with a toggle on its way.
@@ -23,6 +26,7 @@ public final class SpaceStore {
 
     @ObservationIgnored private let controller: SpaceController
     @ObservationIgnored private let eventSource: (any HcEventSource)?
+    @ObservationIgnored private let arrange: @Sendable ([SpaceStatus]) -> [SpaceStatus]
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
     @ObservationIgnored private var lastEventLine: ContinuousClock.Instant?
@@ -30,9 +34,16 @@ public final class SpaceStore {
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var observers: [UUID: @MainActor ([SpaceStatus]) -> Void] = [:]
 
-    public init(controller: SpaceController, eventSource: (any HcEventSource)? = nil) {
+    /// `arrange` turns the alphabetical list of all spaces into what is shown
+    /// (hiding, sorting). It runs on every refresh, so a changed setting applies with
+    /// the next one.
+    public init(
+        controller: SpaceController, eventSource: (any HcEventSource)? = nil,
+        arrange: @escaping @Sendable ([SpaceStatus]) -> [SpaceStatus] = { $0 }
+    ) {
         self.controller = controller
         self.eventSource = eventSource
+        self.arrange = arrange
     }
 
     /// Called with the new list whenever it changes.
@@ -97,7 +108,10 @@ public final class SpaceStore {
         repeat {
             refreshAgain = false
             do {
-                let current = try await controller.spacesWithDetails().map(\.status)
+                let all = try await controller.spacesWithDetails().map(\.status)
+                let names = all.map(\.space)
+                if names != allSpaceNames { allSpaceNames = names }
+                let current = arrange(all)
                 listError = nil
                 hasLoaded = true
                 if current != spaces {

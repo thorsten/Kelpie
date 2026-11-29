@@ -116,6 +116,10 @@ Per space you can set the agent command and two hooks. The easiest way is the ta
   without one.
 - `up` / `down`: hooks run through `/bin/zsh -lc` in the space's folder before the agent
   starts and after it has stopped.
+- `hidden`: `true` keeps a space out of the Mac menu and off the iPad.
+
+Active spaces are listed first (needs you, working, ready), the ones that are off below;
+this can be turned off in the Mac app's settings.
 
 Spaces without an entry still appear; the list always comes from `hc ls`.
 

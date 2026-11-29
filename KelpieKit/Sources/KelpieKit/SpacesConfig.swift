@@ -26,11 +26,14 @@ public struct SpacesConfig: Sendable, Equatable {
         public var agent: String?
         public var up: String?
         public var down: String?
+        /// True keeps the space out of the Mac menu and off the iPad.
+        public var hidden: Bool?
 
-        public init(agent: String? = nil, up: String? = nil, down: String? = nil) {
+        public init(agent: String? = nil, up: String? = nil, down: String? = nil, hidden: Bool? = nil) {
             self.agent = agent
             self.up = up
             self.down = down
+            self.hidden = hidden
         }
 
         /// The same entry with surrounding whitespace removed and empty values unset.
@@ -39,10 +42,10 @@ public struct SpacesConfig: Sendable, Equatable {
                 let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 return trimmed.isEmpty ? nil : trimmed
             }
-            return Entry(agent: clean(agent), up: clean(up), down: clean(down))
+            return Entry(agent: clean(agent), up: clean(up), down: clean(down), hidden: hidden == true ? true : nil)
         }
 
-        public var isEmpty: Bool { agent == nil && up == nil && down == nil }
+        public var isEmpty: Bool { agent == nil && up == nil && down == nil && hidden == nil }
     }
 
     public var entries: [String: Entry]
@@ -103,6 +106,12 @@ public struct SpacesConfig: Sendable, Equatable {
         if entries[space]?.agent != nil { return .space }
         if space != Self.defaultsKey, entries[Self.defaultsKey]?.agent != nil { return .defaults }
         return .fallback
+    }
+
+    /// Whether the space is kept out of the menu and off the iPad. Only a space's own
+    /// entry counts; `defaults` cannot hide everything.
+    public func isHidden(_ space: String) -> Bool {
+        space != Self.defaultsKey && entries[space]?.hidden == true
     }
 
     /// The names with an entry of their own, without `defaults`.

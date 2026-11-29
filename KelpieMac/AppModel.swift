@@ -12,6 +12,7 @@ enum SettingsKey {
     static let useSimulator = "useSimulator"
     static let notifyNeedsYou = "notifyNeedsYou"
     static let notifyFinished = "notifyFinished"
+    static let activeFirst = "activeFirst"
 }
 
 @MainActor
@@ -36,7 +37,18 @@ final class AppModel {
                 return command.isEmpty ? SpacesConfig.builtInAgent : command
             }
         )
-        store = SpaceStore(controller: controller, eventSource: ProcessHcEventSource(path: path))
+        store = SpaceStore(
+            controller: controller, eventSource: ProcessHcEventSource(path: path),
+            arrange: { spaces in
+                // An unreadable spaces.json hides nothing; its problem is shown in the menu.
+                let config = (try? configFile.current()) ?? SpacesConfig()
+                return SpaceStatus.arranged(
+                    spaces, hidden: config.isHidden,
+                    // On by default; a missing value must not read as off.
+                    activeFirst: UserDefaults.standard.object(forKey: SettingsKey.activeFirst) as? Bool ?? true
+                )
+            }
+        )
         // USB first; the iPad simulator on this Mac only when switched on in the settings.
         let transport = FallbackTransport(
             primary: UsbmuxTransport(), secondary: TCPDeckTransport(),
@@ -68,6 +80,11 @@ final class AppModel {
             NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
         }
         #endif
+    }
+
+    /// After a change to what is shown: apply it now instead of with the next poll.
+    func arrangementChanged() {
+        Task { await store.refresh() }
     }
 
     func hcPathChanged() {

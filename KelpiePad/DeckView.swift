@@ -43,6 +43,8 @@ struct DeckView: View {
                     }
                 }
                 .padding(14)
+                // Buttons glide to their new place when the Mac reorders them.
+                .animation(.default, value: deck.spaces.map(\.space))
             }
             .disabled(!deck.canToggle)
             .opacity(deck.isConnected ? 1 : 0.4)

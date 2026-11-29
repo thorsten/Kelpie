@@ -239,16 +239,20 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
 {
   "defaults": { "agent": "sandbox run claude" },
   "prospektor": { "up": "docker compose up -d", "down": "docker compose down" },
-  "download.phpmyfaq.de": { "agent": "none" }
+  "download.phpmyfaq.de": { "agent": "none" },
+  "sandbox": { "hidden": true }
 }
 ```
 
 - Spaces without an entry still appear; the list always comes from `hc ls`.
+- `"hidden": true` in a space's own entry keeps it out of the Mac menu and off the iPad;
+  it then triggers no notifications either. Nothing changes in Herdr, and the space
+  stays listed in the settings so it can be shown again. `defaults` cannot hide.
 - Hooks run through `/bin/zsh -lc` in the `cwd` of the tab with the lowest number.
   Only hooks from this file are ever executed, never text from the iPad.
 - Reload the file when it changes.
 - The file stays the only place the configuration lives; the settings window writes to
-  it. A save changes only the keys `agent`, `up` and `down` of the one entry being
+  it. A save changes only the keys `agent`, `up`, `down` and `hidden` of the one entry being
   edited: other entries and keys the app does not know are kept, an entry without values
   is removed. The file is rewritten with sorted keys, so hand-made formatting is lost.
   The app never overwrites a file it cannot read.
@@ -301,7 +305,8 @@ loopback interface, so the Mac app reaches the simulated iPad app at `127.0.0.1:
 - Settings, tab "Spaces": a form for `spaces.json` (see 5.4). The list shows "Vorgabe für
   alle" (the entry `defaults`), every space of the current `hc ls`, and under "Nicht
   aktiv" the entries whose space is not in `hc ls` right now. Per entry: the agent
-  (use the default, own command, or no agent), the `up` hook and the `down` hook.
+  (use the default, own command, or no agent), the `up` hook, the `down` hook, and
+  for a space the switch "In Kelpie ausblenden".
   "Konfigurationsdatei öffnen" stays for editing by hand.
 - No App Sandbox (it calls `hc` and opens `/var/run/usbmuxd`), Hardened Runtime on.
 
@@ -348,7 +353,10 @@ so the space list is not rebuilt from it. Instead:
 - Header: connection state, Mac name from `hello`, "n of m active".
 - Disconnected: buttons grayed out, last known state stays visible.
 - Keep the screen awake while connected (`isIdleTimerDisabled`), can be turned off.
-- Order: as delivered by the Mac (sorted alphabetically there, case-insensitive).
+- Order: as delivered by the Mac. There the spaces are sorted alphabetically,
+  case-insensitive, and with the setting "Aktive Spaces zuerst anzeigen" (on by default)
+  grouped by state first: `blocked`, `busy`, `idle`, then `off`. Hidden spaces are not
+  sent. The same list is the Mac menu. Buttons animate to their new place.
 - UI language is German (labels: „aus“, „bereit“, „arbeitet“, „blockiert“, „Mac verbunden“,
   „Mac nicht verbunden“, „n von m aktiv“), dark mode by default.
 

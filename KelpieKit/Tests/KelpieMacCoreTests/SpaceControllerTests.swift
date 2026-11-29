@@ -351,6 +351,23 @@ struct Rig {
         #expect(store.toggling.isEmpty)
     }
 
+    @Test func arrangesWhatIsShownButKeepsEveryNameForTheSettings() async throws {
+        let rig = try Rig()
+        let store = SpaceStore(controller: rig.controller, arrange: { spaces in
+            SpaceStatus.arranged(spaces, hidden: { $0 == "phpMyFAQ-4.1" }, activeFirst: true)
+        })
+        await store.refresh()
+        // phpMyFAQ is idle and comes first; the hidden one is gone; the rest is off.
+        #expect(store.spaces.map(\.space) == ["phpMyFAQ", "Voltopia", "www.phpmyfaq.de"])
+        #expect(store.allSpaceNames == ["phpMyFAQ", "phpMyFAQ-4.1", "Voltopia", "www.phpmyfaq.de"])
+
+        _ = await store.toggle("Voltopia", force: false)
+        #expect(store.spaces.map(\.space) == ["phpMyFAQ", "Voltopia", "www.phpmyfaq.de"])
+        await rig.hc.setStatus("working", of: "t9")
+        await store.refresh()
+        #expect(store.spaces.map(\.space) == ["Voltopia", "phpMyFAQ", "www.phpmyfaq.de"])
+    }
+
     @Test func keepsTheLastListWhenHcFails() async throws {
         let rig = try Rig()
         let store = SpaceStore(controller: rig.controller)

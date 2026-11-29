@@ -31,7 +31,7 @@ struct SpacesSettingsView: View {
     }
 
     private func content(_ config: SpacesConfig) -> some View {
-        let live = model.store.spaces.map(\.space)
+        let live = model.store.allSpaceNames
         let stale = config.configuredSpaces.filter { !live.contains($0) }
         return HStack(spacing: 0) {
             List(selection: $selection) {
@@ -39,13 +39,13 @@ struct SpacesSettingsView: View {
                     .tag(SpacesConfig.defaultsKey)
                 Section("Spaces") {
                     ForEach(live, id: \.self) { name in
-                        row(name, configured: config.entries[name] != nil)
+                        row(name, configured: config.entries[name] != nil, hidden: config.isHidden(name))
                     }
                 }
                 if !stale.isEmpty {
                     Section("Nicht aktiv") {
                         ForEach(stale, id: \.self) { name in
-                            row(name, configured: true).foregroundStyle(.secondary)
+                            row(name, configured: true, hidden: config.isHidden(name)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -58,6 +58,7 @@ struct SpacesSettingsView: View {
                     save: { entry in
                         try model.configFile.setEntry(entry, for: name)
                         revision += 1
+                        model.arrangementChanged()
                     },
                     openFile: { model.openConfigFile() }
                 )
@@ -69,11 +70,16 @@ struct SpacesSettingsView: View {
         }
     }
 
-    private func row(_ name: String, configured: Bool) -> some View {
+    private func row(_ name: String, configured: Bool, hidden: Bool) -> some View {
         HStack {
             Text(name).lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(hidden ? .secondary : .primary)
             Spacer()
-            if configured {
+            if hidden {
+                Image(systemName: "eye.slash")
+                    .foregroundStyle(.secondary)
+                    .help("Ausgeblendet")
+            } else if configured {
                 Image(systemName: "slider.horizontal.3")
                     .foregroundStyle(.secondary)
                     .help("Hat einen eigenen Eintrag")
@@ -100,6 +106,7 @@ private struct SpaceEntryEditor: View {
     @State private var agent: String
     @State private var up: String
     @State private var down: String
+    @State private var hidden: Bool
     @State private var problem: String?
 
     private let saved: SpacesConfig.Entry
@@ -124,6 +131,7 @@ private struct SpaceEntryEditor: View {
         _agent = State(initialValue: entry.agent == SpacesConfig.noAgent ? "" : entry.agent ?? "")
         _up = State(initialValue: entry.up ?? "")
         _down = State(initialValue: entry.down ?? "")
+        _hidden = State(initialValue: entry.hidden == true)
     }
 
     /// What the form would write.
@@ -134,7 +142,7 @@ private struct SpaceEntryEditor: View {
         case .none: command = SpacesConfig.noAgent
         case .custom: command = agent
         }
-        return SpacesConfig.Entry(agent: command, up: up, down: down).normalized
+        return SpacesConfig.Entry(agent: command, up: up, down: down, hidden: hidden).normalized
     }
 
     /// The command a space gets when it has none of its own.
@@ -183,6 +191,15 @@ private struct SpaceEntryEditor: View {
                 Text("Shell-Befehle, ausgeführt mit /bin/zsh -lc im Ordner des ersten Tabs. Leer heißt: \(isDefaults ? "kein Befehl" : "es gilt die Vorgabe").")
                     .font(.callout).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !isDefaults {
+                Section {
+                    Toggle("In Kelpie ausblenden", isOn: $hidden)
+                } footer: {
+                    Text("Der Space erscheint dann weder im Menü noch auf dem iPad und löst keine Mitteilungen aus. In Herdr ändert sich nichts.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             Section {
                 HStack {

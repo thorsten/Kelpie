@@ -33,6 +33,7 @@ struct GeneralSettingsView: View {
     @AppStorage(SettingsKey.useSimulator) private var useSimulator = false
     @AppStorage(SettingsKey.notifyNeedsYou) private var notifyNeedsYou = true
     @AppStorage(SettingsKey.notifyFinished) private var notifyFinished = false
+    @AppStorage(SettingsKey.activeFirst) private var activeFirst = true
 
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginProblem: String?
@@ -87,6 +88,13 @@ struct GeneralSettingsView: View {
                     Text(loginProblem).font(.callout).foregroundStyle(.red)
                 }
             }
+            Section {
+                Toggle("Aktive Spaces zuerst anzeigen", isOn: $activeFirst)
+                Text("Im Menü und auf dem iPad: erst was dich braucht, dann was arbeitet, dann was bereit ist. Ausgeschaltete Spaces stehen darunter. Einzelne Spaces lassen sich unter „Spaces“ ausblenden.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .onChange(of: activeFirst) { model.arrangementChanged() }
             Section("Mitteilungen") {
                 Toggle("Wenn ein Space auf dich wartet oder einen Fehler meldet", isOn: $notifyNeedsYou)
                 Toggle("Wenn ein Agent fertig ist", isOn: $notifyFinished)
