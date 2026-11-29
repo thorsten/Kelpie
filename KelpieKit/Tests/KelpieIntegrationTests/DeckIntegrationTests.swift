@@ -122,6 +122,23 @@ final class Deck {
         deck.listener.stop()
     }
 
+    @Test func theTimeInAStateReachesTheIPad() async throws {
+        let deck = try await Deck()
+        deck.link.start()
+        await eventually("connected") { deck.pad.isConnected }
+        let busy = try #require(deck.pad.spaces.first { $0.space == "Busy" })
+        // Busy was working before the Mac app looked, so nobody knows since when.
+        #expect(deck.pad.secondsInState(busy, at: Date()) == nil)
+
+        await deck.hc.setStatus("blocked", of: "t3")
+        await deck.store.refresh()
+        await eventually("Busy blocked") { deck.state("Busy") == .blocked }
+        let blocked = try #require(deck.pad.spaces.first { $0.space == "Busy" })
+        let seconds = try #require(deck.pad.secondsInState(blocked, at: Date()))
+        #expect(seconds <= 2)
+        #expect(deck.pad.secondsInState(blocked, at: Date() + 300) ?? 0 >= 300)
+    }
+
     @Test func disconnectIsDetectedAndTheMacReconnectsByItself() async throws {
         let deck = try await Deck()
         deck.link.start()

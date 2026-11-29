@@ -43,6 +43,9 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     public var state: SpaceState
     public var terminals: Int
     public var agents: [AgentStatus]
+    /// When the space entered its state, in seconds since 1970 by the Mac's clock.
+    /// Nil when the Mac did not see the change, as for everything in its first list.
+    public var since: Int?
 
     public var id: String { space }
 
@@ -92,11 +95,14 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
         leadingAgent?.progress.map { min(max($0, 0), 100) }
     }
 
-    public init(space: String, state: SpaceState, terminals: Int, agents: [AgentStatus]) {
+    public init(
+        space: String, state: SpaceState, terminals: Int, agents: [AgentStatus], since: Int? = nil
+    ) {
         self.space = space
         self.state = state
         self.terminals = terminals
         self.agents = agents
+        self.since = since
     }
 }
 
@@ -105,7 +111,9 @@ public enum DeckMessage: Sendable, Equatable {
     // Mac → iPad
     /// `language` is set by the Mac only: the language the iPad should show.
     case hello(version: Int, host: String, language: Language? = nil)
-    case status(spaces: [SpaceStatus])
+    /// `now` is the Mac's clock when it sent the message, in seconds since 1970. The
+    /// iPad measures every `since` against it, so its own clock does not matter.
+    case status(spaces: [SpaceStatus], now: Int? = nil)
     case result(id: String, ok: Bool, message: String)
     // iPad → Mac
     case toggle(id: String, space: String, force: Bool)
@@ -134,6 +142,7 @@ public enum DeckCodec {
     private struct Status: Codable {
         var type = "status"
         var spaces: [SpaceStatus]
+        var now: Int?
     }
 
     private struct Result: Codable {
@@ -159,8 +168,8 @@ public enum DeckCodec {
             switch message {
             case let .hello(version, host, language):
                 body = try encoder.encode(Hello(v: version, host: host, lang: language?.rawValue))
-            case let .status(spaces):
-                body = try encoder.encode(Status(spaces: spaces))
+            case let .status(spaces, now):
+                body = try encoder.encode(Status(spaces: spaces, now: now))
             case let .result(id, ok, text):
                 body = try encoder.encode(Result(id: id, ok: ok, message: text))
             case let .toggle(id, space, force):
@@ -185,7 +194,8 @@ public enum DeckCodec {
                     language: hello.lang.flatMap(Language.init(rawValue:))
                 )
             case "status":
-                return .status(spaces: try decoder.decode(Status.self, from: line).spaces)
+                let status = try decoder.decode(Status.self, from: line)
+                return .status(spaces: status.spaces, now: status.now)
             case "result":
                 let result = try decoder.decode(Result.self, from: line)
                 return .result(id: result.id, ok: result.ok, message: result.message)

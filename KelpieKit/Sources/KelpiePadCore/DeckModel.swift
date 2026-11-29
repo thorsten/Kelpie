@@ -45,6 +45,10 @@ public final class DeckModel {
     /// False until the first `status` of a connection: what changed while nobody was
     /// connected is not news.
     @ObservationIgnored private var hasStatusOnThisConnection = false
+    @ObservationIgnored private let wallClock: @MainActor () -> Date
+    /// How far the Mac's clock is ahead of this device's, from the latest `status`.
+    /// Nil when the Mac sent no time. Not observed: it wobbles with every heartbeat.
+    @ObservationIgnored private var macClockAhead: TimeInterval?
 
     public init(
         deviceName: String,
@@ -52,8 +56,10 @@ public final class DeckModel {
         toggleTimeout: Duration = DeckProtocol.toggleTimeout,
         flashDuration: Duration = .seconds(6),
         language: Language = .system,
-        rememberLanguage: @escaping @MainActor (Language) -> Void = { _ in }
+        rememberLanguage: @escaping @MainActor (Language) -> Void = { _ in },
+        wallClock: @escaping @MainActor () -> Date = { Date() }
     ) {
+        self.wallClock = wallClock
         self.language = language
         self.rememberLanguage = rememberLanguage
         self.flashDuration = flashDuration
@@ -111,7 +117,8 @@ public final class DeckModel {
             macName = host
             mismatchedVersion = version == DeckProtocol.version ? nil : version
             send(.hello(version: DeckProtocol.version, host: deviceName))
-        case let .status(newSpaces):
+        case let .status(newSpaces, macNow):
+            macClockAhead = macNow.map { TimeInterval($0) - wallClock().timeIntervalSince1970 }
             if hasStatusOnThisConnection {
                 for event in SpaceEvent.events(from: spaces, to: newSpaces) {
                     flashing[event.space.space] = event.kind
@@ -143,6 +150,13 @@ public final class DeckModel {
     private func send(_ message: DeckMessage) {
         guard let connection else { return }
         Task { try? await connection.send(DeckCodec.encode(message)) }
+    }
+
+    /// For how many seconds the space has been in its state at `date` (a time of this
+    /// device's clock). Nil when the Mac did not see the change or sent no time.
+    public func secondsInState(_ space: SpaceStatus, at date: Date) -> Int? {
+        guard let since = space.since, let macClockAhead else { return nil }
+        return max(0, Int((date.timeIntervalSince1970 + macClockAhead).rounded()) - since)
     }
 
     /// A tap on a button. The caller has asked for confirmation before passing `force`.

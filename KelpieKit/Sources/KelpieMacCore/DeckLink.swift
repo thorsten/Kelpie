@@ -32,13 +32,16 @@ public final class DeckLink {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private let language: @MainActor () -> Language?
     @ObservationIgnored private var current: (any DeckConnection)?
+    @ObservationIgnored private let now: @Sendable () -> Date
 
     public init(
         store: SpaceStore, transport: any DeckTransport, hostName: String,
         retryInterval: Duration = .seconds(2),
         heartbeatInterval: Duration = DeckProtocol.heartbeatInterval,
-        language: @escaping @MainActor () -> Language? = { nil }
+        language: @escaping @MainActor () -> Language? = { nil },
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.now = now
         self.language = language
         self.store = store
         self.transport = transport
@@ -85,8 +88,13 @@ public final class DeckLink {
         state = .connected(peer: nil)
         current = connection
         defer { current = nil }
+        // Every `status` carries the Mac's time, which the spaces' `since` refer to.
+        let now = now
+        let status: @Sendable ([SpaceStatus]) -> Data = { spaces in
+            DeckCodec.encode(.status(spaces: spaces, now: Int(now().timeIntervalSince1970)))
+        }
         let observer = store.observe { spaces in
-            Task { try? await connection.send(DeckCodec.encode(.status(spaces: spaces))) }
+            Task { try? await connection.send(status(spaces)) }
         }
         defer { store.removeObserver(observer) }
 
@@ -95,7 +103,7 @@ public final class DeckLink {
                 try? await Task.sleep(for: heartbeatInterval)
                 if Task.isCancelled { return }
                 do {
-                    try await connection.send(DeckCodec.encode(.status(spaces: store.spaces)))
+                    try await connection.send(status(store.spaces))
                 } catch {
                     // A dead connection: closing it ends the read loop below.
                     connection.close()
@@ -107,7 +115,7 @@ public final class DeckLink {
 
         do {
             try await connection.send(DeckCodec.encode(hello))
-            try await connection.send(DeckCodec.encode(.status(spaces: store.spaces)))
+            try await connection.send(status(store.spaces))
             var framer = LineFramer()
             for try await chunk in connection.incoming {
                 // Oversized lines and invalid JSON throw and thereby close the connection.

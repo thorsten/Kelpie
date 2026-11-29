@@ -29,7 +29,7 @@ import Testing
 
     @Test func carriesTheBlockedStateAndTheAgentsText() throws {
         let line = #"{"type":"status","spaces":[{"space":"A","state":"blocked","terminals":2,"agents":[{"address":"t1","agent":"claude-code","status":"working","msg":"Running tests","progress":40},{"address":"t2","agent":"claude-code","status":"blocked","msg":"May I run rm?","kind":"permission"}]}]}"#
-        guard case let .status(spaces)? = try DeckCodec.decode(Data(line.utf8)) else {
+        guard case let .status(spaces, _)? = try DeckCodec.decode(Data(line.utf8)) else {
             Issue.record("expected a status")
             return
         }
@@ -40,6 +40,39 @@ import Testing
         #expect(spaces[0].detail == "May I run rm?")
         #expect(spaces[0].leadingAgent?.kind == "permission")
         #expect(try DeckCodec.decode(DeckCodec.encode(.status(spaces: spaces)).dropLast()) == .status(spaces: spaces))
+    }
+
+    @Test func carriesSinceAndTheMacsTime() throws {
+        let spaces = [
+            SpaceStatus(space: "A", state: .blocked, terminals: 1, agents: [], since: 1_795_000_000),
+            SpaceStatus(space: "B", state: .idle, terminals: 1, agents: []),
+        ]
+        let line = DeckCodec.encode(.status(spaces: spaces, now: 1_795_000_240))
+        #expect(String(decoding: line, as: UTF8.self) == #"{"now":1795000240,"spaces":[{"agents":[],"since":1795000000,"space":"A","state":"blocked","terminals":1},{"agents":[],"space":"B","state":"idle","terminals":1}],"type":"status"}"# + "\n")
+        #expect(try DeckCodec.decode(line.dropLast()) == .status(spaces: spaces, now: 1_795_000_240))
+        // A Mac that does not know the fields yet sends neither.
+        let old = #"{"type":"status","spaces":[{"space":"B","state":"idle","terminals":1,"agents":[]}]}"#
+        #expect(try DeckCodec.decode(Data(old.utf8)) == .status(spaces: [spaces[1]], now: nil))
+    }
+
+    @Test func saysForHowLongInAtMostTwoUnits() {
+        #expect(Wording.duration(seconds: 59, .en) == nil)
+        #expect(Wording.duration(seconds: 60, .en) == "1 min")
+        #expect(Wording.duration(seconds: 59 * 60 + 59, .de) == "59 min")
+        #expect(Wording.duration(seconds: 3600, .de) == "1 h")
+        #expect(Wording.duration(seconds: 3900, .en) == "1 h 5 min")
+        #expect(Wording.duration(seconds: 86400, .en) == "1 d")
+        #expect(Wording.duration(seconds: 2 * 86400 + 3 * 3600 + 120, .en) == "2 d 3 h")
+        #expect(Wording.duration(seconds: 2 * 86400 + 3 * 3600, .de) == "2 T 3 h")
+
+        func space(_ state: SpaceState) -> SpaceStatus {
+            SpaceStatus(space: "A", state: state, terminals: 1, agents: [])
+        }
+        #expect(space(.blocked).stateLabel(.de, secondsInState: 240) == "blockiert · 4 min")
+        #expect(space(.busy).stateLabel(.en, secondsInState: 3900) == "working · 1 h 5 min")
+        #expect(space(.idle).stateLabel(.en, secondsInState: 30) == "ready")
+        #expect(space(.idle).stateLabel(.en, secondsInState: nil) == "ready")
+        #expect(space(.off).stateLabel(.en, secondsInState: 7200) == "off")
     }
 
     @Test func progressComesFromTheLeadingAgentAndStaysWithinBounds() {

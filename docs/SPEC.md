@@ -169,7 +169,8 @@ Mac → iPad:
 
 ```json
 {"type":"hello","v":2,"host":"Mac mini"}
-{"type":"status","spaces":[{"space":"phpMyFAQ","state":"busy","terminals":3,
+{"type":"status","now":1795963500,"spaces":[{"space":"phpMyFAQ","state":"busy",
+  "terminals":3,"since":1795962780,
   "agents":[{"address":"t1","agent":"claude-code","status":"working",
              "msg":"Running the test suite","progress":40}]}]}
 {"type":"result","id":"<uuid>","ok":true,"message":"started 'sandbox run claude' in t9"}
@@ -197,6 +198,12 @@ Rules:
 - An agent may carry `msg` (its own short text about what it is doing, cut to 200
   characters by the Mac), `kind` (why it is blocked: `permission`, `question` or `auth`)
   and `progress` (0 to 100). All three are optional.
+- A space may carry `since`: when it entered its `state`, in seconds since 1970 by the
+  Mac's clock. `status` then carries `now`, the Mac's clock at the moment of sending.
+  The iPad shows `now - since` plus the time that passed on its side since the message
+  arrived, so the iPad's own clock setting does not matter. Both fields are optional
+  and came with 0.4.0 without a new protocol version: an older iPad app ignores them,
+  and for an older Mac app the iPad shows no time.
 - The text shown for a space comes from its leading agent: one with the status `blocked`
   or `error` first, else the first that is not idle. A space that is `blocked` because
   of an `error` is labelled „Fehler“ instead of „blockiert“; the color is the same.
@@ -367,6 +374,13 @@ shells) to learn `msg`, `kind` and `progress` (see 2.2). It takes them only if t
 `status.state` of `hc get` equals the status `hc ls` reported; otherwise the text would
 belong to another moment. A failing `hc get` costs only the text.
 
+`hc` does not say since when a terminal has its status. The Mac therefore stamps each
+space with the time of the `hc ls` that first showed it in its current state, and sends
+that as `since` (see section 4). Only the space's state counts, not a new `msg`. The
+spaces of the first list after the app's start have no time, because the change was not
+seen; a space that appears later counts from its appearance. The times are kept in
+memory only.
+
 `hc events` is used as a trigger, not as a data source: its first line is a snapshot,
 then come JSON-RPC notifications (`"method":"event"` with `params.type`,
 `params.terminal`, `params.seq`; `"heartbeat"` every 15 s). The event data is in the API
@@ -393,6 +407,10 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   („wartet auf eine Erlaubnis“, „wartet auf eine Antwort“, „wartet auf eine Anmeldung“),
   for an error „meldet einen Fehler“. If the leading agent reports `progress`, a thin
   bar along the bottom edge of the button shows it.
+- Next to the state, for how long the space has been in it: „blockiert · 4 min“,
+  "working · 1 h 5 min", in at most two units (min, h, and T or d for days). Not for
+  `off`, not in the first minute, not while disconnected, and not when the Mac sent no
+  `since` (see 5.7). The line is redrawn every 10 s.
 - A tap sends `toggle`; the button shows "…" until the state changes or a `result` with
   `ok:false` arrives (then the error is shown as a banner). Timeout 30 s.
 - A tap on `busy` or `blocked` asks for confirmation and only then sends `force:true`.
@@ -424,8 +442,8 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 - Kelpie cannot end a program or remove a terminal: `HcClient` has no such call.
 - Kelpie never forces a send into a blocked program.
 - Messages over 64 KB and invalid JSON close the connection.
-- What crosses the cable: space names, states, terminal addresses, agent names, and the
-  agents' short texts. No terminal contents.
+- What crosses the cable: space names, states and since when, terminal addresses, agent
+  names, and the agents' short texts and progress. No terminal contents.
 
 ## 8. Tests, build and release
 
@@ -437,15 +455,16 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   and framing (split and concatenated lines, oversized message, invalid JSON),
   `spaces.json` (defaults, overrides, `agent: none`, `hidden`, missing file), ordering,
   the changes worth a notification, the wording in both languages, the language in
-  `hello`.
+  `hello`, `since` and `now`, the wording of a time span.
 - `KelpieMacCoreTests`: the space logic against `FakeHcClient` (`up` picks the lowest
   free shell at its prompt and sends exactly the agent command; `down` on `idle` sends
   only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and
   `blocked` without `force` are rejected; no path can call `kill` or `rm`), hooks,
-  writing `spaces.json`, the event line parser, and the usbmux client against a fake
-  usbmuxd on a temporary socket.
+  writing `spaces.json`, the event line parser, the time stamps of state changes, and
+  the usbmux client against a fake usbmuxd on a temporary socket.
 - `KelpiePadCoreTests`: `DeckModel` against an in-memory connection (pending toggles,
-  both deadlines, version mismatch, replaced connection, invalid input, flashing).
+  both deadlines, version mismatch, replaced connection, invalid input, flashing, the
+  time in a state with a clock that differs from the Mac's).
 - `KelpieIntegrationTests`: the Mac core and the iPad core connected over TCP on
   `127.0.0.1` with a fake `hc`: a toggle from the iPad to `hc` and the status back,
   `force`, disconnect detection and reconnecting.

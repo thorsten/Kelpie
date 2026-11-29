@@ -32,15 +32,20 @@ public final class SpaceStore {
     @ObservationIgnored private var lastEventLine: ContinuousClock.Instant?
     @ObservationIgnored private var isRefreshing = false
     @ObservationIgnored private var refreshAgain = false
+    @ObservationIgnored private let now: @Sendable () -> Date
+    /// The state each space was last seen in, and when it entered it (nil: not seen).
+    @ObservationIgnored private var stamps: [String: (state: SpaceState, since: Int?)] = [:]
     @ObservationIgnored private var observers: [UUID: @MainActor ([SpaceStatus]) -> Void] = [:]
 
     /// `arrange` turns the alphabetical list of all spaces into what is shown
     /// (hiding, sorting). It runs on every refresh, so a changed setting applies with
-    /// the next one.
+    /// the next one. `now` is the clock the state changes are stamped with.
     public init(
         controller: SpaceController, eventSource: (any HcEventSource)? = nil,
-        arrange: @escaping @Sendable ([SpaceStatus]) -> [SpaceStatus] = { $0 }
+        arrange: @escaping @Sendable ([SpaceStatus]) -> [SpaceStatus] = { $0 },
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.now = now
         self.controller = controller
         self.eventSource = eventSource
         self.arrange = arrange
@@ -108,7 +113,7 @@ public final class SpaceStore {
         repeat {
             refreshAgain = false
             do {
-                let all = try await controller.spacesWithDetails().map(\.status)
+                let all = stamped(try await controller.spacesWithDetails().map(\.status))
                 let names = all.map(\.space)
                 if names != allSpaceNames { allSpaceNames = names }
                 let current = arrange(all)
@@ -122,6 +127,27 @@ public final class SpaceStore {
                 listError = error.localizedDescription
             }
         } while refreshAgain
+    }
+
+    /// Adds `since` to every space: the time of the refresh that first saw it in its
+    /// current state. `hc` has no such time, so what the first list shows has none; a
+    /// space that appears later counts from then.
+    private func stamped(_ all: [SpaceStatus]) -> [SpaceStatus] {
+        let isFirstList = !hasLoaded
+        let time = Int(now().timeIntervalSince1970)
+        var next: [String: (state: SpaceState, since: Int?)] = [:]
+        let result = all.map { space in
+            var space = space
+            if let known = stamps[space.space], known.state == space.state {
+                space.since = known.since
+            } else {
+                space.since = isFirstList ? nil : time
+            }
+            next[space.space] = (space.state, space.since)
+            return space
+        }
+        stamps = next
+        return result
     }
 
     public func toggle(_ space: String, force: Bool) async -> ToggleOutcome {

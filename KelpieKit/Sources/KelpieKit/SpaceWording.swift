@@ -19,6 +19,16 @@ extension SpaceStatus {
         hasError ? language.pick("Fehler", "Error") : state.label(language)
     }
 
+    /// The state and, if known, for how long: "blocked · 4 min". A space that is off
+    /// shows no time, and neither does the first minute.
+    public func stateLabel(_ language: Language, secondsInState: Int?) -> String {
+        let label = stateLabel(language)
+        guard state != .off, let secondsInState,
+              let time = Wording.duration(seconds: secondsInState, language)
+        else { return label }
+        return "\(label) · \(time)"
+    }
+
     /// The line under the name: the agent's own text, or for a blocked agent without
     /// text what it waits for.
     public func hint(_ language: Language) -> String? {
@@ -59,6 +69,23 @@ extension SpaceStatus {
 public enum Wording {
     public static func activeCount(_ active: Int, of total: Int, _ language: Language) -> String {
         language.pick("\(active) von \(total) aktiv", "\(active) of \(total) active")
+    }
+
+    /// A time span in at most two units: "4 min", "1 h 5 min", "2 d 3 h". Nil below a
+    /// minute.
+    public static func duration(seconds: Int, _ language: Language) -> String? {
+        let minutes = seconds / 60
+        guard minutes >= 1 else { return nil }
+        if minutes < 60 { return "\(minutes) min" }
+        let hours = minutes / 60
+        if hours < 24 {
+            let rest = minutes % 60
+            return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+        }
+        let days = hours / 24
+        let rest = hours % 24
+        let day = language.pick("\(days) T", "\(days) d")
+        return rest == 0 ? day : "\(day) \(rest) h"
     }
 
     public static func stopAnyway(_ language: Language) -> String {

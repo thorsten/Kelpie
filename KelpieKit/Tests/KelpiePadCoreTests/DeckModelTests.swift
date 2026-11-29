@@ -243,6 +243,28 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(model.language == .de)
     }
 
+    @Test func measuresTheTimeInAStateAgainstTheMacsClock() async {
+        // This iPad's clock is five minutes behind the Mac's.
+        let padNow = Date(timeIntervalSince1970: 10_000)
+        let model = DeckModel(deviceName: "iPad mini", language: .de, wallClock: { padNow })
+        let mac = FakeMac()
+        model.accept(mac)
+        mac.say(.hello(version: DeckProtocol.version, host: "Mac mini"))
+        let blocked = SpaceStatus(space: "A", state: .blocked, terminals: 1, agents: [], since: 10_060)
+        mac.say(.status(spaces: [blocked, space("B", .idle)], now: 10_300))
+        await eventually("connected") { model.isConnected }
+
+        #expect(model.secondsInState(model.spaces[0], at: padNow) == 240)
+        #expect(model.secondsInState(model.spaces[0], at: padNow + 60) == 300)
+        // The Mac did not see when B became idle.
+        #expect(model.secondsInState(model.spaces[1], at: padNow) == nil)
+
+        // A Mac app that sends no time (0.3.x): nothing to measure against.
+        mac.say(.status(spaces: [space("C", .busy)]))
+        await eventually("next status") { model.spaces.map(\.space) == ["C"] }
+        #expect(model.secondsInState(blocked, at: padNow) == nil)
+    }
+
     @Test func unknownMessagesAreIgnored() async {
         await connect()
         mac.sayRaw(#"{"type":"future","x":1}"# + "\n")

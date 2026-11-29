@@ -33,7 +33,9 @@ struct DeckView: View {
                     ForEach(deck.spaces) { space in
                         SpaceButton(
                             space: space, l: l, isPending: deck.pending[space.space] != nil,
-                            isFlashing: flashButtons && deck.flashing[space.space] != nil
+                            isFlashing: flashButtons && deck.flashing[space.space] != nil,
+                            // A time that nobody keeps up to date would only mislead.
+                            secondsInState: { deck.isConnected ? deck.secondsInState(space, at: $0) : nil }
                         ) {
                             if space.state.needsForce {
                                 confirming = space
@@ -162,6 +164,8 @@ private struct SpaceButton: View {
     let l: Language
     let isPending: Bool
     let isFlashing: Bool
+    /// For how long the space has been in its state at the given moment, if known.
+    let secondsInState: (Date) -> Int?
     let action: () -> Void
     @State private var pulse = false
 
@@ -188,9 +192,13 @@ private struct SpaceButton: View {
                         .lineLimit(2)
                         .opacity(0.85)
                 }
-                Text(isPending ? "…" : space.stateLabel(l))
-                    .font(.subheadline.weight(space.state == .blocked ? .semibold : .regular))
-                    .opacity(0.85)
+                // Redrawn regularly so the minutes move on without news from the Mac.
+                TimelineView(.periodic(from: .now, by: 10)) { timeline in
+                    Text(isPending ? "…" : space.stateLabel(l, secondsInState: secondsInState(timeline.date)))
+                        .font(.subheadline.weight(space.state == .blocked ? .semibold : .regular))
+                        .monospacedDigit()
+                        .opacity(0.85)
+                }
             }
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)

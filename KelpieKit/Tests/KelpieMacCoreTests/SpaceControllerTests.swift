@@ -375,6 +375,34 @@ struct Rig {
         #expect(store.spaces.map(\.space) == ["Voltopia", "phpMyFAQ", "www.phpmyfaq.de"])
     }
 
+    @Test func stampsWhenASpaceEnteredItsState() async throws {
+        let rig = try Rig()
+        let clock = TestClock(1_000)
+        let store = SpaceStore(controller: rig.controller, now: { clock.date })
+        func since(_ name: String) -> Int? { store.spaces.first { $0.space == name }?.since }
+
+        // hc does not say since when; what is there at the start has no time.
+        await store.refresh()
+        #expect(store.spaces.allSatisfy { $0.since == nil })
+
+        clock.set(1_060)
+        await rig.hc.setStatus("working", of: "t2")
+        await store.refresh()
+        #expect(since("phpMyFAQ-4.1") == 1_060)
+        #expect(since("phpMyFAQ") == nil)
+
+        // The same state later keeps its time, whatever else changes.
+        clock.set(1_200)
+        await rig.hc.setStatusDetail(.init(state: "working", msg: "Running tests"), of: "t2")
+        await store.refresh()
+        #expect(since("phpMyFAQ-4.1") == 1_060)
+
+        clock.set(1_500)
+        await rig.hc.setStatus("blocked", of: "t2")
+        await store.refresh()
+        #expect(since("phpMyFAQ-4.1") == 1_500)
+    }
+
     @Test func keepsTheLastListWhenHcFails() async throws {
         let rig = try Rig()
         let store = SpaceStore(controller: rig.controller)
@@ -387,4 +415,15 @@ struct Rig {
         await store.refresh()
         #expect(store.listError == nil)
     }
+}
+
+/// A clock the test sets by hand, in seconds since 1970.
+final class TestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var seconds: TimeInterval
+
+    init(_ seconds: TimeInterval) { self.seconds = seconds }
+
+    func set(_ seconds: TimeInterval) { lock.withLock { self.seconds = seconds } }
+    var date: Date { lock.withLock { Date(timeIntervalSince1970: seconds) } }
 }
