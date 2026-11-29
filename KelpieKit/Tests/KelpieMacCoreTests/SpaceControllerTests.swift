@@ -280,6 +280,42 @@ struct Rig {
         #expect(await rig.hc.actions.last == .send("t2", "/exit"))
     }
 
+    @Test func interruptLeavesTheAgentRunning() async throws {
+        let rig = try Rig(config: SpacesConfig(entries: ["phpMyFAQ": .init(down: "docker compose down")]))
+        await rig.hc.setStatus("working", of: "t1")
+        let outcome = await rig.controller.interrupt(space: "phpMyFAQ")
+        #expect(outcome == ToggleOutcome(ok: true, message: "interrupted t1"))
+        // No `/exit`, and the hook that tears things down does not run.
+        #expect(await rig.hc.actions == [.interrupt("t1"), .wait("t1")])
+        #expect(await rig.hooks.runs.isEmpty)
+        #expect(try await rig.controller.spaces().first { $0.name == "phpMyFAQ" }?.state == .idle)
+    }
+
+    @Test func interruptTouchesOnlyAgentsThatWork() async throws {
+        let rig = try Rig()
+        // Idle: nothing to interrupt.
+        #expect(await rig.controller.interrupt(space: "phpMyFAQ") == ToggleOutcome(ok: true, message: "no agent works in 'phpMyFAQ'"))
+        // Waiting for a person: an interrupt would cancel the open question.
+        await rig.hc.setStatus("blocked", of: "t1")
+        #expect(await rig.controller.interrupt(space: "phpMyFAQ").ok)
+        // No agent at all, and a space that does not exist.
+        #expect(await rig.controller.interrupt(space: "Voltopia").ok)
+        #expect(await rig.controller.interrupt(space: "nope").problem?.code == "unknown_space")
+        #expect(await rig.hc.actions.isEmpty)
+    }
+
+    @Test func saysWhenAnAgentKeepsWorkingAfterTheInterrupt() async throws {
+        let rig = try Rig()
+        await rig.hc.setStatus("working", of: "t1")
+        await rig.hc.setNeverEnding(["t1"])
+        let outcome = await rig.controller.interrupt(space: "phpMyFAQ")
+        #expect(outcome.ok == false)
+        #expect(outcome.message == "not every agent in 'phpMyFAQ' was interrupted: t1: t1 is still working after the interrupt")
+        #expect(outcome.text(.de) == "Nicht alle Agenten unterbrochen. t1: Der Agent arbeitet nach dem Unterbrechen weiter.")
+        #expect(outcome.text(.en) == "Not every agent was interrupted. t1: The agent kept working after the interrupt.")
+        #expect(await rig.hc.actions == [.interrupt("t1"), .wait("t1")])
+    }
+
     @Test func anInvalidConfigurationTogglesNothing() async throws {
         let hc = try FakeHcClient(listOutput: listFixture)
         let controller = SpaceController(hc: hc, hooks: FakeHookRunner(), config: {

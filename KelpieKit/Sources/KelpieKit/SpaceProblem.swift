@@ -15,6 +15,10 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
         case stillWorking = "still_working"
         /// Some agents of the space could not be stopped; `parts` says which and why.
         case partial
+        /// An agent kept working after an interrupt that was meant to leave it running.
+        case notInterrupted = "not_interrupted"
+        /// Some working agents could not be interrupted; `parts` says which and why.
+        case partialInterrupt = "partial_interrupt"
         case hcBlocked = "hc_blocked"
         case hcNotFound = "hc_not_found"
         case hcFailed = "hc_failed"
@@ -83,12 +87,19 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
                 "Der Agent arbeitet nach dem Unterbrechen weiter und wurde nicht beendet.",
                 "The agent kept working after the interrupt and was not stopped."
             )
-        case .partial:
+        case .notInterrupted:
+            return l.pick(
+                "Der Agent arbeitet nach dem Unterbrechen weiter.",
+                "The agent kept working after the interrupt."
+            )
+        case .partial, .partialInterrupt:
             let reasons = (parts ?? []).map { part in
                 (part.terminal.map { "\($0): " } ?? "") + part.text(l)
             }
-            return ([l.pick("Nicht vollständig beendet.", "Not stopped completely.")] + reasons)
-                .joined(separator: " ")
+            let summary = code == Code.partial.rawValue
+                ? l.pick("Nicht vollständig beendet.", "Not stopped completely.")
+                : l.pick("Nicht alle Agenten unterbrochen.", "Not every agent was interrupted.")
+            return ([summary] + reasons).joined(separator: " ")
         case .hcBlocked:
             return l.pick(
                 "Der Agent ist blockiert und nimmt keine Eingabe an.",

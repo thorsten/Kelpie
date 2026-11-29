@@ -111,6 +111,21 @@ final class Deck {
         deck.listener.stop()
     }
 
+    @Test func anInterruptFromTheIPadLeavesTheAgentRunning() async throws {
+        let deck = try await Deck()
+        deck.link.start()
+        await eventually("connected") { deck.pad.isConnected && deck.link.state == .connected(peer: "iPad mini") }
+        await eventually("the Mac said what it can") { deck.pad.macCanInterrupt }
+        let busy = try #require(deck.pad.spaces.first { $0.space == "Busy" })
+
+        deck.pad.interrupt(busy)
+        await eventually("interrupted") { deck.state("Busy") == .idle && deck.pad.pending.isEmpty }
+        #expect(await deck.hc.actions == [.interrupt("t3"), .wait("t3")])
+        #expect(deck.pad.banner == nil)
+        deck.link.stop()
+        deck.listener.stop()
+    }
+
     @Test func statusFollowsChangesOnTheMac() async throws {
         let deck = try await Deck()
         deck.link.start()

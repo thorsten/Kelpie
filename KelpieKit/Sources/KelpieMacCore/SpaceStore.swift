@@ -158,6 +158,15 @@ public final class SpaceStore {
         return result
     }
 
+    /// Interrupts the working agents of a space and leaves them running.
+    public func interrupt(_ space: String) async -> ToggleOutcome {
+        toggling.insert(space)
+        let outcome = await controller.interrupt(space: space)
+        toggling.remove(space)
+        await refresh()
+        return outcome
+    }
+
     /// Stops a space without ever starting it (see `SpaceController.stop`).
     public func stop(_ space: String, interrupting: Set<SpaceState>) async -> ToggleOutcome {
         toggling.insert(space)

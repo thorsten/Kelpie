@@ -47,6 +47,9 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
     case stillWorking(terminal: String, status: String?)
     /// One problem per agent that could not be stopped, each with its `terminal`.
     case partial(space: String, problems: [SpaceProblem])
+    /// After an interrupt that was meant to leave the agent running.
+    case notInterrupted(terminal: String, status: String?)
+    case notAllInterrupted(space: String, problems: [SpaceProblem])
 
     public var errorDescription: String? {
         switch self {
@@ -59,6 +62,11 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
             "\(terminal) is still \(status ?? "working") after the interrupt; '/exit' was not sent"
         case let .partial(space, problems):
             "'\(space)' was not stopped completely: "
+                + problems.map { "\($0.terminal ?? "?"): \($0.message)" }.joined(separator: "; ")
+        case let .notInterrupted(terminal, status):
+            "\(terminal) is still \(status ?? "working") after the interrupt"
+        case let .notAllInterrupted(space, problems):
+            "not every agent in '\(space)' was interrupted: "
                 + problems.map { "\($0.terminal ?? "?"): \($0.message)" }.joined(separator: "; ")
         }
     }
@@ -133,6 +141,46 @@ public actor SpaceController {
     /// be interrupted for it; in any other state that needs it, the stop is refused.
     public func stop(space name: String, interrupting: Set<SpaceState>) async -> ToggleOutcome {
         await change(name, interrupting: interrupting, mayStart: false)
+    }
+
+    /// Interrupts the agents of the space that work, and leaves them running: no
+    /// `/exit`, no hook. An agent that is idle is not touched, and neither is one that
+    /// waits for a person, whose open question an interrupt would cancel.
+    public func interrupt(space name: String) async -> ToggleOutcome {
+        guard inProgress.insert(name).inserted else {
+            return ToggleOutcome(failure: SpaceError.inProgress(name))
+        }
+        defer { inProgress.remove(name) }
+        do {
+            let space = try await space(named: name)
+            let working = space.agents.filter { !$0.isIdle && !$0.needsPerson }
+            guard !working.isEmpty else {
+                return ToggleOutcome(ok: true, message: "no agent works in '\(name)'")
+            }
+            var problems: [SpaceProblem] = []
+            for agent in working {
+                do {
+                    _ = try await hc.interrupt(agent.address)
+                    let wait = try await hc.wait(agent.address)
+                    guard wait.ended else {
+                        throw SpaceError.notInterrupted(terminal: agent.address, status: wait.status)
+                    }
+                } catch {
+                    var problem = SpaceProblem(error)
+                        ?? SpaceProblem(.hcFailed, message: error.localizedDescription, detail: error.localizedDescription)
+                    problem.terminal = agent.address
+                    problems.append(problem)
+                }
+            }
+            guard problems.isEmpty else {
+                throw SpaceError.notAllInterrupted(space: name, problems: problems)
+            }
+            return ToggleOutcome(
+                ok: true, message: "interrupted \(working.map(\.address).joined(separator: ", "))"
+            )
+        } catch {
+            return ToggleOutcome(failure: error)
+        }
     }
 
     private func change(

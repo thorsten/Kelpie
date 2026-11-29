@@ -133,6 +133,35 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(force)
     }
 
+    @Test func interruptIsOnlyAskedOfAMacThatCan() async {
+        // A Mac app before 0.4.5: its hello names no abilities.
+        await connect()
+        #expect(model.macCanInterrupt == false)
+        model.interrupt(model.spaces[2])
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(model.pending.isEmpty)
+        #expect(mac.heard.count == 1)
+
+        mac.say(.hello(version: DeckProtocol.version, host: "Mac mini", can: [DeckProtocol.canInterrupt]))
+        await eventually("can interrupt") { model.macCanInterrupt }
+        model.interrupt(model.spaces[2])
+        #expect(model.pending["C"]?.stateAtTap == .busy)
+        await eventually("interrupt sent") { mac.heard.count == 3 }
+        guard case let .interrupt(_, name) = mac.heard[2] else {
+            Issue.record("expected an interrupt")
+            return
+        }
+        #expect(name == "C")
+        // The agent stopped working and stays: the "…" ends with the new state.
+        mac.say(.status(spaces: [space("A", .off), space("B", .idle), space("C", .idle)]))
+        await eventually("state changed") { model.pending.isEmpty }
+
+        // A new connection starts without the ability until the Mac says so again.
+        let second = FakeMac()
+        model.accept(second)
+        #expect(model.macCanInterrupt == false)
+    }
+
     @Test func aToggleWithoutAnyEffectTimesOut() async {
         await connect()
         model.toggle(model.spaces[0])

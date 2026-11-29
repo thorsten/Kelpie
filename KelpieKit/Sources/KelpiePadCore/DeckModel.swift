@@ -30,6 +30,9 @@ public final class DeckModel {
 
     public var activeCount: Int { spaces.filter { $0.state != .off }.count }
     public var canToggle: Bool { isConnected && mismatchedVersion == nil }
+    /// Whether the connected Mac can interrupt an agent without stopping it (its
+    /// `hello` says so; a Mac app before 0.4.5 cannot).
+    public private(set) var macCanInterrupt = false
 
     @ObservationIgnored private let deviceName: String
     @ObservationIgnored private let rememberLanguage: @MainActor (Language) -> Void
@@ -82,6 +85,7 @@ public final class DeckModel {
         lastStatus = nil
         mismatchedVersion = nil
         hasStatusOnThisConnection = false
+        macCanInterrupt = false
         startWatchdog()
         readTask = Task { [weak self] in
             var framer = LineFramer()
@@ -112,7 +116,8 @@ public final class DeckModel {
     private func handle(_ message: DeckMessage, connectionID id: Int) {
         guard id == connectionID else { return }
         switch message {
-        case let .hello(version, host, wanted):
+        case let .hello(version, host, wanted, can):
+            macCanInterrupt = can.contains(DeckProtocol.canInterrupt)
             if let wanted, wanted != language {
                 language = wanted
                 rememberLanguage(wanted)
@@ -148,8 +153,8 @@ public final class DeckModel {
             pending[space] = nil
             // In the user's language when the Mac said what kind of problem it is.
             banner = "\(space): \(problem?.text(language) ?? text)"
-        case .toggle:
-            // Only the iPad sends this.
+        case .toggle, .interrupt:
+            // Only the iPad sends these.
             break
         }
     }
@@ -157,6 +162,15 @@ public final class DeckModel {
     private func send(_ message: DeckMessage) {
         guard let connection else { return }
         Task { try? await connection.send(DeckCodec.encode(message)) }
+    }
+
+    /// The second choice for a working space: interrupt its agents, which stay. The
+    /// "…" ends like a toggle's, when the state changes.
+    public func interrupt(_ space: SpaceStatus) {
+        guard canToggle, macCanInterrupt, pending[space.space] == nil else { return }
+        let id = UUID().uuidString
+        pending[space.space] = Pending(id: id, stateAtTap: space.state, deadline: .now + toggleTimeout)
+        send(.interrupt(id: id, space: space.space))
     }
 
     /// For how many seconds the space has been in its state at `date` (a time of this

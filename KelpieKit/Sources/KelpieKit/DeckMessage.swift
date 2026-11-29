@@ -10,6 +10,9 @@ public enum DeckProtocol {
     public static let heartbeatInterval: Duration = .seconds(2)
     /// The iPad counts as disconnected after this long without `status`.
     public static let statusTimeout: Duration = .seconds(6)
+    /// What the Mac may say it can do, in `can` of its `hello`: interrupt a working
+    /// agent without stopping it.
+    public static let canInterrupt = "interrupt"
     /// How long a button waits for its toggle to show an effect.
     public static let toggleTimeout: Duration = .seconds(30)
 }
@@ -117,7 +120,8 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
 public enum DeckMessage: Sendable, Equatable {
     // Mac → iPad
     /// `language` is set by the Mac only: the language the iPad should show.
-    case hello(version: Int, host: String, language: Language? = nil)
+    /// `can` too: what it understands beyond the plain protocol (see `DeckProtocol`).
+    case hello(version: Int, host: String, language: Language? = nil, can: [String] = [])
     /// `now` is the Mac's clock when it sent the message, in seconds since 1970. The
     /// iPad measures every `since` against it, so its own clock does not matter.
     case status(spaces: [SpaceStatus], now: Int? = nil)
@@ -126,6 +130,9 @@ public enum DeckMessage: Sendable, Equatable {
     case result(id: String, ok: Bool, message: String, problem: SpaceProblem? = nil)
     // iPad → Mac
     case toggle(id: String, space: String, force: Bool)
+    /// Interrupt the working agents of the space; they stay. Sent only to a Mac whose
+    /// `hello` said it can.
+    case interrupt(id: String, space: String)
 }
 
 public enum DeckCodecError: Error, Equatable, Sendable {
@@ -146,6 +153,8 @@ public enum DeckCodec {
         var host: String
         /// Optional, and a plain string so an unknown language is ignored, not an error.
         var lang: String?
+        /// Optional: an older app sends none and ignores it.
+        var can: [String]?
     }
 
     private struct Status: Codable {
@@ -169,6 +178,12 @@ public enum DeckCodec {
         var force: Bool?
     }
 
+    private struct Interrupt: Codable {
+        var type = "interrupt"
+        var id: String
+        var space: String
+    }
+
     /// One line including the trailing newline.
     public static func encode(_ message: DeckMessage) -> Data {
         let encoder = JSONEncoder()
@@ -176,14 +191,18 @@ public enum DeckCodec {
         let body: Data
         do {
             switch message {
-            case let .hello(version, host, language):
-                body = try encoder.encode(Hello(v: version, host: host, lang: language?.rawValue))
+            case let .hello(version, host, language, can):
+                body = try encoder.encode(Hello(
+                    v: version, host: host, lang: language?.rawValue, can: can.isEmpty ? nil : can
+                ))
             case let .status(spaces, now):
                 body = try encoder.encode(Status(spaces: spaces, now: now))
             case let .result(id, ok, text, problem):
                 body = try encoder.encode(Result(id: id, ok: ok, message: text, problem: problem))
             case let .toggle(id, space, force):
                 body = try encoder.encode(Toggle(id: id, space: space, force: force))
+            case let .interrupt(id, space):
+                body = try encoder.encode(Interrupt(id: id, space: space))
             }
         } catch {
             // Only strings, integers and booleans are encoded; this cannot fail.
@@ -201,7 +220,7 @@ public enum DeckCodec {
                 let hello = try decoder.decode(Hello.self, from: line)
                 return .hello(
                     version: hello.v, host: hello.host,
-                    language: hello.lang.flatMap(Language.init(rawValue:))
+                    language: hello.lang.flatMap(Language.init(rawValue:)), can: hello.can ?? []
                 )
             case "status":
                 let status = try decoder.decode(Status.self, from: line)
@@ -214,6 +233,9 @@ public enum DeckCodec {
             case "toggle":
                 let toggle = try decoder.decode(Toggle.self, from: line)
                 return .toggle(id: toggle.id, space: toggle.space, force: toggle.force ?? false)
+            case "interrupt":
+                let interrupt = try decoder.decode(Interrupt.self, from: line)
+                return .interrupt(id: interrupt.id, space: interrupt.space)
             default:
                 return nil
             }

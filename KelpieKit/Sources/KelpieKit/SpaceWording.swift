@@ -44,7 +44,10 @@ extension SpaceStatus {
     }
 
     /// Title and text of the question asked before a space in this state is stopped.
-    public func stopQuestion(_ language: Language) -> (title: String, text: String) {
+    /// With `canInterrupt` the text of a working space also explains the second choice.
+    public func stopQuestion(
+        _ language: Language, canInterrupt: Bool = false
+    ) -> (title: String, text: String) {
         let interrupted = language.pick(
             "Der Agent wird unterbrochen und dann beendet.",
             "The agent will be interrupted and then stopped."
@@ -61,7 +64,14 @@ extension SpaceStatus {
                 )
             )
         }
-        return (language.pick("\(space) arbeitet noch.", "\(space) is still working."), interrupted)
+        let both = language.pick(
+            "Beenden unterbricht den Agenten und beendet ihn. Nur unterbrechen hält an, was er gerade tut; der Agent bleibt und wartet auf deine nächste Eingabe.",
+            "Stopping interrupts the agent and ends it. Interrupt only halts what it is doing; the agent stays and waits for your next input."
+        )
+        return (
+            language.pick("\(space) arbeitet noch.", "\(space) is still working."),
+            canInterrupt ? both : interrupted
+        )
     }
 }
 
@@ -90,6 +100,10 @@ public enum Wording {
 
     public static func stopAnyway(_ language: Language) -> String {
         language.pick("Trotzdem beenden", "Stop anyway")
+    }
+
+    public static func interruptOnly(_ language: Language) -> String {
+        language.pick("Nur unterbrechen", "Interrupt only")
     }
 
     public static func cancel(_ language: Language) -> String {

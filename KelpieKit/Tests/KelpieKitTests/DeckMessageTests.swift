@@ -42,6 +42,19 @@ import Testing
         #expect(try DeckCodec.decode(DeckCodec.encode(.status(spaces: spaces)).dropLast()) == .status(spaces: spaces))
     }
 
+    @Test func theMacSaysWhatItCanAndTheIPadMayAskForAnInterrupt() throws {
+        let hello = DeckMessage.hello(version: 2, host: "Mac mini", language: .de, can: ["interrupt"])
+        let line = DeckCodec.encode(hello)
+        #expect(String(decoding: line, as: UTF8.self) == #"{"can":["interrupt"],"host":"Mac mini","lang":"de","type":"hello","v":2}"# + "\n")
+        #expect(try DeckCodec.decode(line.dropLast()) == hello)
+        // An app before 0.4.5 says nothing, and nothing is assumed.
+        #expect(try DeckCodec.decode(Data(#"{"type":"hello","v":2,"host":"m"}"#.utf8)) == .hello(version: 2, host: "m", can: []))
+
+        let interrupt = DeckMessage.interrupt(id: "x", space: "phpMyFAQ")
+        #expect(String(decoding: DeckCodec.encode(interrupt), as: UTF8.self) == #"{"id":"x","space":"phpMyFAQ","type":"interrupt"}"# + "\n")
+        #expect(try DeckCodec.decode(DeckCodec.encode(interrupt).dropLast()) == interrupt)
+    }
+
     @Test func aResultMaySayWhatKindOfProblemItIs() throws {
         let part = SpaceProblem(.hcBlocked, message: "hc send failed (blocked): t1 is blocked", terminal: "t1", detail: "t1 is blocked")
         let problem = SpaceProblem(.partial, message: "'A' was not stopped completely", parts: [part])

@@ -168,7 +168,7 @@ values are ignored.
 Mac → iPad:
 
 ```json
-{"type":"hello","v":2,"host":"Mac mini"}
+{"type":"hello","v":2,"host":"Mac mini","can":["interrupt"]}
 {"type":"status","now":1795963500,"spaces":[{"space":"phpMyFAQ","state":"busy",
   "terminals":3,"since":1795962780,
   "agents":[{"address":"t1","agent":"claude-code","status":"working",
@@ -185,6 +185,7 @@ iPad → Mac:
 ```json
 {"type":"hello","v":2,"host":"iPad mini"}
 {"type":"toggle","id":"<uuid>","space":"phpMyFAQ","force":false}
+{"type":"interrupt","id":"<uuid>","space":"phpMyFAQ"}
 ```
 
 The iPad answers the Mac's `hello` with its own; otherwise the Mac could not know the
@@ -220,6 +221,14 @@ Rules:
 - If `v` does not match, both sides show a version mismatch notice and toggle nothing:
   the iPad sends no `toggle`, and the Mac answers any `toggle` with `ok:false`. The Mac
   also rejects a `toggle` that arrives before the iPad's `hello`.
+- The Mac's `hello` may carry `can`, a list of what it understands beyond the plain
+  protocol. The only word so far is `interrupt`. The field is optional and came with
+  0.4.5 without a new protocol version.
+- `interrupt` asks the Mac to interrupt the working agents of a space and leave them
+  running (see 5.3). It is answered with a `result` like a `toggle`, and rejected under
+  the same conditions when `v` does not match or the iPad has not said hello. The iPad
+  sends it only to a Mac whose `hello` named `interrupt` in `can`; an older Mac app
+  would ignore the unknown type and never answer.
 - A `result` with `ok:true` does not end the button's "…"; only the changed state in a
   later `status` does.
 - The `message` of a `result` is always English, as are the error texts of `hc`. A
@@ -282,6 +291,14 @@ shell and with it the tab in the space.
 
 A toggle is `up` when no agent runs in the space, else `down`. A second toggle for a
 space while one is under way is rejected.
+
+**Interrupt only.** A space can also be interrupted without being stopped: for every
+agent that works (its status is neither `idle` nor `done`, and not `blocked` or
+`error`), `hc interrupt <t>`, then `hc wait <t>`. No `/exit` is sent and no hook runs;
+the agent stays and waits at its prompt. An agent that waits for a person is not
+touched, because the interrupt would cancel its open question. If a wait comes back with
+`ended: false`, the agent is reported as still working. A space without a working agent
+is left as it is and counts as done.
 
 Besides the toggle there is a plain stop, used by the buttons of the notifications
 (see 5.6): it is `down` when an agent runs and nothing otherwise, and it is told in
@@ -364,6 +381,7 @@ settings; a device on the cable comes first.
   "<marker> <name> – <state>: <text>", the text cut to 60 characters. The marker is a
   colored character (⚪️ off, 🟢 idle, 🟠 busy, 🔴 blocked); images in menu items did
   not appear on screen. A click toggles, with a confirmation on `busy` and `blocked`.
+  On `busy` the confirmation has a second choice, "Nur unterbrechen" (see 5.3).
   Problems (no `hc`, failing `hc ls`, invalid `spaces.json`) are shown above the list.
   A failed hook leaves a note above the list, "⚠️ <space>: Hook fehlgeschlagen (<time>)",
   whoever asked for the toggle (the menu, the iPad, a notification). Its submenu shows
@@ -464,6 +482,9 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   the `result` carries a `problem` the app knows, else as the English `message`).
   Timeout 30 s.
 - A tap on `busy` or `blocked` asks for confirmation and only then sends `force:true`.
+  On `busy` the confirmation has a second choice, "Nur unterbrechen" ("Interrupt
+  only"), which sends `interrupt` instead; the button shows "…" until the state changes,
+  as after a toggle. The choice is there only when the Mac's `hello` said it can.
 - A button pulses with a white border for 6 s when its space becomes `blocked` or goes
   from `busy` to `idle`. Changes that happened while disconnected do not count: the
   first `status` of a connection triggers nothing. Can be turned off in the menu. The
@@ -497,6 +518,8 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   `/exit` is passed to `hc send`, and only hooks from `spaces.json` on the Mac are run.
 - Kelpie cannot end a program or remove a terminal: `HcClient` has no such call.
 - Kelpie never forces a send into a blocked program.
+- An `interrupt` from the iPad carries only the name of a space, like a `toggle`, and
+  presses the stop key of agents that work; it types nothing.
 - Messages over 64 KB and invalid JSON close the connection.
 - What crosses the cable: space names, states and since when, terminal addresses, agent
   names, and the agents' short texts and progress. No terminal contents. Of a failed
@@ -513,12 +536,13 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   and framing (split and concatenated lines, oversized message, invalid JSON),
   `spaces.json` (defaults, overrides, `agent: none`, `hidden`, missing file), ordering,
   the changes worth a notification, the wording in both languages, the language in
-  `hello`, `since` and `now`, the wording of a time span, `problem` in a `result` and
+  `hello`, `can` in `hello` and the `interrupt` message, `since` and `now`, the wording of a time span, `problem` in a `result` and
   the words for every kind of problem in both languages.
 - `KelpieMacCoreTests`: the space logic against `FakeHcClient` (`up` picks the lowest
   free shell at its prompt and sends exactly the agent command; `down` on `idle` sends
   only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and
-  `blocked` without `force` are rejected; a stop never starts an agent and interrupts
+  `blocked` without `force` are rejected; an interrupt sends no `/exit`, runs no hook
+  and leaves idle and blocked agents alone; a stop never starts an agent and interrupts
   only in the states it was allowed for; no path can call `kill` or `rm`), which
   problem each error becomes, hooks, the lines kept of a failed hook and how long the
   note stays,
@@ -526,13 +550,15 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   `status_ms` and from the Mac's own stamps), and
   the usbmux client against a fake usbmuxd on a temporary socket.
 - `KelpiePadCoreTests`: `DeckModel` against an in-memory connection (pending toggles,
-  both deadlines, version mismatch, replaced connection, invalid input, a known and an
+  both deadlines, version mismatch, replaced connection, an interrupt only for a Mac
+  that can, invalid input, a known and an
   unknown problem in the banner, flashing, the
   time in a state with a clock that differs from the Mac's, what is reported for the
   tone, the tone as a WAV file).
 - `KelpieIntegrationTests`: the Mac core and the iPad core connected over TCP on
   `127.0.0.1` with a fake `hc`: a toggle from the iPad to `hc` and the status back,
-  `force`, disconnect detection and reconnecting.
+  `force`, an interrupt that leaves the agent running, disconnect detection and
+  reconnecting.
 
 Build:
 

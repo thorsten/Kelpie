@@ -18,6 +18,10 @@ extension SpaceProblem {
                 self.init(.stillWorking, message: message, terminal: terminal)
             case let .partial(_, problems):
                 self.init(.partial, message: message, parts: problems)
+            case let .notInterrupted(terminal, _):
+                self.init(.notInterrupted, message: message, terminal: terminal)
+            case let .notAllInterrupted(_, problems):
+                self.init(.partialInterrupt, message: message, parts: problems)
             }
         case let error as HcError:
             switch error {

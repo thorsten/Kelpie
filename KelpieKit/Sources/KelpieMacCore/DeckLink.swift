@@ -73,7 +73,10 @@ public final class DeckLink {
     }
 
     private var hello: DeckMessage {
-        .hello(version: DeckProtocol.version, host: hostName, language: language())
+        .hello(
+            version: DeckProtocol.version, host: hostName, language: language(),
+            can: [DeckProtocol.canInterrupt]
+        )
     }
 
     /// Tells a connected iPad the language again, after it was changed in the settings.
@@ -130,29 +133,40 @@ public final class DeckLink {
 
     private func handle(_ message: DeckMessage, on connection: any DeckConnection) {
         switch message {
-        case let .hello(version, host, _):
+        case let .hello(version, host, _, _):
             state = version == DeckProtocol.version ? .connected(peer: host) : .versionMismatch(theirs: version)
         case let .toggle(id, space, force):
-            Task { [store] in
-                let outcome: ToggleOutcome
-                switch self.state {
-                case .connected(peer: .some):
-                    outcome = await store.toggle(space, force: force)
-                case let .versionMismatch(theirs):
-                    outcome = ToggleOutcome(SpaceProblem(
-                        .versionMismatch,
-                        message: "protocol version mismatch: Mac \(DeckProtocol.version), iPad \(theirs)"
-                    ))
-                default:
-                    outcome = ToggleOutcome(SpaceProblem(.noHello, message: "the iPad has not said hello yet"))
-                }
-                try? await connection.send(DeckCodec.encode(.result(
-                    id: id, ok: outcome.ok, message: outcome.message, problem: outcome.problem
-                )))
-            }
+            answer(id, on: connection) { [store] in await store.toggle(space, force: force) }
+        case let .interrupt(id, space):
+            answer(id, on: connection) { [store] in await store.interrupt(space) }
         case .status, .result:
             // Only the Mac sends these.
             break
+        }
+    }
+
+    /// Does what the iPad asked for, if the two have said hello in the same protocol
+    /// version, and sends the `result`.
+    private func answer(
+        _ id: String, on connection: any DeckConnection,
+        with action: @escaping @MainActor () async -> ToggleOutcome
+    ) {
+        Task {
+            let outcome: ToggleOutcome
+            switch self.state {
+            case .connected(peer: .some):
+                outcome = await action()
+            case let .versionMismatch(theirs):
+                outcome = ToggleOutcome(SpaceProblem(
+                    .versionMismatch,
+                    message: "protocol version mismatch: Mac \(DeckProtocol.version), iPad \(theirs)"
+                ))
+            default:
+                outcome = ToggleOutcome(SpaceProblem(.noHello, message: "the iPad has not said hello yet"))
+            }
+            try? await connection.send(DeckCodec.encode(.result(
+                id: id, ok: outcome.ok, message: outcome.message, problem: outcome.problem
+            )))
         }
     }
 }

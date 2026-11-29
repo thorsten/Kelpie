@@ -55,14 +55,18 @@ struct DeckView: View {
         }
         .background(Color(white: 0.07).ignoresSafeArea())
         .alert(
-            confirming?.stopQuestion(l).title ?? "",
+            confirming?.stopQuestion(l, canInterrupt: deck.macCanInterrupt).title ?? "",
             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
             presenting: confirming
         ) { space in
             Button(Wording.stopAnyway(l), role: .destructive) { deck.toggle(space, force: true) }
+            // Only for a working agent: one that waits for you would lose its question.
+            if space.state == .busy, deck.macCanInterrupt {
+                Button(Wording.interruptOnly(l)) { deck.interrupt(space) }
+            }
             Button(Wording.cancel(l), role: .cancel) {}
         } message: { space in
-            Text(space.stopQuestion(l).text)
+            Text(space.stopQuestion(l, canInterrupt: deck.macCanInterrupt).text)
         }
         .onChange(of: deck.isConnected, initial: true) { applyIdleTimer() }
         .onChange(of: keepAwake) { applyIdleTimer() }

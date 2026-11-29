@@ -166,15 +166,25 @@ final class AppModel {
         var force = false
         let language = AppLanguage.current
         if space.state.needsForce {
-            let question = space.stopQuestion(language)
+            let question = space.stopQuestion(language, canInterrupt: true)
             let alert = NSAlert()
             alert.messageText = question.title
             alert.informativeText = [space.hint(language), question.text].compactMap { $0 }.joined(separator: "\n\n")
             alert.addButton(withTitle: Wording.stopAnyway(language))
+            // Only for a working agent: one that waits for you would lose its question.
+            let canInterrupt = space.state == .busy
+            if canInterrupt { alert.addButton(withTitle: Wording.interruptOnly(language)) }
             alert.addButton(withTitle: Wording.cancel(language))
             NSApp.activate(ignoringOtherApps: true)
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-            force = true
+            switch alert.runModal() {
+            case .alertFirstButtonReturn:
+                force = true
+            case .alertSecondButtonReturn where canInterrupt:
+                interrupt(space, language)
+                return
+            default:
+                return
+            }
         }
         Task {
             let outcome = await store.toggle(space.space, force: force)
@@ -183,6 +193,22 @@ final class AppModel {
                 alert.alertStyle = .warning
                 alert.messageText = language.pick(
                     "\(space.space) wurde nicht geschaltet.", "\(space.space) was not toggled."
+                )
+                alert.informativeText = outcome.text(language)
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+        }
+    }
+
+    private func interrupt(_ space: SpaceStatus, _ language: Language) {
+        Task {
+            let outcome = await store.interrupt(space.space)
+            if !outcome.ok {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = language.pick(
+                    "\(space.space) wurde nicht unterbrochen.", "\(space.space) was not interrupted."
                 )
                 alert.informativeText = outcome.text(language)
                 NSApp.activate(ignoringOtherApps: true)
