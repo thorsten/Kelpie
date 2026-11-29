@@ -283,6 +283,10 @@ shell and with it the tab in the space.
 A toggle is `up` when no agent runs in the space, else `down`. A second toggle for a
 space while one is under way is rejected.
 
+Besides the toggle there is a plain stop, used by the buttons of the notifications
+(see 5.6): it is `down` when an agent runs and nothing otherwise, and it is told in
+which states it may interrupt.
+
 ### 5.4 Configuration
 
 File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
@@ -375,6 +379,15 @@ settings; a device on the cable comes first.
   change between two consecutive lists counts;
   the first list after a start reports nothing. One notification per space, a newer one
   replaces the older. macOS asks for permission when a switch is on.
+- Each of the two notifications has a button that stops the space: "Agent beenden" under
+  "needs you", "Beenden" under "finished". The button stops and never starts: if no
+  agent runs any more, nothing happens. It may be pressed long after the notification
+  appeared, so it interrupts an agent only in the case it was shown for: the button
+  under "needs you" stops a space that is still `blocked` without asking again, since
+  pressing it is the confirmation. A space that is `busy` by then is left alone, and so
+  is a space that is `busy` or `blocked` when the button under "finished" is pressed. A
+  stop that is refused or fails is reported in a further notification, in the chosen
+  language (see section 4). A click on the notification itself does nothing.
 - Settings, tab "Spaces": a form for `spaces.json` (see 5.4). The list shows "Vorgabe für
   alle" (the entry `defaults`), every space of the current `hc ls`, and under "Nicht
   aktiv" the entries whose space is not in `hc ls` right now. Per entry: the agent
@@ -496,7 +509,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
 - `KelpieMacCoreTests`: the space logic against `FakeHcClient` (`up` picks the lowest
   free shell at its prompt and sends exactly the agent command; `down` on `idle` sends
   only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and
-  `blocked` without `force` are rejected; no path can call `kill` or `rm`), which
+  `blocked` without `force` are rejected; a stop never starts an agent and interrupts
+  only in the states it was allowed for; no path can call `kill` or `rm`), which
   problem each error becomes, hooks,
   writing `spaces.json`, the event line parser, since when a space has its state (from
   `status_ms` and from the Mac's own stamps), and

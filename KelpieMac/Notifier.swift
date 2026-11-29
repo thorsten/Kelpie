@@ -24,6 +24,16 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
         return errorText
     }
+    /// The two kinds of notification, each with its button to stop the space.
+    private enum Category {
+        static let needsYou = "needsYou"
+        static let finished = "finished"
+        static let stopAction = "stop"
+        /// Key in `userInfo` for the name of the space.
+        static let space = "space"
+    }
+
+    @ObservationIgnored private weak var store: SpaceStore?
     @ObservationIgnored private var previous: [SpaceStatus] = []
     /// spaces.json, for the spaces that decide about "finished" themselves.
     @ObservationIgnored private var config: () -> SpacesConfig = { SpacesConfig() }
@@ -40,7 +50,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     func watch(_ store: SpaceStore, config: @escaping () -> SpacesConfig) {
         self.config = config
+        self.store = store
         UNUserNotificationCenter.current().delegate = self
+        languageChanged()
         store.observe { [weak self] spaces in self?.spacesChanged(spaces) }
         settingsChanged()
     }
@@ -64,6 +76,37 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// Registers the buttons under the notifications, in the chosen language.
+    func languageChanged() {
+        let l = AppLanguage.current
+        func category(_ identifier: String, _ title: String) -> UNNotificationCategory {
+            let stop = UNNotificationAction(identifier: Category.stopAction, title: title, options: [.destructive])
+            return UNNotificationCategory(identifier: identifier, actions: [stop], intentIdentifiers: [])
+        }
+        UNUserNotificationCenter.current().setNotificationCategories([
+            category(Category.needsYou, l.pick("Agent beenden", "Stop agent")),
+            category(Category.finished, l.pick("Beenden", "Stop")),
+        ])
+    }
+
+    /// The button under a notification was pressed. It stops the space and never starts
+    /// it. An agent is interrupted for it only where the notification was about one
+    /// that waits for you and it still does; an agent that works again is left alone.
+    private func stop(_ space: String, category: String) {
+        guard let store else { return }
+        Task {
+            let outcome = await store.stop(space, interrupting: category == Category.needsYou ? [.blocked] : [])
+            guard !outcome.ok else { return }
+            let l = AppLanguage.current
+            let content = UNMutableNotificationContent()
+            content.title = l.pick("\(space) wurde nicht beendet", "\(space) was not stopped")
+            content.body = outcome.text(l)
+            content.sound = .default
+            let request = UNNotificationRequest(identifier: "space." + space, content: content, trigger: nil)
+            try? await UNUserNotificationCenter.current().add(request)
+        }
+    }
+
     private func spacesChanged(_ spaces: [SpaceStatus]) {
         let events = SpaceEvent.events(from: previous, to: spaces)
         previous = spaces
@@ -78,6 +121,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             content.title = notice.title
             content.body = notice.text
             content.sound = .default
+            content.categoryIdentifier = event.kind == .needsYou ? Category.needsYou : Category.finished
+            content.userInfo = [Category.space: event.space.space]
             // One notification per space: a newer one replaces the older.
             let request = UNNotificationRequest(identifier: "space." + event.space.space, content: content, trigger: nil)
             UNUserNotificationCenter.current().add(request)
@@ -89,5 +134,16 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .sound]
+    }
+
+    /// A click on the notification itself does nothing; only its button acts.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+    ) async {
+        guard response.actionIdentifier == Category.stopAction,
+              let space = response.notification.request.content.userInfo[Category.space] as? String
+        else { return }
+        let category = response.notification.request.content.categoryIdentifier
+        await MainActor.run { stop(space, category: category) }
     }
 }

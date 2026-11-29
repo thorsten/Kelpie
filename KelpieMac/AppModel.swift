@@ -132,6 +132,7 @@ final class AppModel {
     /// After the language was changed: a connected iPad follows.
     func languageChanged() {
         link.languageChanged()
+        notifier.languageChanged()
     }
 
     func hcPathChanged() {

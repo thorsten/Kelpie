@@ -117,17 +117,36 @@ public actor SpaceController {
     /// `up` if no agent runs in the space, else `down`. Never throws: the outcome
     /// carries the error text for the `result` message.
     public func toggle(space name: String, force: Bool) async -> ToggleOutcome {
+        await change(name, interrupting: force ? [.busy, .blocked] : [], mayStart: true)
+    }
+
+    /// Stops the space's agents and never starts one: a space without an agent is left
+    /// as it is and counts as done. For a button that says "stop" and may be pressed
+    /// long after it was shown. `interrupting` names the states in which an agent may
+    /// be interrupted for it; in any other state that needs it, the stop is refused.
+    public func stop(space name: String, interrupting: Set<SpaceState>) async -> ToggleOutcome {
+        await change(name, interrupting: interrupting, mayStart: false)
+    }
+
+    private func change(
+        _ name: String, interrupting: Set<SpaceState>, mayStart: Bool
+    ) async -> ToggleOutcome {
         guard inProgress.insert(name).inserted else {
             return ToggleOutcome(failure: SpaceError.inProgress(name))
         }
         defer { inProgress.remove(name) }
         do {
             let space = try await space(named: name)
-            if space.state.needsForce && !force {
+            if space.state.needsForce && !interrupting.contains(space.state) {
                 throw space.state == .blocked ? SpaceError.blocked(name) : SpaceError.busy(name)
             }
-            let message = space.agents.isEmpty ? try await up(space) : try await down(space)
-            return ToggleOutcome(ok: true, message: message)
+            if space.agents.isEmpty {
+                guard mayStart else {
+                    return ToggleOutcome(ok: true, message: "no agent runs in '\(name)'")
+                }
+                return ToggleOutcome(ok: true, message: try await up(space))
+            }
+            return ToggleOutcome(ok: true, message: try await down(space))
         } catch {
             return ToggleOutcome(failure: error)
         }

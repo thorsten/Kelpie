@@ -247,6 +247,39 @@ struct Rig {
         #expect(await rig.hc.actions == [.interrupt("t1"), .wait("t1"), .send("t1", "/exit")])
     }
 
+    @Test func stopNeverStartsAnAgent() async throws {
+        let rig = try Rig()
+        // The agent is long gone when the button in the notification is pressed.
+        let outcome = await rig.controller.stop(space: "Voltopia", interrupting: [.blocked])
+        #expect(outcome == ToggleOutcome(ok: true, message: "no agent runs in 'Voltopia'"))
+        #expect(await rig.hc.actions.isEmpty)
+        #expect(await rig.hooks.runs.isEmpty)
+        let unknown = await rig.controller.stop(space: "nope", interrupting: [.blocked])
+        #expect(unknown.problem?.code == "unknown_space")
+    }
+
+    @Test func stopInterruptsOnlyInTheStatesItWasAllowedFor() async throws {
+        let rig = try Rig()
+        // "Stop agent" on a "needs you" notification: fine while it is still blocked.
+        await rig.hc.setStatus("blocked", of: "t1")
+        #expect(await rig.controller.stop(space: "phpMyFAQ", interrupting: []).problem?.code == "blocked")
+        #expect(await rig.hc.actions.isEmpty)
+        let stopped = await rig.controller.stop(space: "phpMyFAQ", interrupting: [.blocked])
+        #expect(stopped.ok)
+        #expect(await rig.hc.actions == [.interrupt("t1"), .wait("t1"), .send("t1", "/exit")])
+
+        // Answered in the meantime and working again: the old button must not end that.
+        await rig.hc.setStatus("working", of: "t2")
+        let refused = await rig.controller.stop(space: "phpMyFAQ-4.1", interrupting: [.blocked])
+        #expect(refused.problem?.code == "busy")
+        #expect(await rig.hc.actions.count == 3)
+
+        // An idle agent needs no interrupt.
+        await rig.hc.setStatus("done", of: "t2")
+        #expect(await rig.controller.stop(space: "phpMyFAQ-4.1", interrupting: []).ok)
+        #expect(await rig.hc.actions.last == .send("t2", "/exit"))
+    }
+
     @Test func anInvalidConfigurationTogglesNothing() async throws {
         let hc = try FakeHcClient(listOutput: listFixture)
         let controller = SpaceController(hc: hc, hooks: FakeHookRunner(), config: {

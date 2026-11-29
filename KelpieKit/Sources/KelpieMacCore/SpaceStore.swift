@@ -155,6 +155,15 @@ public final class SpaceStore {
         return result
     }
 
+    /// Stops a space without ever starting it (see `SpaceController.stop`).
+    public func stop(_ space: String, interrupting: Set<SpaceState>) async -> ToggleOutcome {
+        toggling.insert(space)
+        let outcome = await controller.stop(space: space, interrupting: interrupting)
+        toggling.remove(space)
+        await refresh()
+        return outcome
+    }
+
     public func toggle(_ space: String, force: Bool) async -> ToggleOutcome {
         toggling.insert(space)
         let outcome = await controller.toggle(space: space, force: force)
