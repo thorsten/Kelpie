@@ -51,6 +51,8 @@ import Testing
         }
         #expect(space([agent("idle", "old"), agent("working", "Reading files")]).detail == "Reading files")
         #expect(space([agent("idle", "leftover")]).detail == nil)
+        #expect(space([agent("done", "leftover"), agent("working", "Reading files")]).detail == "Reading files")
+        #expect(space([agent("done", "leftover")]).detail == nil)
         #expect(space([agent("working", nil)]).detail == nil)
         #expect(space([agent("working", "   ")]).detail == nil)
         #expect(space([]).detail == nil)

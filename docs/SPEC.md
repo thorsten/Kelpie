@@ -84,6 +84,8 @@ What follows from it:
   that runs a plain program (`sleep`, `vim`) is still listed as `"zsh"`.
 - `status` exists only for agents. The words are `idle`, `working`, `done`, `blocked`
   and `error`; `hc schema` types it as a free string, so other words are possible.
+  `done` is what Claude Code reports after a finished turn: the agent waits at its
+  prompt. Kelpie treats `done` like `idle` everywhere.
 - When an agent exits, the tab's `status` disappears and `agent` is `"zsh"` again.
 - `hc ls` prints only the status word. The agent's short text (`msg`), the reason it is
   blocked (`kind`) and its `progress` are in `hc get --json`, in `status`. Claude Code
@@ -188,7 +190,8 @@ new protocol version.
 
 Rules:
 
-- `state` is `off` (no agent), `idle` (all agents idle), `busy` (at least one not idle)
+- `state` is `off` (no agent), `idle` (all agents idle, that is, their status is `idle`
+  or `done`), `busy` (at least one not idle)
   or `blocked` (at least one agent has the status `blocked` or `error`, that is, it
   cannot go on without a person; this wins over `busy`).
 - An agent may carry `msg` (its own short text about what it is doing, cut to 200
@@ -241,8 +244,9 @@ Rules:
 
 For every agent terminal of the space:
 
-1. If `status != "idle"`: `hc interrupt <t>`, then `hc wait <t>`. If the wait comes back
-   with `ended: false`, stop with an error for this terminal and do not send `/exit`.
+1. If `status` is neither `idle` nor `done`: `hc interrupt <t>`, then `hc wait <t>`. If
+   the wait comes back with `ended: false`, stop with an error for this terminal and do
+   not send `/exit`.
 2. `hc send <t> "/exit"`, without `--force`. If `hc` refuses, report its error message;
    the space stays as it is.
 

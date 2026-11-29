@@ -6,6 +6,10 @@ public struct HcTerminal: Codable, Sendable, Equatable {
     /// `agent` value of a free shell.
     public static let shellAgent = "zsh"
     public static let idleStatus = "idle"
+    public static let doneStatus = "done"
+    /// Status words of an agent that waits at its prompt: `done` is what Claude Code
+    /// reports after it finished a turn (see docs/findings.md).
+    public static let restingStatuses: Set<String> = [idleStatus, doneStatus]
     public static let blockedStatus = "blocked"
     public static let errorStatus = "error"
     /// Status words that mean the agent cannot go on without a person.
@@ -43,7 +47,8 @@ public struct HcTerminal: Codable, Sendable, Equatable {
     }
 
     public var isAgent: Bool { agent != Self.shellAgent }
-    public var isIdle: Bool { status == Self.idleStatus }
+    /// The agent waits at its prompt and nothing is running: `idle` or `done`.
+    public var isIdle: Bool { status.map(Self.restingStatuses.contains) ?? false }
     /// The agent cannot go on without a person: it waits for a permission, a question
     /// or a login, or it reports an error.
     public var needsPerson: Bool { status.map(Self.needsPersonStatuses.contains) ?? false }

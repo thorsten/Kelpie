@@ -50,7 +50,7 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     /// or error), else the first that is not idle. Nil when all are idle or there is none.
     public var leadingAgent: AgentStatus? {
         agents.first { $0.status.map(HcTerminal.needsPersonStatuses.contains) ?? false }
-            ?? agents.first { $0.status != HcTerminal.idleStatus }
+            ?? agents.first { !($0.status.map(HcTerminal.restingStatuses.contains) ?? false) }
     }
 
     /// What the Mac menu and the iPad show: without the hidden spaces and, if wanted,

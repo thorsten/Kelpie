@@ -130,7 +130,14 @@ struct Rig {
         #expect(message == "sent '/exit' to t1")
     }
 
-    @Test(arguments: ["working", "blocked", "done", "error", "new-word"])
+    @Test func onDoneSendsOnlyExit() async throws {
+        let rig = try Rig()
+        await rig.hc.setStatus("done", of: "t1")
+        _ = try await rig.controller.down(space: "phpMyFAQ")
+        #expect(await rig.hc.actions == [.send("t1", "/exit")])
+    }
+
+    @Test(arguments: ["working", "blocked", "error", "new-word"])
     func onAnyOtherStatusInterruptsWaitsThenExits(status: String) async throws {
         let rig = try Rig()
         await rig.hc.setStatus(status, of: "t1")

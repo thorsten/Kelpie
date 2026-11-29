@@ -3,9 +3,9 @@ import Foundation
 public enum SpaceState: String, Codable, Sendable, Equatable {
     /// No agent runs in the space.
     case off
-    /// Every agent is idle.
+    /// Every agent is idle: its status is `idle` or `done`.
     case idle
-    /// At least one agent is not idle (any status word other than `idle`, or none).
+    /// At least one agent is not idle (any status word other than `idle` and `done`, or none).
     case busy
     /// At least one agent cannot go on without a person: its status is `blocked`
     /// or `error`. Wins over `busy`.

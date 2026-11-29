@@ -31,9 +31,15 @@ and `hc get <t> --json`.
   (`hc --skill`: "Status comes from the program's OSC 7501 reports"; schema `Status.state`:
   "idle, working, done, blocked or error").
 - The schema types the word as a free string, not an enum ("Words are the program's own;
-  nothing is translated"). Other words are therefore possible. SPEC.md already treats
-  every word other than `idle` as `busy`; that stays correct.
+  nothing is translated"). Other words are therefore possible. SPEC.md treats every
+  word other than `idle` and `done` as `busy`.
 - Observed live: `idle` (t1, t2) and `working` (t1j, this session).
+- **`done` observed on 2026-11-29** (`hc ls --json`, run by the user): t1 (phpMyFAQ,
+  turn 142) and t1j (the agent's own session, which had ended its turn and waited for
+  the user) both had `"status":"done"`. So Claude Code reports `done` after a finished
+  turn, while it waits at its prompt. Kelpie counted it as `busy` and showed phpMyFAQ
+  as working; it now counts as `idle`. Not known: what turns `done` back into `idle`
+  (t2 was `idle` in the same listing).
 - Meaning according to the manual:
   - `blocked`: a person is needed (permission, question or auth). **`hc send` refuses a
     blocked program** (exit code 9, error kind `blocked`) unless `--force`, and the manual

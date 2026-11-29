@@ -105,7 +105,14 @@ import Testing
         #expect(Space.state(ofAgents: [agent("working"), agent("error")]) == .blocked)
     }
 
-    @Test(arguments: ["working", "done", "something-new", ""])
+    /// Claude Code reports `done` after a finished turn; the agent waits at its prompt.
+    @Test func doneCountsAsIdle() {
+        #expect(Space.state(ofAgents: [agent("done")]) == .idle)
+        #expect(Space.state(ofAgents: [agent("idle"), agent("done")]) == .idle)
+        #expect(Space.state(ofAgents: [agent("done"), agent("working")]) == .busy)
+    }
+
+    @Test(arguments: ["working", "something-new", ""])
     func anyOtherStatusIsBusy(status: String) {
         #expect(Space.state(ofAgents: [agent("idle"), agent(status)]) == .busy)
     }
