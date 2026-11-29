@@ -386,7 +386,8 @@ Acceptance on the device (together with the user, on a non-critical space such a
 8. ~~May a self-signed, non-notarized app launch on the target Mac?~~ Answered: the target
    Mac is another machine, and Gatekeeper rejects the build there ("Unnotarized Developer
    ID"). The Mac app is therefore built with `Scripts/release-mac.sh`: Release, Developer
-   ID signature, notarization, stapling. The notarization itself is still to be run.
+   ID signature, notarization, stapling. Gatekeeper accepts the result on the development Mac; the
+   launch on the target Mac itself is still to be confirmed.
 
 Record the results in `docs/findings.md` and adjust this specification wherever reality
 differs.

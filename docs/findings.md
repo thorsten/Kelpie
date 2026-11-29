@@ -271,8 +271,9 @@ Hardened Runtime, a secure timestamp and no `get-task-allow` entitlement.
 `spctl --assess --type execute` rejects it with `source=Unnotarized Developer ID`. So
 without notarization it will not start on another Mac by a double click.
 
-**Not done yet:** the notarization. It uploads the app to Apple and needs credentials
-stored with `xcrun notarytool store-credentials`; no profile exists on this Mac.
+**Notarized** on 2026-11-29 with `Scripts/release-mac.sh`: Apple's notary service
+answered `Accepted`, the ticket was stapled, and `spctl --assess --type execute` now says
+`accepted`, `source=Notarized Developer ID`. The result is `.build/dist/Kelpie.zip`.
 
 **Not verified:** the launch on the target Mac itself, and whether that Mac has `hc`
 in the login shell's `PATH` and trusts the iPad.
