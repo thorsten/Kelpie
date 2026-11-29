@@ -29,6 +29,10 @@ xcodebuild -scheme KelpiePad -destination 'generic/platform=iOS' -derivedDataPat
 
 Run them after every step. `Kelpie.xcodeproj` is generated and not checked in.
 
+For screenshots without real project names, a Debug build has a demo mode with invented
+spaces instead of the real `hc` (`KelpieMac/Demo.swift`):
+`open -n --env KELPIE_DEMO=1 Kelpie.app --args -language en`. It connects to no iPad.
+
 GitHub Actions runs the same on every push to `main` and on pull requests
 (`.github/workflows/ci.yml`, runner image `xcode-27`). It builds without signing and
 publishes nothing; releases of the Mac app are made locally with

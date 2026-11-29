@@ -19,9 +19,9 @@ The connection runs over the USB cable only (usbmux). Nothing listens on the net
 *The iPad app with example spaces, what needs you first: red needs you, orange is working,
 green ready, gray off.*
 
-<img src="docs/images/mac.png" alt="The Mac app's menu: every space with its state" width="360">
+<img src="docs/images/mac.png" alt="The Mac app's menu: every space with its state" width="460">
 
-*The Mac app in the menu bar: the same list, a click toggles a space.*
+*The Mac app in the menu bar, with the same example spaces: a click toggles a space.*
 
 **Status:** working. The six acceptance checks of `docs/SPEC.md` section 8 passed on an
 iPad mini, and the notarized Mac app runs on a second Mac. All open points in section 9

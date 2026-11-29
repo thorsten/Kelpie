@@ -33,35 +33,54 @@ final class AppModel {
     let configFile = SpacesConfigFile()
     /// True while `hc` has not been found; the menu says so.
     private(set) var hcNotFound = false
+    #if DEBUG
+    /// Set in demo mode (see Demo.swift): the invented spaces.
+    private var demoClient: FakeHcClient?
+    #endif
 
     init() {
         let configFile = configFile
         let path: @Sendable () -> String = { UserDefaults.standard.string(forKey: SettingsKey.hcPath) ?? "" }
+        var hc: any HcClient = ProcessHcClient(path: path)
+        var events: (any HcEventSource)? = ProcessHcEventSource(path: path)
+        var transport: any DeckTransport = FallbackTransport(
+            // USB first; the iPad simulator on this Mac only when switched on in the settings.
+            primary: UsbmuxTransport(), secondary: TCPDeckTransport(),
+            useSecondary: { UserDefaults.standard.bool(forKey: SettingsKey.useSimulator) }
+        )
+        #if DEBUG
+        let isDemo = Demo.isOn
+        if isDemo {
+            let client = Demo.makeClient()
+            demoClient = client
+            hc = client
+            events = nil
+            transport = Demo.Transport()
+        }
+        #else
+        let isDemo = false
+        #endif
         let controller = SpaceController(
-            hc: ProcessHcClient(path: path),
+            hc: hc,
             hooks: ShellHookRunner(),
-            config: { try configFile.current() },
+            // The demo uses no configuration of the user's, so nothing is hidden.
+            config: { isDemo ? SpacesConfig() : try configFile.current() },
             fallbackAgent: {
                 let command = UserDefaults.standard.string(forKey: SettingsKey.agentCommand) ?? ""
                 return command.isEmpty ? SpacesConfig.builtInAgent : command
             }
         )
         store = SpaceStore(
-            controller: controller, eventSource: ProcessHcEventSource(path: path),
+            controller: controller, eventSource: events,
             arrange: { spaces in
                 // An unreadable spaces.json hides nothing; its problem is shown in the menu.
-                let config = (try? configFile.current()) ?? SpacesConfig()
+                let config = isDemo ? SpacesConfig() : (try? configFile.current()) ?? SpacesConfig()
                 return SpaceStatus.arranged(
                     spaces, hidden: config.isHidden,
                     // On by default; a missing value must not read as off.
                     activeFirst: UserDefaults.standard.object(forKey: SettingsKey.activeFirst) as? Bool ?? true
                 )
             }
-        )
-        // USB first; the iPad simulator on this Mac only when switched on in the settings.
-        let transport = FallbackTransport(
-            primary: UsbmuxTransport(), secondary: TCPDeckTransport(),
-            useSecondary: { UserDefaults.standard.bool(forKey: SettingsKey.useSimulator) }
         )
         link = DeckLink(
             store: store, transport: transport,
@@ -72,6 +91,15 @@ final class AppModel {
     }
 
     private func start() async {
+        #if DEBUG
+        if let demoClient {
+            await Demo.fill(demoClient)
+            store.start()
+            link.start()
+            Demo.showMenuIfAsked()
+            return
+        }
+        #endif
         if (UserDefaults.standard.string(forKey: SettingsKey.hcPath) ?? "").isEmpty {
             if let found = await ProcessHcClient.locateHc() {
                 UserDefaults.standard.set(found, forKey: SettingsKey.hcPath)
