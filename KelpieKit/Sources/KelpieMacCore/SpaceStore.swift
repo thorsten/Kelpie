@@ -13,6 +13,8 @@ public final class SpaceStore {
     public private(set) var allSpaceNames: [String] = []
     /// Why the last `hc ls` failed, nil while it works.
     public private(set) var listError: String?
+    /// The same for showing in the user's language, when Kelpie has words for it.
+    public private(set) var listProblem: SpaceProblem?
     /// Spaces with a toggle on its way.
     public private(set) var toggling: Set<String> = []
     /// Whether `hc ls` has answered at least once.
@@ -118,6 +120,7 @@ public final class SpaceStore {
                 if names != allSpaceNames { allSpaceNames = names }
                 let current = arrange(all)
                 listError = nil
+                listProblem = nil
                 hasLoaded = true
                 if current != spaces {
                     spaces = current
@@ -125,6 +128,7 @@ public final class SpaceStore {
                 }
             } catch {
                 listError = error.localizedDescription
+                listProblem = SpaceProblem(error)
             }
         } while refreshAgain
     }

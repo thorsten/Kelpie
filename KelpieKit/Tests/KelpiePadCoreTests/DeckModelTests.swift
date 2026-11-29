@@ -106,6 +106,24 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(model.pending.isEmpty)
     }
 
+    @Test func aKnownProblemIsShownInTheUsersLanguage() async {
+        await connect()
+        model.toggle(model.spaces[0])
+        await eventually("toggle sent") { mac.heard.count == 2 }
+        guard case let .toggle(id, _, _) = mac.heard[1] else { return }
+        let english = "no free shell tab in 'A': every shell runs a program"
+        mac.say(.result(id: id, ok: false, message: english, problem: SpaceProblem(.noFreeShell, message: english)))
+        await eventually("banner") { model.banner == "A: Kein freier Shell-Tab: In jedem läuft ein Programm." }
+
+        // A kind this iPad app does not know yet: the English text as before.
+        model.banner = nil
+        model.toggle(model.spaces[1])
+        await eventually("second toggle") { mac.heard.count == 3 }
+        guard case let .toggle(next, _, _) = mac.heard[2] else { return }
+        mac.sayRaw(#"{"type":"result","id":"\#(next)","ok":false,"message":"the moon is full","problem":{"code":"moon","message":"the moon is full"}}"# + "\n")
+        await eventually("fallback") { model.banner == "B: the moon is full" }
+    }
+
     @Test func forceIsPassedOn() async {
         await connect()
         model.toggle(model.spaces[2], force: true)

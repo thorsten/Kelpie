@@ -162,7 +162,7 @@ final class AppModel {
                 alert.messageText = language.pick(
                     "\(space.space) wurde nicht geschaltet.", "\(space.space) was not toggled."
                 )
-                alert.informativeText = outcome.message
+                alert.informativeText = outcome.text(language)
                 NSApp.activate(ignoringOtherApps: true)
                 alert.runModal()
             }

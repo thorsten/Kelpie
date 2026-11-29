@@ -121,7 +121,9 @@ public enum DeckMessage: Sendable, Equatable {
     /// `now` is the Mac's clock when it sent the message, in seconds since 1970. The
     /// iPad measures every `since` against it, so its own clock does not matter.
     case status(spaces: [SpaceStatus], now: Int? = nil)
-    case result(id: String, ok: Bool, message: String)
+    /// `message` is English. `problem` says the same for a failure Kelpie has words
+    /// for in both languages.
+    case result(id: String, ok: Bool, message: String, problem: SpaceProblem? = nil)
     // iPad → Mac
     case toggle(id: String, space: String, force: Bool)
 }
@@ -157,6 +159,7 @@ public enum DeckCodec {
         var id: String
         var ok: Bool
         var message: String
+        var problem: SpaceProblem?
     }
 
     private struct Toggle: Codable {
@@ -177,8 +180,8 @@ public enum DeckCodec {
                 body = try encoder.encode(Hello(v: version, host: host, lang: language?.rawValue))
             case let .status(spaces, now):
                 body = try encoder.encode(Status(spaces: spaces, now: now))
-            case let .result(id, ok, text):
-                body = try encoder.encode(Result(id: id, ok: ok, message: text))
+            case let .result(id, ok, text, problem):
+                body = try encoder.encode(Result(id: id, ok: ok, message: text, problem: problem))
             case let .toggle(id, space, force):
                 body = try encoder.encode(Toggle(id: id, space: space, force: force))
             }
@@ -205,7 +208,9 @@ public enum DeckCodec {
                 return .status(spaces: status.spaces, now: status.now)
             case "result":
                 let result = try decoder.decode(Result.self, from: line)
-                return .result(id: result.id, ok: result.ok, message: result.message)
+                return .result(
+                    id: result.id, ok: result.ok, message: result.message, problem: result.problem
+                )
             case "toggle":
                 let toggle = try decoder.decode(Toggle.self, from: line)
                 return .toggle(id: toggle.id, space: toggle.space, force: toggle.force ?? false)

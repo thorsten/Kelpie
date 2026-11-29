@@ -101,7 +101,7 @@ final class Deck {
 
         deck.pad.toggle(busy, force: false)
         await eventually("rejected") { deck.pad.banner != nil }
-        #expect(deck.pad.banner?.contains("busy") == true)
+        #expect(deck.pad.banner == "Busy: Der Agent arbeitet noch. Zum Beenden bitte bestätigen.")
         #expect(await deck.hc.actions.isEmpty)
 
         deck.pad.toggle(busy, force: true)

@@ -54,7 +54,7 @@ struct SpaceMenu: View {
             ))
             Divider()
         } else if let problem = store.listError {
-            Text(problem)
+            Text(store.listProblem?.text(l) ?? problem)
             Divider()
         }
         if let problem = model.configFile.problem {

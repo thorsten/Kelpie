@@ -174,6 +174,10 @@ Mac → iPad:
   "agents":[{"address":"t1","agent":"claude-code","status":"working",
              "msg":"Running the test suite","progress":40}]}]}
 {"type":"result","id":"<uuid>","ok":true,"message":"started 'sandbox run claude' in t9"}
+{"type":"result","id":"<uuid>","ok":false,
+  "message":"no free shell tab in 'phpMyFAQ': every shell runs a program",
+  "problem":{"code":"no_free_shell",
+             "message":"no free shell tab in 'phpMyFAQ': every shell runs a program"}}
 ```
 
 iPad → Mac:
@@ -218,8 +222,18 @@ Rules:
   also rejects a `toggle` that arrives before the iPad's `hello`.
 - A `result` with `ok:true` does not end the button's "…"; only the changed state in a
   later `status` does.
-- The `message` of a `result` is always English, as are the error texts of `hc`. An
-  agent's `msg` is shown as it comes. Everything else follows the chosen language.
+- The `message` of a `result` is always English, as are the error texts of `hc`. A
+  failed `result` may also carry `problem`, which names the kind of failure so that the
+  receiver can say it in the user's language: `code`, the English `message` again, and
+  where they apply `terminal`, `command` (the hook), `detail` (text shown as it is: what
+  `hc` or a hook said, a path, a number) and `parts` (one problem per agent that could
+  not be stopped, for the code `partial`). The codes are `unknown_space`, `busy`,
+  `blocked`, `in_progress`, `no_free_shell`, `still_working`, `partial`, `hc_blocked`,
+  `hc_not_found`, `hc_failed`, `hc_not_runnable`, `hc_timeout`, `hc_unexpected`,
+  `hook_failed`, `hook_timeout`, `config_invalid`, `version_mismatch` and `no_hello`.
+  A receiver shows `message` when there is no `problem` or it does not know the code.
+  The field came with 0.4.2 without a new protocol version.
+- An agent's `msg` is shown as it comes. Everything else follows the chosen language.
 
 ## 5. Mac app
 
@@ -345,6 +359,9 @@ settings; a device on the cable comes first.
   colored character (⚪️ off, 🟢 idle, 🟠 busy, 🔴 blocked); images in menu items did
   not appear on screen. A click toggles, with a confirmation on `busy` and `blocked`.
   Problems (no `hc`, failing `hc ls`, invalid `spaces.json`) are shown above the list.
+  A toggle that failed is reported in an alert, and like a failing `hc ls` in the
+  chosen language where Kelpie knows the kind of failure (see section 4); what `hc` or
+  a hook said itself is quoted as it is.
 - Settings, tab "Allgemein" ("General"): language, path to `hc`, agent command, launch
   at login (`SMAppService`), "Aktive Spaces zuerst anzeigen", notifications, the
   simulator switch, and a line with version, git commit and copyright.
@@ -423,7 +440,9 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   `off`, not in the first minute, not while disconnected, and not when the Mac sent no
   `since` (see 5.7). The line is redrawn every 10 s.
 - A tap sends `toggle`; the button shows "…" until the state changes or a `result` with
-  `ok:false` arrives (then the error is shown as a banner). Timeout 30 s.
+  `ok:false` arrives (then the error is shown as a banner, in the chosen language when
+  the `result` carries a `problem` the app knows, else as the English `message`).
+  Timeout 30 s.
 - A tap on `busy` or `blocked` asks for confirmation and only then sends `force:true`.
 - A button pulses with a white border for 6 s when its space becomes `blocked` or goes
   from `busy` to `idle`. Changes that happened while disconnected do not count: the
@@ -472,16 +491,19 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   and framing (split and concatenated lines, oversized message, invalid JSON),
   `spaces.json` (defaults, overrides, `agent: none`, `hidden`, missing file), ordering,
   the changes worth a notification, the wording in both languages, the language in
-  `hello`, `since` and `now`, the wording of a time span.
+  `hello`, `since` and `now`, the wording of a time span, `problem` in a `result` and
+  the words for every kind of problem in both languages.
 - `KelpieMacCoreTests`: the space logic against `FakeHcClient` (`up` picks the lowest
   free shell at its prompt and sends exactly the agent command; `down` on `idle` sends
   only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and
-  `blocked` without `force` are rejected; no path can call `kill` or `rm`), hooks,
+  `blocked` without `force` are rejected; no path can call `kill` or `rm`), which
+  problem each error becomes, hooks,
   writing `spaces.json`, the event line parser, since when a space has its state (from
   `status_ms` and from the Mac's own stamps), and
   the usbmux client against a fake usbmuxd on a temporary socket.
 - `KelpiePadCoreTests`: `DeckModel` against an in-memory connection (pending toggles,
-  both deadlines, version mismatch, replaced connection, invalid input, flashing, the
+  both deadlines, version mismatch, replaced connection, invalid input, a known and an
+  unknown problem in the banner, flashing, the
   time in a state with a clock that differs from the Mac's, what is reported for the
   tone, the tone as a WAV file).
 - `KelpieIntegrationTests`: the Mac core and the iPad core connected over TCP on

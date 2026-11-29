@@ -42,6 +42,32 @@ import Testing
         #expect(try DeckCodec.decode(DeckCodec.encode(.status(spaces: spaces)).dropLast()) == .status(spaces: spaces))
     }
 
+    @Test func aResultMaySayWhatKindOfProblemItIs() throws {
+        let part = SpaceProblem(.hcBlocked, message: "hc send failed (blocked): t1 is blocked", terminal: "t1", detail: "t1 is blocked")
+        let problem = SpaceProblem(.partial, message: "'A' was not stopped completely", parts: [part])
+        let message = DeckMessage.result(id: "x", ok: false, message: problem.message, problem: problem)
+        let line = DeckCodec.encode(message)
+        #expect(String(decoding: line, as: UTF8.self) == #"{"id":"x","message":"'A' was not stopped completely","ok":false,"problem":{"code":"partial","message":"'A' was not stopped completely","parts":[{"code":"hc_blocked","detail":"t1 is blocked","message":"hc send failed (blocked): t1 is blocked","terminal":"t1"}]},"type":"result"}"# + "\n")
+        #expect(try DeckCodec.decode(line.dropLast()) == message)
+        // Without it (a success, or a Mac app before 0.4.2) nothing is missing.
+        let plain = #"{"type":"result","id":"x","ok":false,"message":"boom"}"#
+        #expect(try DeckCodec.decode(Data(plain.utf8)) == .result(id: "x", ok: false, message: "boom"))
+    }
+
+    @Test func everyKindOfProblemHasWordsInBothLanguages() {
+        for code in SpaceProblem.Code.allCases {
+            let problem = SpaceProblem(code, message: "english fallback", command: "make up", detail: "detail")
+            for language in [Language.de, .en] {
+                let text = problem.text(language)
+                #expect(!text.isEmpty && text != "english fallback", "\(code) in \(language)")
+            }
+            #expect(problem.text(.de) != problem.text(.en), "\(code)")
+        }
+        var unknown = SpaceProblem(.busy, message: "english fallback")
+        unknown.code = "from_the_future"
+        #expect(unknown.text(.de) == "english fallback")
+    }
+
     @Test func carriesSinceAndTheMacsTime() throws {
         let spaces = [
             SpaceStatus(space: "A", state: .blocked, terminals: 1, agents: [], since: 1_795_000_000),

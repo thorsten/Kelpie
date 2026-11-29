@@ -3,11 +3,31 @@ import KelpieKit
 
 public struct ToggleOutcome: Sendable, Equatable {
     public var ok: Bool
+    /// English, as it goes into the `result` message.
     public var message: String
+    /// On failure, the same in a form that can be shown in the user's language; nil
+    /// for an error Kelpie has no words for.
+    public var problem: SpaceProblem?
 
-    public init(ok: Bool, message: String) {
+    public init(ok: Bool, message: String, problem: SpaceProblem? = nil) {
         self.ok = ok
         self.message = message
+        self.problem = problem
+    }
+
+    /// A failure with the texts of a known problem.
+    public init(_ problem: SpaceProblem) {
+        self.init(ok: false, message: problem.message, problem: problem)
+    }
+
+    /// A failure from whatever was thrown.
+    public init(failure error: any Error) {
+        self.init(ok: false, message: error.localizedDescription, problem: SpaceProblem(error))
+    }
+
+    /// What to show the user for a failure.
+    public func text(_ language: Language) -> String {
+        problem?.text(language) ?? message
     }
 }
 
@@ -18,7 +38,8 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
     case inProgress(String)
     case noFreeShell(String)
     case stillWorking(terminal: String, status: String?)
-    case partial(space: String, problems: [String])
+    /// One problem per agent that could not be stopped, each with its `terminal`.
+    case partial(space: String, problems: [SpaceProblem])
 
     public var errorDescription: String? {
         switch self {
@@ -30,7 +51,8 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
         case let .stillWorking(terminal, status):
             "\(terminal) is still \(status ?? "working") after the interrupt; '/exit' was not sent"
         case let .partial(space, problems):
-            "'\(space)' was not stopped completely: " + problems.joined(separator: "; ")
+            "'\(space)' was not stopped completely: "
+                + problems.map { "\($0.terminal ?? "?"): \($0.message)" }.joined(separator: "; ")
         }
     }
 }
@@ -96,7 +118,7 @@ public actor SpaceController {
     /// carries the error text for the `result` message.
     public func toggle(space name: String, force: Bool) async -> ToggleOutcome {
         guard inProgress.insert(name).inserted else {
-            return ToggleOutcome(ok: false, message: SpaceError.inProgress(name).localizedDescription)
+            return ToggleOutcome(failure: SpaceError.inProgress(name))
         }
         defer { inProgress.remove(name) }
         do {
@@ -107,7 +129,7 @@ public actor SpaceController {
             let message = space.agents.isEmpty ? try await up(space) : try await down(space)
             return ToggleOutcome(ok: true, message: message)
         } catch {
-            return ToggleOutcome(ok: false, message: error.localizedDescription)
+            return ToggleOutcome(failure: error)
         }
     }
 
@@ -148,7 +170,7 @@ public actor SpaceController {
     private func down(_ space: Space) async throws -> String {
         let config = try config()
         var stopped: [String] = []
-        var problems: [String] = []
+        var problems: [SpaceProblem] = []
         for agent in space.agents {
             do {
                 if !agent.isIdle {
@@ -161,7 +183,11 @@ public actor SpaceController {
                 try await hc.send(agent.address, text: Self.exitCommand)
                 stopped.append(agent.address)
             } catch {
-                problems.append("\(agent.address): \(error.localizedDescription)")
+                var problem = SpaceProblem(error)
+                    // An error without words of its own: hc's text is all there is.
+                    ?? SpaceProblem(.hcFailed, message: error.localizedDescription, detail: error.localizedDescription)
+                problem.terminal = agent.address
+                problems.append(problem)
             }
         }
         // The hook tears down what the agents use; it does not run under an agent

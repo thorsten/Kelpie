@@ -172,6 +172,20 @@ struct Rig {
         let outcome = await rig.controller.toggle(space: "phpMyFAQ", force: true)
         #expect(outcome.ok == false)
         #expect(outcome.message.contains("t1 is blocked"))
+        // The same for the user: which agent, and why, in both languages.
+        #expect(outcome.problem?.code == "partial")
+        #expect(outcome.problem?.parts?.map(\.code) == ["hc_blocked"])
+        #expect(outcome.text(.de) == "Nicht vollständig beendet. t1: Der Agent ist blockiert und nimmt keine Eingabe an.")
+        #expect(outcome.text(.en) == "Not stopped completely. t1: The agent is blocked and takes no input.")
+    }
+
+    @Test func saysWhichAgentKeptWorking() async throws {
+        let rig = try Rig()
+        await rig.hc.setStatus("working", of: "t1")
+        await rig.hc.setNeverEnding(["t1"])
+        let outcome = await rig.controller.toggle(space: "phpMyFAQ", force: true)
+        #expect(outcome.message == "'phpMyFAQ' was not stopped completely: t1: t1 is still working after the interrupt; '/exit' was not sent")
+        #expect(outcome.text(.de) == "Nicht vollständig beendet. t1: Der Agent arbeitet nach dem Unterbrechen weiter und wurde nicht beendet.")
     }
 
     @Test func runsTheDownHookAfterTheAgents() async throws {
@@ -200,7 +214,9 @@ struct Rig {
     @Test func rejectsAnUnknownSpace() async throws {
         let rig = try Rig()
         let outcome = await rig.controller.toggle(space: "; rm -rf ~", force: true)
-        #expect(outcome == ToggleOutcome(ok: false, message: "unknown space '; rm -rf ~'"))
+        #expect(outcome.ok == false)
+        #expect(outcome.message == "unknown space '; rm -rf ~'")
+        #expect(outcome.text(.de) == "Diesen Space gibt es nicht mehr.")
         #expect(await rig.hc.actions.isEmpty)
         #expect(await rig.hooks.runs.isEmpty)
     }
@@ -217,7 +233,9 @@ struct Rig {
         let rig = try Rig()
         await rig.hc.setStatus("blocked", of: "t1")
         let outcome = await rig.controller.toggle(space: "phpMyFAQ", force: false)
-        #expect(outcome == ToggleOutcome(ok: false, message: "'phpMyFAQ' waits for an answer; confirm to stop it anyway"))
+        #expect(outcome.ok == false)
+        #expect(outcome.message == "'phpMyFAQ' waits for an answer; confirm to stop it anyway")
+        #expect(outcome.problem?.code == "blocked")
         #expect(await rig.hc.actions.isEmpty)
     }
 
@@ -238,6 +256,7 @@ struct Rig {
             let outcome = await controller.toggle(space: space, force: false)
             #expect(outcome.ok == false)
             #expect(outcome.message.contains("spaces.json"))
+            #expect(outcome.text(.de) == "spaces.json ist nicht gültig: unexpected end of file")
         }
         #expect(await hc.actions.isEmpty)
     }
@@ -248,6 +267,29 @@ struct Rig {
         let outcome = await rig.controller.toggle(space: "Voltopia", force: false)
         #expect(outcome.ok == false)
         #expect(outcome.message.contains("/nope/hc"))
+        #expect(outcome.text(.en) == "hc cannot be started (/nope/hc).")
+    }
+
+    @Test func putsEveryKnownErrorIntoWords() {
+        func text(_ error: any Error, _ language: Language = .de) -> String? {
+            SpaceProblem(error)?.text(language)
+        }
+        #expect(text(SpaceError.noFreeShell("A")) == "Kein freier Shell-Tab: In jedem läuft ein Programm.")
+        #expect(text(SpaceError.inProgress("A")) == "Der Space wird gerade schon geschaltet.")
+        #expect(text(SpaceError.busy("A"), .en) == "The agent is still working. Confirm to stop it.")
+        #expect(text(HcError.failed(command: "send", exitCode: 3, kind: "not_found", message: "no terminal \"t9\""))
+            == "Das Terminal gibt es nicht mehr.")
+        #expect(text(HcError.failed(command: "send", exitCode: 1, kind: nil, message: "boom"))
+            == "hc meldet einen Fehler: boom")
+        #expect(text(HcError.timedOut(command: "ls", seconds: 20)) == "hc hat nicht rechtzeitig geantwortet (hc ls).")
+        #expect(text(HcError.unexpectedOutput(command: "get", reason: "x"), .en)
+            == "hc printed something unexpected (hc get).")
+        #expect(text(HookError(command: "docker compose up -d", reason: "no such service"))
+            == "Der Hook „docker compose up -d“ ist fehlgeschlagen: no such service")
+        #expect(text(HookError(command: "make up", reason: "no result within 300 s", timeoutSeconds: 300), .en)
+            == "The hook 'make up' gave no result within 300 s.")
+        // An error Kelpie has no words for stays what it is.
+        #expect(SpaceProblem(CancellationError()) == nil)
     }
 
     /// The protocol has no way to end a program or remove a terminal, so no path can.
@@ -461,9 +503,11 @@ struct Rig {
         await store.refresh()
         #expect(store.spaces.count == 4)
         #expect(store.listError == "hc ls did not answer within 20 s")
+        #expect(store.listProblem?.text(.de) == "hc hat nicht rechtzeitig geantwortet (hc ls).")
         await rig.hc.setListError(nil)
         await store.refresh()
         #expect(store.listError == nil)
+        #expect(store.listProblem == nil)
     }
 }
 

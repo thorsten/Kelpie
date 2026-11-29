@@ -1,0 +1,134 @@
+import Foundation
+
+/// Why something failed, in a form both apps can put into the user's language. It
+/// travels in `result` next to the English `message` (SPEC.md 4), which stays for
+/// versions that do not know `problem`.
+public struct SpaceProblem: Codable, Sendable, Equatable {
+    /// The kinds this version has a text for. On the wire `code` is a plain string, so
+    /// a newer kind does not break an older app; it then shows `message`.
+    public enum Code: String, Sendable, CaseIterable {
+        case unknownSpace = "unknown_space"
+        case busy
+        case blocked
+        case inProgress = "in_progress"
+        case noFreeShell = "no_free_shell"
+        case stillWorking = "still_working"
+        /// Some agents of the space could not be stopped; `parts` says which and why.
+        case partial
+        case hcBlocked = "hc_blocked"
+        case hcNotFound = "hc_not_found"
+        case hcFailed = "hc_failed"
+        case hcNotRunnable = "hc_not_runnable"
+        case hcTimeout = "hc_timeout"
+        case hcUnexpected = "hc_unexpected"
+        case hookFailed = "hook_failed"
+        case hookTimeout = "hook_timeout"
+        case configInvalid = "config_invalid"
+        case versionMismatch = "version_mismatch"
+        case noHello = "no_hello"
+    }
+
+    public var code: String
+    /// The same in English, complete in itself.
+    public var message: String
+    /// The terminal it happened in, where one is meant.
+    public var terminal: String?
+    /// The hook that failed.
+    public var command: String?
+    /// Text that is shown as it is: what `hc` or a hook said, a path, a number.
+    public var detail: String?
+    public var parts: [SpaceProblem]?
+
+    public init(
+        _ code: Code, message: String, terminal: String? = nil, command: String? = nil,
+        detail: String? = nil, parts: [SpaceProblem]? = nil
+    ) {
+        self.code = code.rawValue
+        self.message = message
+        self.terminal = terminal
+        self.command = command
+        self.detail = detail
+        self.parts = parts
+    }
+
+    /// The problem in the given language. A code this version does not know comes out
+    /// as its English `message`.
+    public func text(_ l: Language) -> String {
+        let detail = detail ?? ""
+        let command = command ?? ""
+        switch Code(rawValue: code) {
+        case nil:
+            return message
+        case .unknownSpace:
+            return l.pick("Diesen Space gibt es nicht mehr.", "This space no longer exists.")
+        case .busy:
+            return l.pick(
+                "Der Agent arbeitet noch. Zum Beenden bitte bestätigen.",
+                "The agent is still working. Confirm to stop it."
+            )
+        case .blocked:
+            return l.pick(
+                "Der Agent wartet auf dich. Zum Beenden bitte bestätigen.",
+                "The agent is waiting for you. Confirm to stop it."
+            )
+        case .inProgress:
+            return l.pick("Der Space wird gerade schon geschaltet.", "The space is already being toggled.")
+        case .noFreeShell:
+            return l.pick(
+                "Kein freier Shell-Tab: In jedem läuft ein Programm.",
+                "No free shell tab: every shell runs a program."
+            )
+        case .stillWorking:
+            return l.pick(
+                "Der Agent arbeitet nach dem Unterbrechen weiter und wurde nicht beendet.",
+                "The agent kept working after the interrupt and was not stopped."
+            )
+        case .partial:
+            let reasons = (parts ?? []).map { part in
+                (part.terminal.map { "\($0): " } ?? "") + part.text(l)
+            }
+            return ([l.pick("Nicht vollständig beendet.", "Not stopped completely.")] + reasons)
+                .joined(separator: " ")
+        case .hcBlocked:
+            return l.pick(
+                "Der Agent ist blockiert und nimmt keine Eingabe an.",
+                "The agent is blocked and takes no input."
+            )
+        case .hcNotFound:
+            return l.pick("Das Terminal gibt es nicht mehr.", "The terminal no longer exists.")
+        case .hcFailed:
+            return l.pick("hc meldet einen Fehler: \(detail)", "hc reports an error: \(detail)")
+        case .hcNotRunnable:
+            return l.pick("hc lässt sich nicht starten (\(detail)).", "hc cannot be started (\(detail)).")
+        case .hcTimeout:
+            return l.pick(
+                "hc hat nicht rechtzeitig geantwortet (hc \(detail)).",
+                "hc did not answer in time (hc \(detail))."
+            )
+        case .hcUnexpected:
+            return l.pick(
+                "hc hat etwas Unerwartetes ausgegeben (hc \(detail)).",
+                "hc printed something unexpected (hc \(detail))."
+            )
+        case .hookFailed:
+            return l.pick(
+                "Der Hook „\(command)“ ist fehlgeschlagen: \(detail)",
+                "The hook '\(command)' failed: \(detail)"
+            )
+        case .hookTimeout:
+            return l.pick(
+                "Der Hook „\(command)“ hat nach \(detail) s kein Ergebnis geliefert.",
+                "The hook '\(command)' gave no result within \(detail) s."
+            )
+        case .configInvalid:
+            return l.pick("spaces.json ist nicht gültig: \(detail)", "spaces.json is not valid: \(detail)")
+        case .versionMismatch:
+            return l.pick(
+                "Die Protokollversionen von Mac und iPad passen nicht zusammen.",
+                "The protocol versions of Mac and iPad do not match."
+            )
+        case .noHello:
+            return l.pick("Das iPad hat sich noch nicht gemeldet.", "The iPad has not said hello yet.")
+        }
+    }
+}

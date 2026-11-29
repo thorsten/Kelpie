@@ -139,11 +139,16 @@ public final class DeckLink {
                 case .connected(peer: .some):
                     outcome = await store.toggle(space, force: force)
                 case let .versionMismatch(theirs):
-                    outcome = ToggleOutcome(ok: false, message: "protocol version mismatch: Mac \(DeckProtocol.version), iPad \(theirs)")
+                    outcome = ToggleOutcome(SpaceProblem(
+                        .versionMismatch,
+                        message: "protocol version mismatch: Mac \(DeckProtocol.version), iPad \(theirs)"
+                    ))
                 default:
-                    outcome = ToggleOutcome(ok: false, message: "the iPad has not said hello yet")
+                    outcome = ToggleOutcome(SpaceProblem(.noHello, message: "the iPad has not said hello yet"))
                 }
-                try? await connection.send(DeckCodec.encode(.result(id: id, ok: outcome.ok, message: outcome.message)))
+                try? await connection.send(DeckCodec.encode(.result(
+                    id: id, ok: outcome.ok, message: outcome.message, problem: outcome.problem
+                )))
             }
         case .status, .result:
             // Only the Mac sends these.

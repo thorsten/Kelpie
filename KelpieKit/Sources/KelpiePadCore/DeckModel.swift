@@ -143,10 +143,11 @@ public final class DeckModel {
             for name in pending.keys where !newSpaces.contains(where: { $0.space == name }) {
                 pending[name] = nil
             }
-        case let .result(id, ok, text):
+        case let .result(id, ok, text, problem):
             guard !ok, let space = pending.first(where: { $0.value.id == id })?.key else { return }
             pending[space] = nil
-            banner = "\(space): \(text)"
+            // In the user's language when the Mac said what kind of problem it is.
+            banner = "\(space): \(problem?.text(language) ?? text)"
         case .toggle:
             // Only the iPad sends this.
             break
