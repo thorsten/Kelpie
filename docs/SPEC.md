@@ -336,7 +336,10 @@ settings; a device on the cable comes first.
 
 ### 5.6 User interface
 
-- `MenuBarExtra`, no Dock icon. The icon is filled while an iPad is connected.
+- `MenuBarExtra`, no Dock icon. The icon is filled while an iPad is connected. It is
+  red when a space is `blocked`, orange when none is but one is `busy`, and otherwise in
+  the menu bar's own color; hidden spaces do not count. So the Mac says that something
+  needs you without the menu being open or the iPad in view.
 - Menu: whether an iPad is connected, "n von m aktiv", then every space as
   "<marker> <name> – <state>: <text>", the text cut to 60 characters. The marker is a
   colored character (⚪️ off, 🟢 idle, 🟠 busy, 🔴 blocked); images in menu items did

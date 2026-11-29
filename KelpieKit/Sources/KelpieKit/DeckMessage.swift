@@ -77,6 +77,13 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
             .map(\.element)
     }
 
+    /// What a list as a whole asks for, for the Mac's menu bar icon: `blocked` when a
+    /// space needs a person, else `busy` when one works, else nil.
+    public static func attention(in spaces: [SpaceStatus]) -> SpaceState? {
+        if spaces.contains(where: { $0.state == .blocked }) { return .blocked }
+        return spaces.contains { $0.state == .busy } ? .busy : nil
+    }
+
     /// True when the space is `blocked` because of an agent's error, not a question.
     public var hasError: Bool {
         state == .blocked && leadingAgent?.status == HcTerminal.errorStatus

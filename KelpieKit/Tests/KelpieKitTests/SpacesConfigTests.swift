@@ -100,6 +100,18 @@ import Testing
     }
 }
 
+@Suite struct AttentionTests {
+    @Test func theListAsksForTheMostUrgentState() {
+        func space(_ state: SpaceState) -> SpaceStatus {
+            SpaceStatus(space: "\(state)", state: state, terminals: 1, agents: [])
+        }
+        #expect(SpaceStatus.attention(in: []) == nil)
+        #expect(SpaceStatus.attention(in: [space(.off), space(.idle)]) == nil)
+        #expect(SpaceStatus.attention(in: [space(.idle), space(.busy)]) == .busy)
+        #expect(SpaceStatus.attention(in: [space(.busy), space(.blocked), space(.off)]) == .blocked)
+    }
+}
+
 @Suite struct NotifyFinishedTests {
     let config = try! SpacesConfig(data: Data(#"""
     { "A": { "notifyFinished": true }, "B": { "notifyFinished": false }, "C": { "agent": "none" } }
