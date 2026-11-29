@@ -98,7 +98,8 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
 /// The messages of SPEC.md section 4.
 public enum DeckMessage: Sendable, Equatable {
     // Mac → iPad
-    case hello(version: Int, host: String)
+    /// `language` is set by the Mac only: the language the iPad should show.
+    case hello(version: Int, host: String, language: Language? = nil)
     case status(spaces: [SpaceStatus])
     case result(id: String, ok: Bool, message: String)
     // iPad → Mac
@@ -121,6 +122,8 @@ public enum DeckCodec {
         var type = "hello"
         var v: Int
         var host: String
+        /// Optional, and a plain string so an unknown language is ignored, not an error.
+        var lang: String?
     }
 
     private struct Status: Codable {
@@ -149,8 +152,8 @@ public enum DeckCodec {
         let body: Data
         do {
             switch message {
-            case let .hello(version, host):
-                body = try encoder.encode(Hello(v: version, host: host))
+            case let .hello(version, host, language):
+                body = try encoder.encode(Hello(v: version, host: host, lang: language?.rawValue))
             case let .status(spaces):
                 body = try encoder.encode(Status(spaces: spaces))
             case let .result(id, ok, text):
@@ -172,7 +175,10 @@ public enum DeckCodec {
             switch try decoder.decode(Envelope.self, from: line).type {
             case "hello":
                 let hello = try decoder.decode(Hello.self, from: line)
-                return .hello(version: hello.v, host: hello.host)
+                return .hello(
+                    version: hello.v, host: hello.host,
+                    language: hello.lang.flatMap(Language.init(rawValue:))
+                )
             case "status":
                 return .status(spaces: try decoder.decode(Status.self, from: line).spaces)
             case "result":

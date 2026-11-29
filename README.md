@@ -76,6 +76,9 @@ your developer account.
 3. Tap a gray button to start the agent, a green one to stop it. An orange or red one
    asks first, because the agent is interrupted before it is stopped.
 
+The apps are in German and English. The language is chosen in the Mac app's settings
+and applies to the iPad as well; without a choice Kelpie follows the system language.
+
 Which build is running is shown at the bottom of the Mac app's settings and in the iPad
 app's menu, as version and git commit, for example `Kelpie 0.1.0 (998acc4)`.
 

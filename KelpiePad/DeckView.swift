@@ -20,6 +20,7 @@ struct DeckView: View {
     @AppStorage("keepAwake") private var keepAwake = true
     @AppStorage("flashButtons") private var flashButtons = true
     @State private var confirming: SpaceStatus?
+    private var l: Language { deck.language }
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 12)]
 
@@ -31,7 +32,7 @@ struct DeckView: View {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(deck.spaces) { space in
                         SpaceButton(
-                            space: space, isPending: deck.pending[space.space] != nil,
+                            space: space, l: l, isPending: deck.pending[space.space] != nil,
                             isFlashing: flashButtons && deck.flashing[space.space] != nil
                         ) {
                             if space.state.needsForce {
@@ -51,14 +52,14 @@ struct DeckView: View {
         }
         .background(Color(white: 0.07).ignoresSafeArea())
         .alert(
-            confirming?.stopQuestion.title ?? "",
+            confirming?.stopQuestion(l).title ?? "",
             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
             presenting: confirming
         ) { space in
-            Button("Trotzdem beenden", role: .destructive) { deck.toggle(space, force: true) }
-            Button("Abbrechen", role: .cancel) {}
+            Button(Wording.stopAnyway(l), role: .destructive) { deck.toggle(space, force: true) }
+            Button(Wording.cancel(l), role: .cancel) {}
         } message: { space in
-            Text(space.stopQuestion.text)
+            Text(space.stopQuestion(l).text)
         }
         .onChange(of: deck.isConnected, initial: true) { applyIdleTimer() }
         .onChange(of: keepAwake) { applyIdleTimer() }
@@ -82,19 +83,21 @@ struct DeckView: View {
         HStack(spacing: 10) {
             Image(systemName: deck.isConnected ? "cable.connector" : "cable.connector.slash")
             VStack(alignment: .leading, spacing: 2) {
-                Text(deck.isConnected ? "Mac verbunden" : "Mac nicht verbunden")
+                Text(deck.isConnected
+                    ? l.pick("Mac verbunden", "Mac connected")
+                    : l.pick("Mac nicht verbunden", "Mac not connected"))
                     .font(.headline)
                 if let name = deck.macName {
                     Text(name).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             Spacer()
-            Text("\(deck.activeCount) von \(deck.spaces.count) aktiv")
+            Text(Wording.activeCount(deck.activeCount, of: deck.spaces.count, l))
                 .font(.subheadline)
                 .monospacedDigit()
             Menu {
-                Toggle("Bildschirm anlassen, solange verbunden", isOn: $keepAwake)
-                Toggle("Tasten aufleuchten lassen, wenn sich etwas tut", isOn: $flashButtons)
+                Toggle(l.pick("Bildschirm anlassen, solange verbunden", "Keep the screen on while connected"), isOn: $keepAwake)
+                Toggle(l.pick("Tasten aufleuchten lassen, wenn sich etwas tut", "Let buttons pulse when something happens"), isOn: $flashButtons)
                 Section {
                     Text(appInfo)
                 }
@@ -109,22 +112,32 @@ struct DeckView: View {
 
     @ViewBuilder private var notices: some View {
         if let listenerProblem {
-            Notice(text: listenerProblem, onDismiss: nil)
+            Notice(
+                text: l.pick(
+                    "Port \(DeckProtocol.port) lässt sich nicht öffnen: \(listenerProblem)",
+                    "Port \(DeckProtocol.port) cannot be opened: \(listenerProblem)"
+                ),
+                l: l, onDismiss: nil
+            )
         }
         if let theirs = deck.mismatchedVersion {
             Notice(
-                text: "Versionen passen nicht zusammen: Mac spricht Protokoll \(theirs), dieses iPad \(DeckProtocol.version). Es wird nichts geschaltet.",
-                onDismiss: nil
+                text: l.pick(
+                    "Versionen passen nicht zusammen: Mac spricht Protokoll \(theirs), dieses iPad \(DeckProtocol.version). Es wird nichts geschaltet.",
+                    "Versions do not match: the Mac speaks protocol \(theirs), this iPad \(DeckProtocol.version). Nothing is toggled."
+                ),
+                l: l, onDismiss: nil
             )
         }
         if let banner = deck.banner {
-            Notice(text: banner) { deck.banner = nil }
+            Notice(text: banner, l: l) { deck.banner = nil }
         }
     }
 }
 
 private struct Notice: View {
     let text: String
+    let l: Language
     let onDismiss: (() -> Void)?
 
     var body: some View {
@@ -132,7 +145,7 @@ private struct Notice: View {
             Image(systemName: "exclamationmark.triangle.fill")
             Text(text).frame(maxWidth: .infinity, alignment: .leading)
             if let onDismiss {
-                Button("Schließen", systemImage: "xmark", action: onDismiss)
+                Button(l.pick("Schließen", "Close"), systemImage: "xmark", action: onDismiss)
                     .labelStyle(.iconOnly)
             }
         }
@@ -146,6 +159,7 @@ private struct Notice: View {
 
 private struct SpaceButton: View {
     let space: SpaceStatus
+    let l: Language
     let isPending: Bool
     let isFlashing: Bool
     let action: () -> Void
@@ -167,14 +181,14 @@ private struct SpaceButton: View {
                     .lineLimit(3)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 4)
-                if !isPending, let hint = space.hint {
+                if !isPending, let hint = space.hint(l) {
                     Text(hint)
                         .font(.caption)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                         .opacity(0.85)
                 }
-                Text(isPending ? "…" : space.stateLabel)
+                Text(isPending ? "…" : space.stateLabel(l))
                     .font(.subheadline.weight(space.state == .blocked ? .semibold : .regular))
                     .opacity(0.85)
             }
@@ -201,8 +215,8 @@ private struct SpaceButton: View {
         .buttonStyle(.plain)
         .disabled(isPending)
         .accessibilityLabel(
-            "\(space.space), \(isPending ? "wird geschaltet" : space.stateLabel)"
-                + (space.hint.map { ", \($0)" } ?? "")
+            "\(space.space), \(isPending ? l.pick("wird geschaltet", "toggling") : space.stateLabel(l))"
+                + (space.hint(l).map { ", \($0)" } ?? "")
         )
     }
 }

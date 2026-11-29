@@ -30,12 +30,16 @@ public final class DeckLink {
     @ObservationIgnored private let retryInterval: Duration
     @ObservationIgnored private let heartbeatInterval: Duration
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private let language: @MainActor () -> Language?
+    @ObservationIgnored private var current: (any DeckConnection)?
 
     public init(
         store: SpaceStore, transport: any DeckTransport, hostName: String,
         retryInterval: Duration = .seconds(2),
-        heartbeatInterval: Duration = DeckProtocol.heartbeatInterval
+        heartbeatInterval: Duration = DeckProtocol.heartbeatInterval,
+        language: @escaping @MainActor () -> Language? = { nil }
     ) {
+        self.language = language
         self.store = store
         self.transport = transport
         self.hostName = hostName
@@ -65,9 +69,22 @@ public final class DeckLink {
         state = .stopped
     }
 
+    private var hello: DeckMessage {
+        .hello(version: DeckProtocol.version, host: hostName, language: language())
+    }
+
+    /// Tells a connected iPad the language again, after it was changed in the settings.
+    public func languageChanged() {
+        guard let current else { return }
+        let hello = hello
+        Task { try? await current.send(DeckCodec.encode(hello)) }
+    }
+
     /// Runs one connection until it ends.
     private func serve(_ connection: any DeckConnection) async {
         state = .connected(peer: nil)
+        current = connection
+        defer { current = nil }
         let observer = store.observe { spaces in
             Task { try? await connection.send(DeckCodec.encode(.status(spaces: spaces))) }
         }
@@ -89,7 +106,7 @@ public final class DeckLink {
         defer { heartbeat.cancel() }
 
         do {
-            try await connection.send(DeckCodec.encode(.hello(version: DeckProtocol.version, host: hostName)))
+            try await connection.send(DeckCodec.encode(hello))
             try await connection.send(DeckCodec.encode(.status(spaces: store.spaces)))
             var framer = LineFramer()
             for try await chunk in connection.incoming {
@@ -105,7 +122,7 @@ public final class DeckLink {
 
     private func handle(_ message: DeckMessage, on connection: any DeckConnection) {
         switch message {
-        case let .hello(version, host):
+        case let .hello(version, host, _):
             state = version == DeckProtocol.version ? .connected(peer: host) : .versionMismatch(theirs: version)
         case let .toggle(id, space, force):
             Task { [store] in

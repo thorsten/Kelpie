@@ -46,8 +46,10 @@ publishes nothing; releases of the Mac app are made locally with
   line. The only exception is the hooks from `spaces.json`, which are shell commands by
   definition.
 - Tests use Swift Testing (`import Testing`).
-- User-visible text in both apps is German; code, comments, messages on the wire and
-  documentation are English.
+- User-visible text exists in German and English, side by side at the place of use:
+  `language.pick("Deutsch", "English")`. Never add a text in one language only. Words
+  shared by both apps live in `KelpieKit` (`SpaceWording.swift`). Code, comments,
+  messages on the wire and documentation are English.
 - Personal signing values go in `Config/Local.xcconfig`, which stays out of git.
 - Every build is stamped with its git commit (`Scripts/stamp-commit.sh`, key
   `KelpieCommit` in the built Info.plist). Both apps show it next to the version; a `+`

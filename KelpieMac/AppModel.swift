@@ -13,6 +13,15 @@ enum SettingsKey {
     static let notifyNeedsYou = "notifyNeedsYou"
     static let notifyFinished = "notifyFinished"
     static let activeFirst = "activeFirst"
+    /// "de", "en" or "system".
+    static let language = "language"
+}
+
+/// The language chosen in the settings, for code outside of views.
+enum AppLanguage {
+    static var current: Language {
+        Language(setting: UserDefaults.standard.string(forKey: SettingsKey.language))
+    }
 }
 
 @MainActor
@@ -22,8 +31,8 @@ final class AppModel {
     let link: DeckLink
     let notifier = Notifier()
     let configFile = SpacesConfigFile()
-    /// Shown in the menu while `hc` has not been found.
-    private(set) var setupProblem: String?
+    /// True while `hc` has not been found; the menu says so.
+    private(set) var hcNotFound = false
 
     init() {
         let configFile = configFile
@@ -56,7 +65,8 @@ final class AppModel {
         )
         link = DeckLink(
             store: store, transport: transport,
-            hostName: Host.current().localizedName ?? "Mac"
+            hostName: Host.current().localizedName ?? "Mac",
+            language: { AppLanguage.current }
         )
         Task { await self.start() }
     }
@@ -66,7 +76,7 @@ final class AppModel {
             if let found = await ProcessHcClient.locateHc() {
                 UserDefaults.standard.set(found, forKey: SettingsKey.hcPath)
             } else {
-                setupProblem = "hc wurde nicht gefunden. Bitte den Pfad in den Einstellungen eintragen."
+                hcNotFound = true
             }
         }
         notifier.watch(store)
@@ -87,20 +97,27 @@ final class AppModel {
         Task { await store.refresh() }
     }
 
+    /// After the language was changed: a connected iPad follows.
+    func languageChanged() {
+        link.languageChanged()
+    }
+
     func hcPathChanged() {
-        setupProblem = nil
+        hcNotFound = false
         Task { await store.refresh() }
     }
 
     /// A click in the menu: asks before stopping a busy space, shows errors as an alert.
     func toggle(_ space: SpaceStatus) {
         var force = false
+        let language = AppLanguage.current
         if space.state.needsForce {
+            let question = space.stopQuestion(language)
             let alert = NSAlert()
-            alert.messageText = space.stopQuestion.title
-            alert.informativeText = [space.hint, space.stopQuestion.text].compactMap { $0 }.joined(separator: "\n\n")
-            alert.addButton(withTitle: "Trotzdem beenden")
-            alert.addButton(withTitle: "Abbrechen")
+            alert.messageText = question.title
+            alert.informativeText = [space.hint(language), question.text].compactMap { $0 }.joined(separator: "\n\n")
+            alert.addButton(withTitle: Wording.stopAnyway(language))
+            alert.addButton(withTitle: Wording.cancel(language))
             NSApp.activate(ignoringOtherApps: true)
             guard alert.runModal() == .alertFirstButtonReturn else { return }
             force = true
@@ -110,7 +127,9 @@ final class AppModel {
             if !outcome.ok {
                 let alert = NSAlert()
                 alert.alertStyle = .warning
-                alert.messageText = "\(space.space) wurde nicht geschaltet."
+                alert.messageText = language.pick(
+                    "\(space.space) wurde nicht geschaltet.", "\(space.space) was not toggled."
+                )
                 alert.informativeText = outcome.message
                 NSApp.activate(ignoringOtherApps: true)
                 alert.runModal()

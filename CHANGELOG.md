@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 – 2026-11-29
+
+### Added
+
+- **English.** Both apps are now in German and English. The language is chosen in the
+  Mac app's settings (German, English, or the same as the system); the iPad follows the
+  Mac as soon as it is connected and remembers the language. Until its first connection
+  the iPad uses its own system language.
+
+### Changed
+
+- Without a choice, Kelpie follows the system: German on a German system, English on
+  any other. On a German system nothing changes.
+- The Mac tells the iPad the language in `hello`. The protocol stays at version 2; a
+  0.2.0 app on the other side ignores the new field and stays German.
+
 ## 0.2.0 – 2026-11-29
 
 The first published release.
@@ -53,4 +69,5 @@ The first working version. Not published.
   a later `hc` may need a later Kelpie)
 - iPadOS 17 or later. The iPad app is not in the App Store and there is no binary of
   it; it has to be built from source.
-- The user interface is German only.
+- The user interface is in German and English. What an agent says about itself, and
+  the error texts of `hc`, are shown as they come.

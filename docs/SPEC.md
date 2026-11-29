@@ -181,7 +181,10 @@ iPad → Mac:
 ```
 
 The iPad answers the Mac's `hello` with its own; otherwise the Mac could not know the
-iPad's version.
+iPad's version. The Mac's `hello` may carry `"lang":"de"` or `"lang":"en"`, the language
+the iPad should show; the Mac sends `hello` again when the language is changed while
+connected. The field is optional and an unknown value is ignored, so it did not need a
+new protocol version.
 
 Rules:
 
@@ -205,7 +208,8 @@ Rules:
   also rejects a `toggle` that arrives before the iPad's `hello`.
 - A `result` with `ok:true` does not end the button's "…"; only the changed state in a
   later `status` does.
-- The `message` of a `result` is English; everything the user reads elsewhere is German.
+- The `message` of a `result` is always English, as are the error texts of `hc`. An
+  agent's `msg` is shown as it comes. Everything else follows the chosen language.
 
 ## 5. Mac app
 
@@ -323,9 +327,13 @@ settings; a device on the cable comes first.
   colored character (⚪️ off, 🟢 idle, 🟠 busy, 🔴 blocked); images in menu items did
   not appear on screen. A click toggles, with a confirmation on `busy` and `blocked`.
   Problems (no `hc`, failing `hc ls`, invalid `spaces.json`) are shown above the list.
-- Settings, tab "Allgemein": path to `hc`, agent command, launch at login
-  (`SMAppService`), "Aktive Spaces zuerst anzeigen", notifications, the simulator
-  switch, and a line with version, git commit and copyright.
+- Settings, tab "Allgemein" ("General"): language, path to `hc`, agent command, launch
+  at login (`SMAppService`), "Aktive Spaces zuerst anzeigen", notifications, the
+  simulator switch, and a line with version, git commit and copyright.
+- Language: German, English, or the same as the system (the default: German if the
+  system's first language is German, else English). It applies at once to the menu, the
+  settings, notifications and alerts, and to a connected iPad. This document quotes the
+  German texts; each has an English counterpart.
 - Notifications (`UserNotifications`), each with its own switch: when a space becomes
   `blocked` (on by default), and when a space goes from `busy` to `idle`, that is, its
   agent finished (off by default). Only a change between two consecutive lists counts;
@@ -389,8 +397,12 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   grouped by state first: `blocked`, `busy`, `idle`, then `off`. Hidden spaces are not
   sent. The same list is the Mac menu. Buttons animate to their new place.
 - The "…" menu holds the two switches and a line with version, git commit and copyright.
-- UI language is German (labels: „aus“, „bereit“, „arbeitet“, „blockiert“, „Fehler“,
-  „Mac verbunden“, „Mac nicht verbunden“, „n von m aktiv“), dark mode always.
+- The language is the one the Mac sent in `hello`. The iPad remembers it; before its
+  first connection it uses the system language, by the same rule as the Mac. There is
+  no language switch on the iPad itself. German labels: „aus“, „bereit“, „arbeitet“,
+  „blockiert“, „Fehler“, „Mac verbunden“, „Mac nicht verbunden“, „n von m aktiv“;
+  English: "off", "ready", "working", "blocked", "Error", "Mac connected", "Mac not
+  connected", "n of m active". Dark mode always.
 
 ## 7. Security
 
@@ -413,7 +425,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   names with spaces and dots), state derivation including unknown status words, protocol
   and framing (split and concatenated lines, oversized message, invalid JSON),
   `spaces.json` (defaults, overrides, `agent: none`, `hidden`, missing file), ordering,
-  the changes worth a notification, the German wording.
+  the changes worth a notification, the wording in both languages, the language in
+  `hello`.
 - `KelpieMacCoreTests`: the space logic against `FakeHcClient` (`up` picks the lowest
   free shell at its prompt and sends exactly the agent command; `down` on `idle` sends
   only `/exit`, otherwise `interrupt`, `wait`, `/exit`; unknown space, `busy` and

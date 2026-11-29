@@ -18,12 +18,14 @@ extension SpaceState {
 
 struct SpaceMenu: View {
     let model: AppModel
+    @AppStorage(SettingsKey.language) private var languageSetting = "system"
+    private var l: Language { Language(setting: languageSetting) }
 
     /// "name – state", plus the agent's text shortened to fit a menu.
     private func title(for space: SpaceStatus, toggling: Bool) -> String {
         if toggling { return "\(space.state.marker) \(space.space) – …" }
-        var title = "\(space.state.marker) \(space.space) – \(space.stateLabel)"
-        if let hint = space.hint {
+        var title = "\(space.state.marker) \(space.space) – \(space.stateLabel(l))"
+        if let hint = space.hint(l) {
             let short = hint.count > 60 ? hint.prefix(59) + "…" : Substring(hint)
             title += ": \(short)"
         }
@@ -35,14 +37,23 @@ struct SpaceMenu: View {
         let store = model.store
         switch model.link.state {
         case let .connected(peer):
-            Text("iPad verbunden" + (peer.map { " (\($0))" } ?? ""))
+            Text(l.pick("iPad verbunden", "iPad connected") + (peer.map { " (\($0))" } ?? ""))
         case let .versionMismatch(theirs):
-            Text("iPad verbunden, aber Versionen passen nicht: Mac \(DeckProtocol.version), iPad \(theirs). Vom iPad wird nichts geschaltet.")
+            Text(l.pick(
+                "iPad verbunden, aber Versionen passen nicht: Mac \(DeckProtocol.version), iPad \(theirs). Vom iPad wird nichts geschaltet.",
+                "iPad connected, but the versions do not match: Mac \(DeckProtocol.version), iPad \(theirs). Nothing is toggled from the iPad."
+            ))
         case .searching, .stopped:
-            Text("iPad nicht verbunden")
+            Text(l.pick("iPad nicht verbunden", "iPad not connected"))
         }
         Divider()
-        if let problem = model.setupProblem ?? store.listError {
+        if model.hcNotFound {
+            Text(l.pick(
+                "hc wurde nicht gefunden. Bitte den Pfad in den Einstellungen eintragen.",
+                "hc was not found. Please enter its path in the settings."
+            ))
+            Divider()
+        } else if let problem = store.listError {
             Text(problem)
             Divider()
         }
@@ -51,10 +62,12 @@ struct SpaceMenu: View {
             Divider()
         }
         if store.spaces.isEmpty {
-            Text(store.hasLoaded ? "Keine Spaces in hc ls" : "Lade Spaces …")
+            Text(store.hasLoaded
+                ? l.pick("Keine Spaces in hc ls", "No spaces in hc ls")
+                : l.pick("Lade Spaces …", "Loading spaces …"))
         } else {
             let active = store.spaces.filter { $0.state != .off }.count
-            Text("\(active) von \(store.spaces.count) aktiv")
+            Text(Wording.activeCount(active, of: store.spaces.count, l))
             ForEach(store.spaces) { space in
                 Button {
                     model.toggle(space)
@@ -65,14 +78,14 @@ struct SpaceMenu: View {
             }
         }
         Divider()
-        Button("Konfigurationsdatei öffnen") { model.openConfigFile() }
-        Button("Einstellungen …") {
+        Button(l.pick("Konfigurationsdatei öffnen", "Open configuration file")) { model.openConfigFile() }
+        Button(l.pick("Einstellungen …", "Settings …")) {
             NSApp.activate(ignoringOtherApps: true)
             openSettings()
         }
         .keyboardShortcut(",")
         Divider()
-        Button("Kelpie beenden") { NSApplication.shared.terminate(nil) }
+        Button(l.pick("Kelpie beenden", "Quit Kelpie")) { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
     }
 }

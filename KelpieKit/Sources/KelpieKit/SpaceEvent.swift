@@ -32,15 +32,26 @@ public struct SpaceEvent: Sendable, Equatable {
         }
     }
 
-    /// German title and text for a notification.
-    public var notice: (title: String, text: String) {
+    /// Title and text for a notification.
+    public func notice(_ language: Language) -> (title: String, text: String) {
+        let name = space.space
         switch kind {
         case .needsYou:
-            (space.hasError ? "\(space.space) meldet einen Fehler" : "\(space.space) wartet auf dich",
-             // Without the agent's own text, an error has nothing to add to the title.
-             space.detail ?? (space.hasError ? "" : space.hint ?? ""))
+            return (
+                space.hasError
+                    ? language.pick("\(name) meldet einen Fehler", "\(name) reports an error")
+                    : language.pick("\(name) wartet auf dich", "\(name) is waiting for you"),
+                // Without the agent's own text, an error has nothing to add to the title.
+                space.detail ?? (space.hasError ? "" : space.hint(language) ?? "")
+            )
         case .finished:
-            ("\(space.space) ist fertig", "Der Agent ist bereit für die nächste Aufgabe.")
+            return (
+                language.pick("\(name) ist fertig", "\(name) is finished"),
+                language.pick(
+                    "Der Agent ist bereit für die nächste Aufgabe.",
+                    "The agent is ready for the next task."
+                )
+            )
         }
     }
 }

@@ -22,6 +22,9 @@ public final class DeckModel {
     public private(set) var pending: [String: Pending] = [:]
     /// The latest problem, shown as a banner until dismissed.
     public var banner: String?
+    /// The language of the user interface. The Mac sets it in `hello`; until the first
+    /// connection it is what the app was started with.
+    public private(set) var language: Language
     /// Spaces whose button should draw attention right now, and why.
     public private(set) var flashing: [String: SpaceEvent.Kind] = [:]
 
@@ -29,6 +32,7 @@ public final class DeckModel {
     public var canToggle: Bool { isConnected && mismatchedVersion == nil }
 
     @ObservationIgnored private let deviceName: String
+    @ObservationIgnored private let rememberLanguage: @MainActor (Language) -> Void
     @ObservationIgnored private let statusTimeout: Duration
     @ObservationIgnored private let toggleTimeout: Duration
     @ObservationIgnored private var connection: (any DeckConnection)?
@@ -46,8 +50,12 @@ public final class DeckModel {
         deviceName: String,
         statusTimeout: Duration = DeckProtocol.statusTimeout,
         toggleTimeout: Duration = DeckProtocol.toggleTimeout,
-        flashDuration: Duration = .seconds(6)
+        flashDuration: Duration = .seconds(6),
+        language: Language = .system,
+        rememberLanguage: @escaping @MainActor (Language) -> Void = { _ in }
     ) {
+        self.language = language
+        self.rememberLanguage = rememberLanguage
         self.flashDuration = flashDuration
         self.deviceName = deviceName
         self.statusTimeout = statusTimeout
@@ -95,7 +103,11 @@ public final class DeckModel {
     private func handle(_ message: DeckMessage, connectionID id: Int) {
         guard id == connectionID else { return }
         switch message {
-        case let .hello(version, host):
+        case let .hello(version, host, wanted):
+            if let wanted, wanted != language {
+                language = wanted
+                rememberLanguage(wanted)
+            }
             macName = host
             mismatchedVersion = version == DeckProtocol.version ? nil : version
             send(.hello(version: DeckProtocol.version, host: deviceName))
@@ -163,7 +175,7 @@ public final class DeckModel {
         }
         for (space, waiting) in pending where now > waiting.deadline {
             pending[space] = nil
-            banner = "\(space): keine Antwort vom Mac"
+            banner = "\(space): " + language.pick("keine Antwort vom Mac", "no answer from the Mac")
         }
     }
 }

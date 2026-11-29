@@ -6,6 +6,8 @@ import SwiftUI
 /// where the configuration lives; this is a form on top of it.
 struct SpacesSettingsView: View {
     let model: AppModel
+    @AppStorage(SettingsKey.language) private var languageSetting = "system"
+    private var l: Language { Language(setting: languageSetting) }
     @AppStorage(SettingsKey.agentCommand) private var agentCommand = ""
     @State private var selection: String? = SpacesConfig.defaultsKey
     /// Counts saves, so the editor starts fresh from the file after each one.
@@ -18,9 +20,12 @@ struct SpacesSettingsView: View {
         case let .failure(error):
             VStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle").font(.largeTitle)
-                Text("Die Konfigurationsdatei lässt sich nicht lesen und wird deshalb hier nicht verändert.")
+                Text(l.pick(
+                    "Die Konfigurationsdatei lässt sich nicht lesen und wird deshalb hier nicht verändert.",
+                    "The configuration file cannot be read and is therefore not changed here."
+                ))
                 Text(error.localizedDescription).font(.callout).foregroundStyle(.secondary)
-                Button("Konfigurationsdatei öffnen") { model.openConfigFile() }
+                Button(l.pick("Konfigurationsdatei öffnen", "Open configuration file")) { model.openConfigFile() }
             }
             .multilineTextAlignment(.center)
             .padding(24)
@@ -35,7 +40,7 @@ struct SpacesSettingsView: View {
         let stale = config.configuredSpaces.filter { !live.contains($0) }
         return HStack(spacing: 0) {
             List(selection: $selection) {
-                Label("Vorgabe für alle", systemImage: "square.stack.3d.up")
+                Label(l.pick("Vorgabe für alle", "Default for all"), systemImage: "square.stack.3d.up")
                     .tag(SpacesConfig.defaultsKey)
                 Section("Spaces") {
                     ForEach(live, id: \.self) { name in
@@ -43,7 +48,7 @@ struct SpacesSettingsView: View {
                     }
                 }
                 if !stale.isEmpty {
-                    Section("Nicht aktiv") {
+                    Section(l.pick("Nicht aktiv", "Not active")) {
                         ForEach(stale, id: \.self) { name in
                             row(name, configured: true, hidden: config.isHidden(name)).foregroundStyle(.secondary)
                         }
@@ -54,7 +59,7 @@ struct SpacesSettingsView: View {
             Divider()
             if let name = selection {
                 SpaceEntryEditor(
-                    name: name, config: config, fallbackAgent: fallbackAgent,
+                    name: name, config: config, fallbackAgent: fallbackAgent, l: l,
                     save: { entry in
                         try model.configFile.setEntry(entry, for: name)
                         revision += 1
@@ -62,9 +67,9 @@ struct SpacesSettingsView: View {
                     },
                     openFile: { model.openConfigFile() }
                 )
-                .id("\(name)#\(revision)")
+                .id("\(name)#\(revision)#\(l.rawValue)")
             } else {
-                Text("Space auswählen").foregroundStyle(.secondary)
+                Text(l.pick("Space auswählen", "Select a space")).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -78,11 +83,11 @@ struct SpacesSettingsView: View {
             if hidden {
                 Image(systemName: "eye.slash")
                     .foregroundStyle(.secondary)
-                    .help("Ausgeblendet")
+                    .help(l.pick("Ausgeblendet", "Hidden"))
             } else if configured {
                 Image(systemName: "slider.horizontal.3")
                     .foregroundStyle(.secondary)
-                    .help("Hat einen eigenen Eintrag")
+                    .help(l.pick("Hat einen eigenen Eintrag", "Has an entry of its own"))
             }
         }
         .tag(name)
@@ -99,6 +104,7 @@ private struct SpaceEntryEditor: View {
     let name: String
     let config: SpacesConfig
     let fallbackAgent: String
+    let l: Language
     let save: (SpacesConfig.Entry) throws -> Void
     let openFile: () -> Void
 
@@ -113,9 +119,10 @@ private struct SpaceEntryEditor: View {
     private var isDefaults: Bool { name == SpacesConfig.defaultsKey }
 
     init(
-        name: String, config: SpacesConfig, fallbackAgent: String,
+        name: String, config: SpacesConfig, fallbackAgent: String, l: Language,
         save: @escaping (SpacesConfig.Entry) throws -> Void, openFile: @escaping () -> Void
     ) {
+        self.l = l
         self.name = name
         self.config = config
         self.fallbackAgent = fallbackAgent
@@ -149,66 +156,84 @@ private struct SpaceEntryEditor: View {
     private var inheritedAgent: String {
         let defaults = config.entries[SpacesConfig.defaultsKey]?.normalized.agent
         let command = isDefaults ? fallbackAgent : defaults ?? fallbackAgent
-        return command == SpacesConfig.noAgent ? "kein Agent" : command
+        return command == SpacesConfig.noAgent ? l.pick("kein Agent", "no agent") : command
     }
 
+    private var noCommand: String { l.pick("kein Befehl", "no command") }
+
     private func inheritedHook(_ hook: SpaceHook) -> String {
-        guard !isDefaults else { return "kein Befehl" }
-        return config.hook(hook, for: SpacesConfig.defaultsKey) ?? "kein Befehl"
+        guard !isDefaults else { return noCommand }
+        return config.hook(hook, for: SpacesConfig.defaultsKey) ?? noCommand
     }
 
     private var customAgentMissing: Bool { mode == .custom && edited.agent == nil }
 
     var body: some View {
         Form {
-            Section(isDefaults ? "Vorgabe für alle Spaces ohne eigenen Eintrag" : name) {
+            Section(isDefaults
+                ? l.pick("Vorgabe für alle Spaces ohne eigenen Eintrag", "Default for all spaces without an entry of their own")
+                : name
+            ) {
                 Picker("Agent", selection: $mode) {
-                    Text(isDefaults ? "Befehl aus „Allgemein“" : "Vorgabe verwenden").tag(AgentMode.inherit)
-                    Text("Eigener Befehl").tag(AgentMode.custom)
-                    Text("Kein Agent").tag(AgentMode.none)
+                    Text(isDefaults
+                        ? l.pick("Befehl aus „Allgemein“", "Command from “General”")
+                        : l.pick("Vorgabe verwenden", "Use the default")).tag(AgentMode.inherit)
+                    Text(l.pick("Eigener Befehl", "Own command")).tag(AgentMode.custom)
+                    Text(l.pick("Kein Agent", "No agent")).tag(AgentMode.none)
                 }
                 .pickerStyle(.radioGroup)
                 switch mode {
                 case .inherit:
-                    Text("Zurzeit: \(inheritedAgent)").font(.callout).foregroundStyle(.secondary)
+                    Text(l.pick("Zurzeit: \(inheritedAgent)", "Currently: \(inheritedAgent)"))
+                        .font(.callout).foregroundStyle(.secondary)
                 case .custom:
-                    TextField("Befehl", text: $agent, prompt: Text(SpacesConfig.builtInAgent))
+                    TextField(l.pick("Befehl", "Command"), text: $agent, prompt: Text(SpacesConfig.builtInAgent))
                         .font(.body.monospaced())
                     if customAgentMissing {
-                        Text("Bitte einen Befehl eintragen.").font(.callout).foregroundStyle(.red)
+                        Text(l.pick("Bitte einen Befehl eintragen.", "Please enter a command."))
+                            .font(.callout).foregroundStyle(.red)
                     }
                 case .none:
-                    Text("Ein Tipp auf die Taste führt nur die Befehle unten aus.")
+                    Text(l.pick(
+                        "Ein Tipp auf die Taste führt nur die Befehle unten aus.",
+                        "A tap on the button only runs the commands below."
+                    ))
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
             Section {
-                TextField("Vor dem Start", text: $up, prompt: Text(inheritedHook(.up)))
+                TextField(l.pick("Vor dem Start", "Before starting"), text: $up, prompt: Text(inheritedHook(.up)))
                     .font(.body.monospaced())
-                TextField("Nach dem Beenden", text: $down, prompt: Text(inheritedHook(.down)))
+                TextField(l.pick("Nach dem Beenden", "After stopping"), text: $down, prompt: Text(inheritedHook(.down)))
                     .font(.body.monospaced())
             } footer: {
-                Text("Shell-Befehle, ausgeführt mit /bin/zsh -lc im Ordner des ersten Tabs. Leer heißt: \(isDefaults ? "kein Befehl" : "es gilt die Vorgabe").")
+                Text(l.pick(
+                    "Shell-Befehle, ausgeführt mit /bin/zsh -lc im Ordner des ersten Tabs. Leer heißt: \(isDefaults ? "kein Befehl" : "es gilt die Vorgabe").",
+                    "Shell commands, run with /bin/zsh -lc in the folder of the first tab. Empty means: \(isDefaults ? "no command" : "the default applies")."
+                ))
                     .font(.callout).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !isDefaults {
                 Section {
-                    Toggle("In Kelpie ausblenden", isOn: $hidden)
+                    Toggle(l.pick("In Kelpie ausblenden", "Hide in Kelpie"), isOn: $hidden)
                 } footer: {
-                    Text("Der Space erscheint dann weder im Menü noch auf dem iPad und löst keine Mitteilungen aus. In Herdr ändert sich nichts.")
+                    Text(l.pick(
+                        "Der Space erscheint dann weder im Menü noch auf dem iPad und löst keine Mitteilungen aus. In Herdr ändert sich nichts.",
+                        "The space then appears neither in the menu nor on the iPad and triggers no notifications. Nothing changes in Herdr."
+                    ))
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             Section {
                 HStack {
-                    Button("Konfigurationsdatei öffnen", action: openFile)
+                    Button(l.pick("Konfigurationsdatei öffnen", "Open configuration file"), action: openFile)
                     Spacer()
                     if let problem {
                         Text(problem).font(.callout).foregroundStyle(.red).lineLimit(2)
                     }
-                    Button("Sichern") {
+                    Button(l.pick("Sichern", "Save")) {
                         do {
                             try save(edited)
                         } catch {

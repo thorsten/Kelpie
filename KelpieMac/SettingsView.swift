@@ -16,20 +16,24 @@ enum AppInfo {
 
 struct SettingsView: View {
     let model: AppModel
+    @AppStorage(SettingsKey.language) private var languageSetting = "system"
+    private var l: Language { Language(setting: languageSetting) }
 
     var body: some View {
         TabView {
             GeneralSettingsView(model: model)
-                .tabItem { Label("Allgemein", systemImage: "gearshape") }
+                .tabItem { Label(l.pick("Allgemein", "General"), systemImage: "gearshape") }
             SpacesSettingsView(model: model)
                 .tabItem { Label("Spaces", systemImage: "square.grid.3x3") }
         }
-        .frame(width: 640, height: 430)
+        .frame(width: 640, height: 470)
     }
 }
 
 struct GeneralSettingsView: View {
     let model: AppModel
+    @AppStorage(SettingsKey.language) private var languageSetting = "system"
+    private var l: Language { Language(setting: languageSetting) }
     @AppStorage(SettingsKey.hcPath) private var hcPath = ""
     @AppStorage(SettingsKey.agentCommand) private var agentCommand = ""
     @AppStorage(SettingsKey.useSimulator) private var useSimulator = false
@@ -56,33 +60,55 @@ struct GeneralSettingsView: View {
     }
 
     private var hcProblem: String? {
-        if hcPath.isEmpty { return "Kein Pfad eingetragen." }
-        if !FileManager.default.isExecutableFile(atPath: hcPath) { return "Dort liegt kein ausführbares Programm." }
+        if hcPath.isEmpty { return l.pick("Kein Pfad eingetragen.", "No path entered.") }
+        if !FileManager.default.isExecutableFile(atPath: hcPath) {
+            return l.pick("Dort liegt kein ausführbares Programm.", "There is no executable at that path.")
+        }
         return nil
     }
 
     var body: some View {
         Form {
             Section {
-                TextField("Pfad zu hc", text: $hcPath, prompt: Text("/Users/…/.local/bin/hc"))
+                Picker(l.pick("Sprache", "Language"), selection: $languageSetting) {
+                    Text(l.pick("Wie das System", "Same as the system")).tag("system")
+                    Text("Deutsch").tag("de")
+                    Text("English").tag("en")
+                }
+                Text(l.pick(
+                    "Gilt auch für das iPad, sobald es verbunden ist.",
+                    "Also applies to the iPad once it is connected."
+                ))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .onChange(of: languageSetting) { model.languageChanged() }
+            Section {
+                TextField(l.pick("Pfad zu hc", "Path to hc"), text: $hcPath, prompt: Text("/Users/…/.local/bin/hc"))
                     .onSubmit { model.hcPathChanged() }
                 if let hcProblem {
                     Text(hcProblem).font(.callout).foregroundStyle(.red)
                 }
             }
             Section {
-                TextField("Agent-Befehl", text: $agentCommand, prompt: Text(SpacesConfig.builtInAgent))
-                Text("Gilt, wenn weder der Space noch die Vorgabe unter „Spaces“ einen Befehl festlegt. Leer bedeutet „\(SpacesConfig.builtInAgent)“.")
+                TextField(l.pick("Agent-Befehl", "Agent command"), text: $agentCommand, prompt: Text(SpacesConfig.builtInAgent))
+                Text(l.pick(
+                    "Gilt, wenn weder der Space noch die Vorgabe unter „Spaces“ einen Befehl festlegt. Leer bedeutet „\(SpacesConfig.builtInAgent)“.",
+                    "Applies when neither the space nor the default under “Spaces” sets a command. Empty means “\(SpacesConfig.builtInAgent)”."
+                ))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
             Section {
-                Toggle("Bei der Anmeldung starten", isOn: Binding(
+                Toggle(l.pick("Bei der Anmeldung starten", "Launch at login"), isOn: Binding(
                     get: { launchAtLogin },
                     set: { setLaunchAtLogin($0) }
                 ))
                 if SMAppService.mainApp.status == .requiresApproval {
-                    Text("Bitte in den Systemeinstellungen unter Allgemein → Anmeldeobjekte erlauben.")
+                    Text(l.pick(
+                        "Bitte in den Systemeinstellungen unter Allgemein → Anmeldeobjekte erlauben.",
+                        "Please allow it in System Settings under General → Login Items."
+                    ))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -91,24 +117,36 @@ struct GeneralSettingsView: View {
                 }
             }
             Section {
-                Toggle("Aktive Spaces zuerst anzeigen", isOn: $activeFirst)
-                Text("Im Menü und auf dem iPad: erst was dich braucht, dann was arbeitet, dann was bereit ist. Ausgeschaltete Spaces stehen darunter. Einzelne Spaces lassen sich unter „Spaces“ ausblenden.")
+                Toggle(l.pick("Aktive Spaces zuerst anzeigen", "Show active spaces first"), isOn: $activeFirst)
+                Text(l.pick(
+                    "Im Menü und auf dem iPad: erst was dich braucht, dann was arbeitet, dann was bereit ist. Ausgeschaltete Spaces stehen darunter. Einzelne Spaces lassen sich unter „Spaces“ ausblenden.",
+                    "In the menu and on the iPad: first what needs you, then what is working, then what is ready. Spaces that are off come below. Individual spaces can be hidden under “Spaces”."
+                ))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
             .onChange(of: activeFirst) { model.arrangementChanged() }
-            Section("Mitteilungen") {
-                Toggle("Wenn ein Space auf dich wartet oder einen Fehler meldet", isOn: $notifyNeedsYou)
-                Toggle("Wenn ein Agent fertig ist", isOn: $notifyFinished)
-                if let problem = model.notifier.problem, notifyNeedsYou || notifyFinished {
+            Section(l.pick("Mitteilungen", "Notifications")) {
+                Toggle(l.pick(
+                    "Wenn ein Space auf dich wartet oder einen Fehler meldet",
+                    "When a space is waiting for you or reports an error"
+                ), isOn: $notifyNeedsYou)
+                Toggle(l.pick("Wenn ein Agent fertig ist", "When an agent is finished"), isOn: $notifyFinished)
+                if let problem = model.notifier.problem(l), notifyNeedsYou || notifyFinished {
                     Text(problem).font(.callout).foregroundStyle(.red)
                 }
             }
             .onChange(of: notifyNeedsYou) { model.notifier.settingsChanged() }
             .onChange(of: notifyFinished) { model.notifier.settingsChanged() }
             Section {
-                Toggle("Auch den iPad-Simulator verbinden (127.0.0.1:\(String(DeckProtocol.port)))", isOn: $useSimulator)
-                Text("Für die Entwicklung. Ein iPad am USB-Kabel hat Vorrang.")
+                Toggle(l.pick(
+                    "Auch den iPad-Simulator verbinden (127.0.0.1:\(String(DeckProtocol.port)))",
+                    "Also connect to the iPad simulator (127.0.0.1:\(String(DeckProtocol.port)))"
+                ), isOn: $useSimulator)
+                Text(l.pick(
+                    "Für die Entwicklung. Ein iPad am USB-Kabel hat Vorrang.",
+                    "For development. An iPad on the USB cable takes precedence."
+                ))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

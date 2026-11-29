@@ -31,7 +31,10 @@ final class Deck {
             HcTerminal(address: "t3", agent: "claude-code", status: "working", where: "Busy / 1"),
         ])
         store = SpaceStore(controller: SpaceController(hc: hc, hooks: FakeHookRunner()))
-        pad = DeckModel(deviceName: "iPad mini", statusTimeout: .milliseconds(600), toggleTimeout: .seconds(5))
+        pad = DeckModel(
+            deviceName: "iPad mini", statusTimeout: .milliseconds(600), toggleTimeout: .seconds(5),
+            language: .de
+        )
         listener = try DeckListener(port: 0)
         let pad = pad
         try await listener.start { connection in
@@ -133,6 +136,25 @@ final class Deck {
         deck.link.start()
         await eventually("reconnected") { deck.pad.isConnected && deck.link.isConnected }
         deck.link.stop()
+        deck.listener.stop()
+    }
+
+    @Test func theLanguageSetOnTheMacReachesTheIPad() async throws {
+        let deck = try await Deck()
+        let port = try #require(deck.listener.port)
+        var language = Language.en
+        let link = DeckLink(
+            store: deck.store, transport: TCPDeckTransport(port: port), hostName: "Mac mini",
+            retryInterval: .milliseconds(100), heartbeatInterval: .milliseconds(150),
+            language: { language }
+        )
+        link.start()
+        await eventually("connected in English") { deck.pad.isConnected && deck.pad.language == .en }
+        language = .de
+        link.languageChanged()
+        await eventually("switched to German") { deck.pad.language == .de }
+        #expect(link.state == .connected(peer: "iPad mini"))
+        link.stop()
         deck.listener.stop()
     }
 

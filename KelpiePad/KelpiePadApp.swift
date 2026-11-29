@@ -6,8 +6,14 @@ import UIKit
 @MainActor
 @Observable
 final class PadApp {
-    let deck = DeckModel(deviceName: UIDevice.current.name)
-    /// Why the listener could not start; without it the Mac cannot reach this app.
+    /// The language the Mac asked for last time; before the first connection the system's.
+    let deck = DeckModel(
+        deviceName: UIDevice.current.name,
+        language: Language(setting: UserDefaults.standard.string(forKey: "language")),
+        rememberLanguage: { UserDefaults.standard.set($0.rawValue, forKey: "language") }
+    )
+    /// Why the listener could not start, in the system's words; without the listener
+    /// the Mac cannot reach this app.
     private(set) var listenerProblem: String?
     @ObservationIgnored private var listener: DeckListener?
 
@@ -24,7 +30,7 @@ final class PadApp {
             }
             self.listener = listener
         } catch {
-            listenerProblem = "Port \(DeckProtocol.port) lässt sich nicht öffnen: \(error.localizedDescription)"
+            listenerProblem = error.localizedDescription
         }
     }
 }

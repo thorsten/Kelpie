@@ -53,7 +53,7 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
 @Suite @MainActor struct DeckModelTests {
     let model = DeckModel(
         deviceName: "iPad mini", statusTimeout: .milliseconds(400), toggleTimeout: .milliseconds(600),
-        flashDuration: .milliseconds(300)
+        flashDuration: .milliseconds(300), language: .de
     )
     let mac = FakeMac()
 
@@ -209,6 +209,38 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         second.say(.status(spaces: [space("A", .blocked), space("B", .idle), space("C", .idle)]))
         await eventually("new list") { model.spaces.first?.state == .blocked }
         #expect(model.flashing.isEmpty)
+    }
+
+    @Test func theMacSetsTheLanguageAndItIsRemembered() async {
+        var remembered: [Language] = []
+        let model = DeckModel(
+            deviceName: "iPad mini", toggleTimeout: .milliseconds(300), language: .de,
+            rememberLanguage: { remembered.append($0) }
+        )
+        let mac = FakeMac()
+        model.accept(mac)
+        mac.say(.hello(version: DeckProtocol.version, host: "Mac mini", language: .en))
+        mac.say(.status(spaces: [space("A", .off)]))
+        await eventually("english") { model.language == .en }
+        #expect(remembered == [.en])
+
+        // The timeout banner now comes in English.
+        model.toggle(model.spaces[0])
+        for _ in 0..<4 {
+            try? await Task.sleep(for: .milliseconds(150))
+            mac.say(.status(spaces: model.spaces))
+        }
+        await eventually("timeout") { model.banner == "A: no answer from the Mac" }
+
+        // Changed in the Mac's settings while connected: a second hello.
+        mac.say(.hello(version: DeckProtocol.version, host: "Mac mini", language: .de))
+        await eventually("german") { model.language == .de }
+        #expect(remembered == [.en, .de])
+        // A hello without a language (an older Mac app) changes nothing.
+        mac.say(.hello(version: DeckProtocol.version, host: "Mac mini"))
+        mac.say(.status(spaces: [space("B", .off)]))
+        await eventually("next status") { model.spaces.map(\.space) == ["B"] }
+        #expect(model.language == .de)
     }
 
     @Test func unknownMessagesAreIgnored() async {

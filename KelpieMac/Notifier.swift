@@ -9,8 +9,21 @@ import UserNotifications
 @MainActor
 @Observable
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
+    /// True when macOS does not let Kelpie show notifications.
+    private(set) var isDenied = false
+    /// Why asking for permission failed, in the system's words.
+    private(set) var errorText: String?
+
     /// Why notifications cannot be shown, nil while they can.
-    private(set) var problem: String?
+    func problem(_ language: Language) -> String? {
+        if isDenied {
+            return language.pick(
+                "Mitteilungen sind für Kelpie in den Systemeinstellungen ausgeschaltet.",
+                "Notifications for Kelpie are turned off in System Settings."
+            )
+        }
+        return errorText
+    }
     @ObservationIgnored private var previous: [SpaceStatus] = []
 
     private var wantsNeedsYou: Bool {
@@ -31,15 +44,18 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     /// Asks macOS for permission once one of the switches is on.
     func settingsChanged() {
         guard wantsNeedsYou || wantsFinished else {
-            problem = nil
+            isDenied = false
+            errorText = nil
             return
         }
         Task {
             do {
                 let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-                problem = granted ? nil : "Mitteilungen sind für Kelpie in den Systemeinstellungen ausgeschaltet."
+                isDenied = !granted
+                errorText = nil
             } catch {
-                problem = error.localizedDescription
+                isDenied = false
+                errorText = error.localizedDescription
             }
         }
     }
@@ -53,8 +69,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             case .finished: guard wantsFinished else { continue }
             }
             let content = UNMutableNotificationContent()
-            content.title = event.notice.title
-            content.body = event.notice.text
+            let notice = event.notice(AppLanguage.current)
+            content.title = notice.title
+            content.body = notice.text
             content.sound = .default
             // One notification per space: a newer one replaces the older.
             let request = UNNotificationRequest(identifier: "space." + event.space.space, content: content, trigger: nil)

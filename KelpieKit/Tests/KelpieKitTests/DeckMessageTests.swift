@@ -62,19 +62,19 @@ import Testing
                 AgentStatus(address: "t", agent: "claude-code", status: status, msg: msg, kind: kind),
             ])
         }
-        #expect(space(.blocked, "blocked", kind: "permission").stateLabel == "blockiert")
-        #expect(space(.blocked, "blocked", kind: "permission").hint == "wartet auf eine Erlaubnis")
-        #expect(space(.blocked, "blocked", kind: "question").hint == "wartet auf eine Antwort")
-        #expect(space(.blocked, "blocked", kind: "auth").hint == "wartet auf eine Anmeldung")
-        #expect(space(.blocked, "blocked").hint == "wartet auf dich")
-        #expect(space(.blocked, "blocked", msg: "May I?").hint == "May I?")
-        #expect(space(.blocked, "error").stateLabel == "Fehler")
-        #expect(space(.blocked, "error").hint == "meldet einen Fehler")
-        #expect(space(.blocked, "error", msg: "API overloaded").hint == "API overloaded")
-        #expect(space(.blocked, "error").stopQuestion.title == "A meldet einen Fehler.")
-        #expect(space(.busy, "working").stateLabel == "arbeitet")
-        #expect(space(.busy, "working").hint == nil)
-        #expect(space(.busy, "working").stopQuestion.title == "A arbeitet noch.")
+        #expect(space(.blocked, "blocked", kind: "permission").stateLabel(.de) == "blockiert")
+        #expect(space(.blocked, "blocked", kind: "permission").hint(.de) == "wartet auf eine Erlaubnis")
+        #expect(space(.blocked, "blocked", kind: "question").hint(.de) == "wartet auf eine Antwort")
+        #expect(space(.blocked, "blocked", kind: "auth").hint(.de) == "wartet auf eine Anmeldung")
+        #expect(space(.blocked, "blocked").hint(.de) == "wartet auf dich")
+        #expect(space(.blocked, "blocked", msg: "May I?").hint(.de) == "May I?")
+        #expect(space(.blocked, "error").stateLabel(.de) == "Fehler")
+        #expect(space(.blocked, "error").hint(.de) == "meldet einen Fehler")
+        #expect(space(.blocked, "error", msg: "API overloaded").hint(.de) == "API overloaded")
+        #expect(space(.blocked, "error").stopQuestion(.de).title == "A meldet einen Fehler.")
+        #expect(space(.busy, "working").stateLabel(.de) == "arbeitet")
+        #expect(space(.busy, "working").hint(.de) == nil)
+        #expect(space(.busy, "working").stopQuestion(.de).title == "A arbeitet noch.")
     }
 
     @Test func theVersionIsTwo() {
@@ -188,7 +188,7 @@ import Testing
 
     @Test func noticeWording() {
         func notice(_ kind: SpaceEvent.Kind, _ space: SpaceStatus) -> [String] {
-            let notice = SpaceEvent(kind: kind, space: space).notice
+            let notice = SpaceEvent(kind: kind, space: space).notice(.de)
             return [notice.title, notice.text]
         }
         #expect(notice(.needsYou, space("A", .blocked, status: "blocked", msg: "May I run rm?"))
@@ -202,4 +202,67 @@ import Testing
         #expect(notice(.finished, space("A", .idle, status: "idle"))
             == ["A ist fertig", "Der Agent ist bereit für die nächste Aufgabe."])
     }
+}
+
+@Suite struct LanguageTests {
+    func space(_ state: SpaceState, _ status: String, msg: String? = nil, kind: String? = nil) -> SpaceStatus {
+        SpaceStatus(space: "A", state: state, terminals: 1, agents: [
+            AgentStatus(address: "t", agent: "claude-code", status: status, msg: msg, kind: kind),
+        ])
+    }
+
+    @Test func settingPicksTheLanguageAndAnythingElseFollowsTheSystem() {
+        #expect(Language(setting: "de") == .de)
+        #expect(Language(setting: "en") == .en)
+        #expect(Language(setting: "system") == Language.system)
+        #expect(Language(setting: nil) == Language.system)
+        #expect(Language(setting: "fr") == Language.system)
+    }
+
+    @Test func systemLanguageIsGermanOnlyForGerman() {
+        #expect(Language.language(forPreferred: ["de-DE", "en-US"]) == .de)
+        #expect(Language.language(forPreferred: ["de"]) == .de)
+        #expect(Language.language(forPreferred: ["en-GB", "de-DE"]) == .en)
+        #expect(Language.language(forPreferred: ["fr-FR"]) == .en)
+        #expect(Language.language(forPreferred: []) == .en)
+    }
+
+    @Test func englishWording() {
+        #expect(SpaceState.allCasesForTest.map { $0.label(.en) } == ["off", "ready", "working", "blocked"])
+        #expect(SpaceState.allCasesForTest.map { $0.label(.de) } == ["aus", "bereit", "arbeitet", "blockiert"])
+        #expect(space(.blocked, "error").stateLabel(.en) == "Error")
+        #expect(space(.blocked, "error").hint(.en) == "reports an error")
+        #expect(space(.blocked, "blocked", kind: "permission").hint(.en) == "waiting for permission")
+        #expect(space(.blocked, "blocked", kind: "question").hint(.en) == "waiting for an answer")
+        #expect(space(.blocked, "blocked", kind: "auth").hint(.en) == "waiting for sign-in")
+        #expect(space(.blocked, "blocked").hint(.en) == "waiting for you")
+        // The agent's own text is never translated.
+        #expect(space(.busy, "working", msg: "Tests laufen").hint(.en) == "Tests laufen")
+        #expect(space(.busy, "working").stopQuestion(.en).title == "A is still working.")
+        #expect(space(.blocked, "blocked").stopQuestion(.en).title == "A is waiting for you.")
+        #expect(Wording.activeCount(3, of: 14, .en) == "3 of 14 active")
+        #expect(Wording.activeCount(3, of: 14, .de) == "3 von 14 aktiv")
+    }
+
+    @Test func englishNotices() {
+        let finished = SpaceEvent(kind: .finished, space: space(.idle, "idle")).notice(.en)
+        #expect(finished.title == "A is finished")
+        #expect(finished.text == "The agent is ready for the next task.")
+        let needsYou = SpaceEvent(kind: .needsYou, space: space(.blocked, "blocked", kind: "permission")).notice(.en)
+        #expect(needsYou.title == "A is waiting for you")
+        #expect(needsYou.text == "waiting for permission")
+    }
+
+    @Test func helloCarriesTheLanguageAndOldPeersIgnoreIt() throws {
+        let line = DeckCodec.encode(.hello(version: 2, host: "Mac mini", language: .en))
+        #expect(String(decoding: line, as: UTF8.self) == #"{"host":"Mac mini","lang":"en","type":"hello","v":2}"# + "\n")
+        #expect(try DeckCodec.decode(line.dropLast()) == .hello(version: 2, host: "Mac mini", language: .en))
+        // Without the field, and with a language this build does not know.
+        #expect(try DeckCodec.decode(Data(#"{"type":"hello","v":2,"host":"m"}"#.utf8)) == .hello(version: 2, host: "m"))
+        #expect(try DeckCodec.decode(Data(#"{"type":"hello","v":2,"host":"m","lang":"fr"}"#.utf8)) == .hello(version: 2, host: "m"))
+    }
+}
+
+extension SpaceState {
+    static let allCasesForTest: [SpaceState] = [.off, .idle, .busy, .blocked]
 }
