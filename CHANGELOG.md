@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.2 – 2026-11-29
+
+### Changed
+
+- **Why a toggle failed, in your language.** When a space could not be started or
+  stopped, the banner on the iPad and the alert on the Mac were always English. Kelpie
+  now says the kinds of failure it knows in German or English: no free shell tab, an
+  agent that kept working after the interrupt, a blocked agent that takes no input, a
+  terminal that is gone, a failed or hanging hook, an invalid `spaces.json`, `hc` that
+  cannot be started or does not answer. When stopping fails for some agents of a space,
+  it names each terminal with its reason. What `hc` or a hook said itself is quoted
+  unchanged.
+- The line in the Mac menu for a failing `hc ls` follows the language too.
+
+Both apps changed, and the protocol version is still 2. The Mac alert needs the Mac app
+of 0.4.2, the iPad banner both apps of 0.4.2; an older app on either side shows the
+English text as before.
+
 ## 0.4.1 – 2026-11-29
 
 ### Added
