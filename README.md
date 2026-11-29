@@ -16,7 +16,8 @@ The connection runs over the USB cable only (usbmux). Nothing listens on the net
 
 ![The iPad app: one button per space, colored by state](docs/images/ipad.png)
 
-*The iPad app with example spaces: gray is off, green ready, orange working, red needs you.*
+*The iPad app with example spaces, what needs you first: red needs you, orange is working,
+green ready, gray off.*
 
 <img src="docs/images/mac.png" alt="The Mac app's menu: every space with its state" width="360">
 
