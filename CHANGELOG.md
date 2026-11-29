@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.4 – 2026-11-29
+
+### Added
+
+- **What a failed hook printed, in the Mac menu.** When an `up` or `down` hook fails,
+  the menu gets a note above the spaces: "⚠️ <space>: hook failed (<time>)". Its submenu
+  shows the hook's command and the last ten lines it printed, so you see why without
+  running the hook by hand. "Copy output" puts the lines on the clipboard, "Remove this
+  note" clears it; it also goes when the space is toggled with success. The note appears
+  whoever asked for the toggle: the menu, the iPad or a notification.
+
+The output stays on the Mac. The iPad shows the failure as before, with the last line
+of the hook's error output.
+
+Only the Mac app changed. The iPad app of 0.4.2 works with it unchanged.
+
 ## 0.4.3 – 2026-11-29
 
 ### Added

@@ -21,7 +21,6 @@ These need no new data source; the Mac already has the information.
 | Idea | What it gives you | Effort |
 |---|---|---|
 | Several agents per space | A space with two agents shows only its leading one. A long press could open a sheet listing every agent with its status and text. | M |
-| Hook output | When an `up` or `down` hook fails, only the failure is reported. Keep the last lines of its output and show them in the Mac menu. | S |
 
 ## 2. The iPad as a better status board
 
@@ -104,10 +103,11 @@ Listed so they are not forgotten, and so the reason they are not built stays wri
 The first small ones shipped: progress on the button, time in the current state and
 the menu bar icon with the overall state in 0.4.0, the tone on the iPad in 0.4.1, the
 reasons for a failed toggle in both languages in 0.4.2, the stop button on the Mac's
-notifications in 0.4.3. Next in line, small and touching no line:
+notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4. Next in line,
+small and touching no line:
 
-1. Hook output: the last lines of a failed hook in the Mac menu.
-2. Interrupt without stopping, as a second choice in the confirmation.
+1. Interrupt without stopping, as a second choice in the confirmation.
+2. Stop all: one button that sends `/exit` to every idle agent.
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the
