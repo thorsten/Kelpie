@@ -48,10 +48,12 @@ public struct SpacesConfig: Sendable, Equatable {
         }
     }
 
+    #if os(macOS)
     public static var defaultURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appending(path: ".config/kelpie/spaces.json", directoryHint: .notDirectory)
     }
+    #endif
 
     /// A missing file is the empty configuration; an unreadable or invalid one is an error.
     public static func load(from url: URL) throws -> SpacesConfig {

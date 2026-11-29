@@ -15,6 +15,7 @@ enum SettingsKey {
 @Observable
 final class AppModel {
     let store: SpaceStore
+    let link: DeckLink
     let configFile = SpacesConfigFile()
     /// Shown in the menu while `hc` has not been found.
     private(set) var setupProblem: String?
@@ -32,6 +33,11 @@ final class AppModel {
             }
         )
         store = SpaceStore(controller: controller, eventSource: ProcessHcEventSource(path: path))
+        // Until the USB transport exists (step 5): the iPad simulator on this Mac.
+        link = DeckLink(
+            store: store, transport: TCPDeckTransport(),
+            hostName: Host.current().localizedName ?? "Mac"
+        )
         Task { await self.start() }
     }
 
@@ -44,6 +50,7 @@ final class AppModel {
             }
         }
         store.start()
+        link.start()
     }
 
     func hcPathChanged() {

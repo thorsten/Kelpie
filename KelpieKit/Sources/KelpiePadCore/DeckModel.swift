@@ -1,0 +1,148 @@
+import Foundation
+import KelpieKit
+import Observation
+
+/// Everything the button grid shows (SPEC.md 6). Fed by the one connection from the Mac.
+@MainActor
+@Observable
+public final class DeckModel {
+    public struct Pending: Sendable, Equatable {
+        public var id: String
+        /// The state when the button was tapped; the "…" ends when it changes.
+        public var stateAtTap: SpaceState
+        var deadline: ContinuousClock.Instant
+    }
+
+    /// As delivered by the Mac. Kept after a disconnect, so the last state stays visible.
+    public private(set) var spaces: [SpaceStatus] = []
+    public private(set) var isConnected = false
+    public private(set) var macName: String?
+    /// The Mac's protocol version when it differs from ours; nothing is toggled then.
+    public private(set) var mismatchedVersion: Int?
+    public private(set) var pending: [String: Pending] = [:]
+    /// The latest problem, shown as a banner until dismissed.
+    public var banner: String?
+
+    public var activeCount: Int { spaces.filter { $0.state != .off }.count }
+    public var canToggle: Bool { isConnected && mismatchedVersion == nil }
+
+    @ObservationIgnored private let deviceName: String
+    @ObservationIgnored private let statusTimeout: Duration
+    @ObservationIgnored private let toggleTimeout: Duration
+    @ObservationIgnored private var connection: (any DeckConnection)?
+    @ObservationIgnored private var connectionID = 0
+    @ObservationIgnored private var readTask: Task<Void, Never>?
+    @ObservationIgnored private var watchdog: Task<Void, Never>?
+    @ObservationIgnored private var lastStatus: ContinuousClock.Instant?
+
+    public init(
+        deviceName: String,
+        statusTimeout: Duration = DeckProtocol.statusTimeout,
+        toggleTimeout: Duration = DeckProtocol.toggleTimeout
+    ) {
+        self.deviceName = deviceName
+        self.statusTimeout = statusTimeout
+        self.toggleTimeout = toggleTimeout
+    }
+
+    /// Takes over a new connection from the Mac. There is exactly one: a new one
+    /// replaces the old one.
+    public func accept(_ newConnection: any DeckConnection) {
+        connection?.close()
+        readTask?.cancel()
+        connection = newConnection
+        connectionID += 1
+        let id = connectionID
+        lastStatus = nil
+        mismatchedVersion = nil
+        startWatchdog()
+        readTask = Task { [weak self] in
+            var framer = LineFramer()
+            do {
+                for try await chunk in newConnection.incoming {
+                    // Oversized lines and invalid JSON throw and thereby close the connection.
+                    for message in try framer.messages(from: chunk) {
+                        self?.handle(message, connectionID: id)
+                    }
+                }
+            } catch {
+                // Treated like a closed connection.
+            }
+            newConnection.close()
+            self?.connectionEnded(id)
+        }
+    }
+
+    private func connectionEnded(_ id: Int) {
+        guard id == connectionID else { return }
+        connection = nil
+        lastStatus = nil
+        isConnected = false
+        // Whether a toggle on its way still arrived is unknown; the next status shows it.
+        pending.removeAll()
+    }
+
+    private func handle(_ message: DeckMessage, connectionID id: Int) {
+        guard id == connectionID else { return }
+        switch message {
+        case let .hello(version, host):
+            macName = host
+            mismatchedVersion = version == DeckProtocol.version ? nil : version
+            send(.hello(version: DeckProtocol.version, host: deviceName))
+        case let .status(newSpaces):
+            spaces = newSpaces
+            lastStatus = .now
+            isConnected = true
+            for space in newSpaces {
+                if let waiting = pending[space.space], waiting.stateAtTap != space.state {
+                    pending[space.space] = nil
+                }
+            }
+            for name in pending.keys where !newSpaces.contains(where: { $0.space == name }) {
+                pending[name] = nil
+            }
+        case let .result(id, ok, text):
+            guard !ok, let space = pending.first(where: { $0.value.id == id })?.key else { return }
+            pending[space] = nil
+            banner = "\(space): \(text)"
+        case .toggle:
+            // Only the iPad sends this.
+            break
+        }
+    }
+
+    private func send(_ message: DeckMessage) {
+        guard let connection else { return }
+        Task { try? await connection.send(DeckCodec.encode(message)) }
+    }
+
+    /// A tap on a button. The caller has asked for confirmation before passing `force`.
+    public func toggle(_ space: SpaceStatus, force: Bool = false) {
+        guard canToggle, pending[space.space] == nil else { return }
+        let id = UUID().uuidString
+        pending[space.space] = Pending(id: id, stateAtTap: space.state, deadline: .now + toggleTimeout)
+        send(.toggle(id: id, space: space.space, force: force))
+    }
+
+    /// Checks the two deadlines of the protocol: 6 s without `status`, 30 s per toggle.
+    private func startWatchdog() {
+        guard watchdog == nil else { return }
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(200))
+                self?.checkDeadlines()
+            }
+        }
+    }
+
+    private func checkDeadlines() {
+        let now = ContinuousClock.now
+        if isConnected, let lastStatus, now - lastStatus > statusTimeout {
+            isConnected = false
+        }
+        for (space, waiting) in pending where now > waiting.deadline {
+            pending[space] = nil
+            banner = "\(space): keine Antwort vom Mac"
+        }
+    }
+}

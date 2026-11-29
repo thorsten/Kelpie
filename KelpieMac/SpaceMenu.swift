@@ -40,6 +40,15 @@ struct SpaceMenu: View {
 
     var body: some View {
         let store = model.store
+        switch model.link.state {
+        case let .connected(peer):
+            Text("iPad verbunden" + (peer.map { " (\($0))" } ?? ""))
+        case let .versionMismatch(theirs):
+            Text("iPad verbunden, aber Versionen passen nicht: Mac \(DeckProtocol.version), iPad \(theirs). Vom iPad wird nichts geschaltet.")
+        case .searching, .stopped:
+            Text("iPad nicht verbunden")
+        }
+        Divider()
         if let problem = model.setupProblem ?? store.listError {
             Text(problem)
             Divider()

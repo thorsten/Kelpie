@@ -160,8 +160,12 @@ Mac → iPad:
 iPad → Mac:
 
 ```json
+{"type":"hello","v":1,"host":"iPad mini"}
 {"type":"toggle","id":"<uuid>","space":"phpMyFAQ","force":false}
 ```
+
+The iPad answers the Mac's `hello` with its own. Without it the Mac could not know the
+iPad's version, and "both sides show a notice" below would not be possible.
 
 Rules:
 
@@ -169,7 +173,12 @@ Rules:
 - The Mac sends `status` on every change, and at least every 2 s as a heartbeat.
 - The iPad counts as disconnected when no `status` arrived for 6 s.
 - A `toggle` on a space in state `busy` without `force:true` is rejected with `ok:false`.
-- If `v` does not match, both sides show a version mismatch notice and toggle nothing.
+- If `v` does not match, both sides show a version mismatch notice and toggle nothing:
+  the iPad sends no `toggle`, and the Mac answers any `toggle` with `ok:false`. The Mac
+  also rejects a `toggle` that arrives before the iPad's `hello`.
+- A `result` with `ok:true` does not end the button's "…"; only the changed state in a
+  later `status` does.
+- When the connection closes, the iPad shows "disconnected" at once, without waiting 6 s.
 
 ## 5. Mac app
 
@@ -258,7 +267,8 @@ connection drops, go back to waiting. USB devices only, no Wi-Fi sync: ignore ev
 `Attached` whose `ConnectionType` is not `"USB"`.
 
 Wrap the transport in a protocol `DeckTransport`, with a second implementation over plain
-TCP on `127.0.0.1` for tests and the iPad simulator.
+TCP on `127.0.0.1` for tests and the iPad simulator. The simulator shares the Mac's
+loopback interface, so the Mac app reaches the simulated iPad app at `127.0.0.1:27042`.
 
 ### 5.6 User interface
 

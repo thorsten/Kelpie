@@ -1,0 +1,160 @@
+import Foundation
+import KelpieKit
+import KelpieMacCore
+import KelpiePadCore
+import Testing
+
+@MainActor
+func eventually(_ what: String, within timeout: Duration = .seconds(5), _ condition: () async -> Bool) async {
+    let deadline = ContinuousClock.now + timeout
+    while ContinuousClock.now < deadline {
+        if await condition() { return }
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    Issue.record("timed out waiting for: \(what)")
+}
+
+/// The Mac core and the iPad core, connected over TCP on 127.0.0.1, with a fake `hc`.
+@MainActor
+final class Deck {
+    let hc: FakeHcClient
+    let store: SpaceStore
+    let link: DeckLink
+    let listener: DeckListener
+    let pad: DeckModel
+    var states: [String: [SpaceState]] = [:]
+
+    init() async throws {
+        hc = FakeHcClient(terminals: [
+            HcTerminal(address: "t1", agent: "claude-code", status: "idle", where: "phpMyFAQ / 1"),
+            HcTerminal(address: "t9", agent: "zsh", where: "Voltopia / 1"),
+            HcTerminal(address: "t3", agent: "claude-code", status: "working", where: "Busy / 1"),
+        ])
+        store = SpaceStore(controller: SpaceController(hc: hc, hooks: FakeHookRunner()))
+        pad = DeckModel(deviceName: "iPad mini", statusTimeout: .milliseconds(600), toggleTimeout: .seconds(5))
+        listener = try DeckListener(port: 0)
+        let pad = pad
+        try await listener.start { connection in
+            Task { @MainActor in pad.accept(connection) }
+        }
+        let port = try #require(listener.port)
+        link = DeckLink(
+            store: store, transport: TCPDeckTransport(port: port), hostName: "Mac mini",
+            retryInterval: .milliseconds(100), heartbeatInterval: .milliseconds(150)
+        )
+        await store.refresh()
+    }
+
+    func state(_ space: String) -> SpaceState? {
+        pad.spaces.first { $0.space == space }?.state
+    }
+
+    /// Records every state the iPad sees for a space, without repeats.
+    func record(_ space: String) {
+        Task { @MainActor in
+            while !Task.isCancelled {
+                if let state = self.state(space), self.states[space, default: []].last != state {
+                    self.states[space, default: []].append(state)
+                }
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+        }
+    }
+}
+
+@Suite(.serialized) @MainActor struct DeckIntegrationTests {
+    @Test func toggleTravelsFromTheIPadToHcAndTheStatusComesBack() async throws {
+        let deck = try await Deck()
+        deck.link.start()
+        await eventually("both sides connected") {
+            deck.pad.isConnected && deck.link.state == .connected(peer: "iPad mini")
+        }
+        #expect(deck.pad.macName == "Mac mini")
+        #expect(deck.pad.spaces.map(\.space) == ["Busy", "phpMyFAQ", "Voltopia"])
+        #expect(deck.state("Voltopia") == .off)
+        deck.record("Voltopia")
+
+        // Start.
+        deck.pad.toggle(try #require(deck.pad.spaces.first { $0.space == "Voltopia" }))
+        #expect(deck.pad.pending["Voltopia"] != nil)
+        await eventually("Voltopia idle") { deck.state("Voltopia") == .idle && deck.pad.pending.isEmpty }
+        #expect(await deck.hc.actions == [.send("t9", "sandbox run claude")])
+
+        // Stop.
+        deck.pad.toggle(try #require(deck.pad.spaces.first { $0.space == "Voltopia" }))
+        await eventually("Voltopia off") { deck.state("Voltopia") == .off && deck.pad.pending.isEmpty }
+        #expect(await deck.hc.actions == [.send("t9", "sandbox run claude"), .send("t9", "/exit")])
+        #expect(deck.states["Voltopia"] == [.off, .idle, .off])
+        #expect(deck.pad.banner == nil)
+        deck.link.stop()
+        deck.listener.stop()
+    }
+
+    @Test func busyNeedsForce() async throws {
+        let deck = try await Deck()
+        deck.link.start()
+        await eventually("connected") { deck.pad.isConnected && deck.link.state == .connected(peer: "iPad mini") }
+        let busy = try #require(deck.pad.spaces.first { $0.space == "Busy" })
+
+        deck.pad.toggle(busy, force: false)
+        await eventually("rejected") { deck.pad.banner != nil }
+        #expect(deck.pad.banner?.contains("busy") == true)
+        #expect(await deck.hc.actions.isEmpty)
+
+        deck.pad.toggle(busy, force: true)
+        await eventually("stopped") { deck.state("Busy") == .off }
+        #expect(await deck.hc.actions == [.interrupt("t3"), .wait("t3"), .send("t3", "/exit")])
+        deck.link.stop()
+        deck.listener.stop()
+    }
+
+    @Test func statusFollowsChangesOnTheMac() async throws {
+        let deck = try await Deck()
+        deck.link.start()
+        await eventually("connected") { deck.pad.isConnected }
+        await deck.hc.setStatus("working", of: "t1")
+        await deck.store.refresh()
+        await eventually("phpMyFAQ busy") { deck.state("phpMyFAQ") == .busy }
+        deck.link.stop()
+        deck.listener.stop()
+    }
+
+    @Test func disconnectIsDetectedAndTheMacReconnectsByItself() async throws {
+        let deck = try await Deck()
+        deck.link.start()
+        await eventually("connected") { deck.pad.isConnected }
+
+        // The Mac app quits.
+        deck.link.stop()
+        await eventually("iPad sees the disconnect") { !deck.pad.isConnected }
+        #expect(deck.pad.spaces.count == 3)
+
+        // The Mac app comes back; the iPad side was never restarted.
+        deck.link.start()
+        await eventually("reconnected") { deck.pad.isConnected && deck.link.isConnected }
+        deck.link.stop()
+        deck.listener.stop()
+    }
+
+    @Test func theMacKeepsSearchingWhileNobodyListens() async throws {
+        let deck = try await Deck()
+        let port = try #require(deck.listener.port)
+        deck.listener.stop()
+        try await Task.sleep(for: .milliseconds(100))
+        let link = DeckLink(
+            store: deck.store, transport: TCPDeckTransport(port: port), hostName: "Mac mini",
+            retryInterval: .milliseconds(50), heartbeatInterval: .milliseconds(150)
+        )
+        link.start()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(link.state == .searching)
+
+        // The iPad app starts later, on the same port.
+        let listener = try DeckListener(port: port)
+        let pad = deck.pad
+        try await listener.start { connection in Task { @MainActor in pad.accept(connection) } }
+        await eventually("connected") { link.isConnected && pad.isConnected }
+        link.stop()
+        listener.stop()
+    }
+}

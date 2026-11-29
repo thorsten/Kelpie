@@ -1,0 +1,190 @@
+import Foundation
+import KelpieKit
+import Testing
+@testable import KelpiePadCore
+
+/// The Mac's end of a connection, in memory.
+final class FakeMac: DeckConnection, @unchecked Sendable {
+    let incoming: AsyncThrowingStream<Data, any Error>
+    private let toPad: AsyncThrowingStream<Data, any Error>.Continuation
+    private let lock = NSLock()
+    private var received = Data()
+    private(set) var isClosed = false
+
+    init() {
+        (incoming, toPad) = AsyncThrowingStream.makeStream(of: Data.self, throwing: (any Error).self)
+    }
+
+    func send(_ data: Data) async throws {
+        lock.withLock { received.append(data) }
+    }
+
+    func close() {
+        lock.withLock { isClosed = true }
+        toPad.finish()
+    }
+
+    /// What the Mac writes to the iPad.
+    func say(_ message: DeckMessage) { toPad.yield(DeckCodec.encode(message)) }
+    func sayRaw(_ text: String) { toPad.yield(Data(text.utf8)) }
+
+    /// What the iPad wrote to the Mac so far.
+    var heard: [DeckMessage] {
+        var framer = LineFramer()
+        return (try? framer.messages(from: lock.withLock { received })) ?? []
+    }
+
+    var closed: Bool { lock.withLock { isClosed } }
+}
+
+@MainActor
+func eventually(_ what: String = "", within timeout: Duration = .seconds(3), _ condition: () -> Bool) async {
+    let deadline = ContinuousClock.now + timeout
+    while !condition() && ContinuousClock.now < deadline {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(condition(), "timed out waiting for: \(what)")
+}
+
+func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
+    SpaceStatus(space: name, state: state, terminals: 1, agents: [])
+}
+
+@Suite @MainActor struct DeckModelTests {
+    let model = DeckModel(deviceName: "iPad mini", statusTimeout: .milliseconds(400), toggleTimeout: .milliseconds(600))
+    let mac = FakeMac()
+
+    func connect(_ spaces: [SpaceStatus] = [space("A", .off), space("B", .idle), space("C", .busy)]) async {
+        model.accept(mac)
+        mac.say(.hello(version: 1, host: "Mac mini"))
+        mac.say(.status(spaces: spaces))
+        await eventually("connected") { model.isConnected }
+    }
+
+    @Test func showsWhatTheMacSendsAndAnswersHello() async {
+        await connect()
+        #expect(model.macName == "Mac mini")
+        #expect(model.spaces.map(\.space) == ["A", "B", "C"])
+        #expect(model.activeCount == 2)
+        #expect(model.canToggle)
+        await eventually("hello back") { mac.heard == [.hello(version: 1, host: "iPad mini")] }
+    }
+
+    @Test func aTapSendsToggleAndWaitsUntilTheStateChanges() async throws {
+        await connect()
+        model.toggle(model.spaces[0])
+        #expect(model.pending["A"]?.stateAtTap == .off)
+        await eventually("toggle sent") { mac.heard.count == 2 }
+        guard case let .toggle(id, name, force) = mac.heard[1] else {
+            Issue.record("expected a toggle")
+            return
+        }
+        #expect(name == "A")
+        #expect(force == false)
+
+        // Same state again: still waiting. A successful result alone does not end it.
+        mac.say(.status(spaces: [space("A", .off), space("B", .idle), space("C", .busy)]))
+        mac.say(.result(id: id, ok: true, message: "started"))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.pending["A"] != nil)
+
+        mac.say(.status(spaces: [space("A", .idle), space("B", .idle), space("C", .busy)]))
+        await eventually("state changed") { model.pending.isEmpty }
+        #expect(model.banner == nil)
+    }
+
+    @Test func aFailedResultShowsTheBanner() async {
+        await connect()
+        model.toggle(model.spaces[0])
+        await eventually("toggle sent") { mac.heard.count == 2 }
+        guard case let .toggle(id, _, _) = mac.heard[1] else { return }
+        mac.say(.result(id: id, ok: false, message: "no free shell tab in 'A'"))
+        await eventually("banner") { model.banner == "A: no free shell tab in 'A'" }
+        #expect(model.pending.isEmpty)
+    }
+
+    @Test func forceIsPassedOn() async {
+        await connect()
+        model.toggle(model.spaces[2], force: true)
+        await eventually("toggle sent") { mac.heard.count == 2 }
+        guard case let .toggle(_, name, force) = mac.heard[1] else { return }
+        #expect(name == "C")
+        #expect(force)
+    }
+
+    @Test func aToggleWithoutAnyEffectTimesOut() async {
+        await connect()
+        model.toggle(model.spaces[0])
+        // Keep the connection alive past the toggle timeout.
+        for _ in 0..<5 {
+            try? await Task.sleep(for: .milliseconds(200))
+            mac.say(.status(spaces: model.spaces))
+        }
+        await eventually("timeout") { model.pending.isEmpty }
+        #expect(model.banner == "A: keine Antwort vom Mac")
+        #expect(model.isConnected)
+    }
+
+    @Test func countsAsDisconnectedWithoutStatusButKeepsTheLastState() async {
+        await connect()
+        // The connection stays open and silent.
+        await eventually("status timeout") { !model.isConnected }
+        #expect(mac.closed == false)
+        #expect(model.spaces.count == 3)
+        #expect(model.canToggle == false)
+        model.toggle(model.spaces[0])
+        #expect(model.pending.isEmpty)
+
+        mac.say(.status(spaces: model.spaces))
+        await eventually("back") { model.isConnected }
+    }
+
+    @Test func aClosedConnectionIsDisconnectedAtOnce() async {
+        await connect()
+        mac.close()
+        await eventually("closed") { !model.isConnected }
+        #expect(model.spaces.count == 3)
+    }
+
+    @Test func aVersionMismatchTogglesNothing() async {
+        model.accept(mac)
+        mac.say(.hello(version: 2, host: "Mac mini"))
+        mac.say(.status(spaces: [space("A", .off)]))
+        await eventually("connected") { model.isConnected }
+        #expect(model.mismatchedVersion == 2)
+        #expect(model.canToggle == false)
+        model.toggle(model.spaces[0])
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(mac.heard == [.hello(version: 1, host: "iPad mini")])
+    }
+
+    @Test func aNewConnectionReplacesTheOldOne() async {
+        await connect()
+        let second = FakeMac()
+        model.accept(second)
+        #expect(mac.closed)
+        second.say(.hello(version: 1, host: "MacBook"))
+        second.say(.status(spaces: [space("Z", .idle)]))
+        await eventually("second") { model.macName == "MacBook" && model.spaces.map(\.space) == ["Z"] }
+        // Leftovers of the first connection change nothing.
+        mac.say(.status(spaces: []))
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(model.spaces.map(\.space) == ["Z"])
+        #expect(model.isConnected)
+    }
+
+    @Test(arguments: ["{not json}\n", String(repeating: "x", count: DeckProtocol.maxLineBytes + 1)])
+    func invalidInputClosesTheConnection(garbage: String) async {
+        await connect()
+        mac.sayRaw(garbage)
+        await eventually("closed") { mac.closed && !model.isConnected }
+    }
+
+    @Test func unknownMessagesAreIgnored() async {
+        await connect()
+        mac.sayRaw(#"{"type":"future","x":1}"# + "\n")
+        mac.say(.status(spaces: [space("A", .busy)]))
+        await eventually("still alive") { model.spaces == [space("A", .busy)] }
+        #expect(mac.closed == false)
+    }
+}

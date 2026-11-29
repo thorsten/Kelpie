@@ -41,7 +41,34 @@ targets:
         # No App Sandbox: the app runs hc and opens /var/run/usbmuxd.
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: YES
+  KelpiePad:
+    type: application
+    platform: iOS
+    sources:
+      - KelpiePad
+    dependencies:
+      - package: KelpieKit
+        product: KelpieKit
+      - package: KelpieKit
+        product: KelpiePadCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).KelpiePad
+        PRODUCT_NAME: Kelpie
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "2"
+        INFOPLIST_KEY_CFBundleDisplayName: Kelpie
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
 schemes:
+  KelpiePad:
+    build:
+      targets:
+        KelpiePad: all
+    run:
+      config: Debug
   KelpieMac:
     build:
       targets:
@@ -53,3 +80,5 @@ schemes:
       targets:
         - package: KelpieKit/KelpieKitTests
         - package: KelpieKit/KelpieMacCoreTests
+        - package: KelpieKit/KelpiePadCoreTests
+        - package: KelpieKit/KelpieIntegrationTests

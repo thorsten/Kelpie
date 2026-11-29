@@ -10,8 +10,8 @@ struct KelpieMacApp: App {
         MenuBarExtra {
             SpaceMenu(model: model)
         } label: {
-            // Filled while an iPad is connected (from step 5 on).
-            Image(systemName: "square.grid.3x3")
+            // Filled while an iPad is connected.
+            Image(systemName: model.link.isConnected ? "square.grid.3x3.fill" : "square.grid.3x3")
         }
         .menuBarExtraStyle(.menu)
 

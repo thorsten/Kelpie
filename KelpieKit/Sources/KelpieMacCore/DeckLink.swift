@@ -1,0 +1,128 @@
+import Foundation
+import KelpieKit
+import Observation
+
+/// The Mac's end of the connection (SPEC.md 4): connects to the iPad, says hello,
+/// sends `status` on every change and as a heartbeat, and answers `toggle`.
+@MainActor
+@Observable
+public final class DeckLink {
+    public enum State: Sendable, Equatable {
+        case stopped
+        case searching
+        case connected(peer: String?)
+        /// Connected, but the iPad app speaks another protocol version; nothing is toggled.
+        case versionMismatch(theirs: Int)
+    }
+
+    public private(set) var state: State = .stopped
+
+    public var isConnected: Bool {
+        switch state {
+        case .connected, .versionMismatch: true
+        case .stopped, .searching: false
+        }
+    }
+
+    @ObservationIgnored private let store: SpaceStore
+    @ObservationIgnored private let transport: any DeckTransport
+    @ObservationIgnored private let hostName: String
+    @ObservationIgnored private let retryInterval: Duration
+    @ObservationIgnored private let heartbeatInterval: Duration
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    public init(
+        store: SpaceStore, transport: any DeckTransport, hostName: String,
+        retryInterval: Duration = .seconds(2),
+        heartbeatInterval: Duration = DeckProtocol.heartbeatInterval
+    ) {
+        self.store = store
+        self.transport = transport
+        self.hostName = hostName
+        self.retryInterval = retryInterval
+        self.heartbeatInterval = heartbeatInterval
+    }
+
+    public func start() {
+        guard task == nil else { return }
+        state = .searching
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                if let connection = try? await self.transport.connect() {
+                    await self.serve(connection)
+                    connection.close()
+                    if !Task.isCancelled { self.state = .searching }
+                }
+                try? await Task.sleep(for: self.retryInterval)
+            }
+        }
+    }
+
+    public func stop() {
+        task?.cancel()
+        task = nil
+        state = .stopped
+    }
+
+    /// Runs one connection until it ends.
+    private func serve(_ connection: any DeckConnection) async {
+        state = .connected(peer: nil)
+        let observer = store.observe { spaces in
+            Task { try? await connection.send(DeckCodec.encode(.status(spaces: spaces))) }
+        }
+        defer { store.removeObserver(observer) }
+
+        let heartbeat = Task { [store, heartbeatInterval] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: heartbeatInterval)
+                if Task.isCancelled { return }
+                do {
+                    try await connection.send(DeckCodec.encode(.status(spaces: store.spaces)))
+                } catch {
+                    // A dead connection: closing it ends the read loop below.
+                    connection.close()
+                    return
+                }
+            }
+        }
+        defer { heartbeat.cancel() }
+
+        do {
+            try await connection.send(DeckCodec.encode(.hello(version: DeckProtocol.version, host: hostName)))
+            try await connection.send(DeckCodec.encode(.status(spaces: store.spaces)))
+            var framer = LineFramer()
+            for try await chunk in connection.incoming {
+                // Oversized lines and invalid JSON throw and thereby close the connection.
+                for message in try framer.messages(from: chunk) {
+                    handle(message, on: connection)
+                }
+            }
+        } catch {
+            // Falls through to closing; the caller goes back to searching.
+        }
+    }
+
+    private func handle(_ message: DeckMessage, on connection: any DeckConnection) {
+        switch message {
+        case let .hello(version, host):
+            state = version == DeckProtocol.version ? .connected(peer: host) : .versionMismatch(theirs: version)
+        case let .toggle(id, space, force):
+            Task { [store] in
+                let outcome: ToggleOutcome
+                switch self.state {
+                case .connected(peer: .some):
+                    outcome = await store.toggle(space, force: force)
+                case let .versionMismatch(theirs):
+                    outcome = ToggleOutcome(ok: false, message: "protocol version mismatch: Mac \(DeckProtocol.version), iPad \(theirs)")
+                default:
+                    outcome = ToggleOutcome(ok: false, message: "the iPad has not said hello yet")
+                }
+                try? await connection.send(DeckCodec.encode(.result(id: id, ok: outcome.ok, message: outcome.message)))
+            }
+        case .status, .result:
+            // Only the Mac sends these.
+            break
+        }
+    }
+}
