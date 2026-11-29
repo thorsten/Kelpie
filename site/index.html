@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kelpie – start and stop Herdr spaces from an iPad</title>
+<meta name="description" content="Kelpie turns an iPad into a control deck for the Herdr spaces of your Mac: one button per space, colored by state, connected over a USB cable.">
+<link rel="canonical" href="https://thorsten.github.io/Kelpie/">
+<link rel="alternate" hreflang="en" href="https://thorsten.github.io/Kelpie/">
+<link rel="alternate" hreflang="de" href="https://thorsten.github.io/Kelpie/de/">
+<link rel="alternate" hreflang="x-default" href="https://thorsten.github.io/Kelpie/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kelpie – start and stop Herdr spaces from an iPad">
+<meta property="og:description" content="One button per space, colored by state, connected over a USB cable.">
+<meta property="og:url" content="https://thorsten.github.io/Kelpie/">
+<meta property="og:image" content="https://thorsten.github.io/Kelpie/images/ipad.png">
+<meta name="theme-color" content="#f7f7f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="images/favicon.png">
+<link rel="apple-touch-icon" href="images/icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <a class="brand" href="./"><img src="images/icon.png" alt="" width="256" height="256">Kelpie</a>
+  <nav class="tools" aria-label="Site">
+    <a href="de/" lang="de" hreflang="de">Deutsch</a>
+    <a href="https://github.com/thorsten/Kelpie">GitHub</a>
+    <button id="theme-toggle" type="button" hidden data-to-light="Switch to light mode" data-to-dark="Switch to dark mode">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main>
+
+<div class="hero">
+  <h1>Your agents, one button each.</h1>
+  <p class="lead">Kelpie turns an iPad into a control deck for the Herdr spaces of your Mac. One button per space, the color is the state, and a USB cable is the only connection.</p>
+  <div class="actions">
+    <a class="button primary" href="https://github.com/thorsten/Kelpie/releases/latest">Download the Mac app</a>
+    <a class="button" href="https://github.com/thorsten/Kelpie">Source code on GitHub</a>
+  </div>
+  <p class="fine">Free and open source. macOS 14 and iPadOS 17 or later.</p>
+  <figure class="shot">
+    <img src="images/ipad.png" alt="The iPad app: twelve buttons, one per space, in red, orange, green and gray" width="1200" height="790">
+    <figcaption>The iPad app with example spaces. What needs you comes first.</figcaption>
+  </figure>
+</div>
+
+<section id="colors">
+  <h2>The color is the state</h2>
+  <ul class="states">
+    <li class="tile off"><strong>Gray</strong><p>No agent runs in this space. A tap starts one.</p><span class="state">off</span></li>
+    <li class="tile idle"><strong>Green</strong><p>The agent is idle. A tap stops it.</p><span class="state">ready</span></li>
+    <li class="tile busy"><strong>Orange</strong><p>The agent is working, and says in a few words on what.</p><span class="state">working</span></li>
+    <li class="tile blocked"><strong>Red</strong><p>The agent waits for you: a permission, a question.</p><span class="state">blocked</span></li>
+  </ul>
+</section>
+
+<section id="features">
+  <h2>What it does</h2>
+  <div class="features">
+    <div>
+      <h3>A tap starts, a tap stops</h3>
+      <p>A tap starts the agent in the space's first free shell tab, or shuts it down cleanly with <code>/exit</code>. An orange or red button asks first, because the agent is interrupted before it is stopped.</p>
+    </div>
+    <div>
+      <h3>See what is going on</h3>
+      <p>Under the name the agent says in a few words what it is doing. A bar shows its progress if it reports one, and next to the state stands for how long the space has been in it.</p>
+    </div>
+    <div>
+      <h3>Find a space by its shape</h3>
+      <p>Give each space a symbol of your choice. The color keeps meaning the state and nothing else.</p>
+    </div>
+    <div>
+      <h3>Know when you are needed</h3>
+      <p>When a space starts to need you, the Mac shows a notification and the button on the iPad pulses.</p>
+    </div>
+  </div>
+</section>
+
+<section id="mac">
+  <div class="split">
+    <div>
+      <h2>Works without an iPad, too</h2>
+      <p>The Mac app sits in the menu bar and lists every space with its state. A click toggles a space.</p>
+    </div>
+    <img src="images/mac.png" alt="The Mac app's menu: every space with a colored dot and its state" width="1126" height="1202">
+  </div>
+</section>
+
+<section id="usb">
+  <h2>Over the cable, and only over the cable</h2>
+  <p>The connection runs over the USB cable only (usbmux). Nothing listens on the network.</p>
+</section>
+
+<section id="start">
+  <h2>Get started</h2>
+  <ol class="steps">
+    <li>Start Kelpie on the Mac. It lives in the menu bar and looks for <code>hc</code> in the <code>PATH</code> of your login shell.</li>
+    <li>Start Kelpie on the iPad and plug it into the Mac. Within a few seconds the iPad shows one button per space.</li>
+    <li>Tap a gray button to start the agent, a green one to stop it.</li>
+  </ol>
+  <div class="note">
+    <p><strong>The iPad app is one you build yourself.</strong> There is no download for it: an iPad app outside the App Store runs only on devices registered with the developer account that signed it. You build and install it with your own Apple developer account; <a href="https://github.com/thorsten/Kelpie#build">the README shows how</a>.</p>
+  </div>
+</section>
+
+<section id="requirements">
+  <h2>What you need</h2>
+  <ul class="plain">
+    <li>macOS 14 or later with the Herdr app and its command line tool <code>hc</code></li>
+    <li>iPadOS 17 or later</li>
+    <li>To build the iPad app: Xcode with Swift 6, and XcodeGen</li>
+  </ul>
+</section>
+
+</main>
+
+<footer class="foot">
+  <span>Kelpie is open source under the MIT license.</span>
+  <a href="https://github.com/thorsten/Kelpie">GitHub</a>
+  <a href="legal.html">Legal notice and privacy</a>
+</footer>
+
+</div>
+</body>
+</html>
