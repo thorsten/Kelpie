@@ -29,7 +29,7 @@ These need no new data source; the Mac already has the information.
 | Blocked spaces first and larger | When one space is red and nine are gray, the red one could take a double-width tile. | M |
 | Own order and pinning | Sorting is alphabetical within a state. Let a space be pinned to the front, or let the order be set by hand in the Mac's settings (`order` in `spaces.json`). | M |
 | Color or symbol per space | An optional `icon` (SF Symbol name) or accent color per space in `spaces.json`, to find a space by shape and not only by name. | S |
-| Night dimming | The screen stays awake while connected. Dim it after a time without changes, or between two set hours, and wake it on a change. | S |
+| Dimming between two set hours | 0.4.10 dims after a time without changes. A second rule could dim between two hours of the day, whatever happens. | S |
 | iPhone layout | The same app on an iPhone on the cable: a single column instead of a grid. The core does not care about the device. | M |
 | Live Activity or lock screen widget | The count of spaces that need you and that work, visible with the iPad locked. Needs the app to keep its listener alive in the background, which iPadOS limits; to be checked before anything is built. | L |
 
@@ -101,11 +101,11 @@ the menu bar icon with the overall state in 0.4.0, the tone on the iPad in 0.4.1
 reasons for a failed toggle in both languages in 0.4.2, the stop button on the Mac's
 notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4, interrupt
 without stopping in 0.4.5, stop all ready spaces in 0.4.6, the `hc` version check in
-0.4.7, restarting a space in 0.4.8, a global shortcut for the Mac menu in 0.4.9. Next
-in line, small and touching no line:
+0.4.7, restarting a space in 0.4.8, a global shortcut for the Mac menu in 0.4.9,
+dimming the iPad in 0.4.10. Next in line, small and touching no line:
 
-1. Night dimming of the iPad's screen.
-2. Color or symbol per space.
+1. Color or symbol per space.
+2. Quiet hours for the Mac's notifications.
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the

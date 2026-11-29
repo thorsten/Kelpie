@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.10 – 2026-11-29
+
+### Added
+
+- **The iPad dims when nothing happens.** For a board that stays on in a room at night.
+  In the iPad's "…" menu, "Dim when nothing happens" can be set to 5 minutes, 15 minutes
+  or 1 hour; it is off by default. When no space has changed its state and nobody has
+  touched the screen for that long, the screen goes dark. It comes back when a space
+  changes its state, for instance when an agent finishes or starts to wait for you, and
+  when you touch it.
+  - The first touch on the dimmed screen only wakes it. It cannot hit a button and stop
+    a space by accident.
+  - An agent that keeps working with new texts does not keep the screen bright; only a
+    change of state does.
+  - The app turns the iPad's own brightness down and gives it back afterwards, also
+    when the connection is lost or the app leaves the foreground.
+
+Only the iPad app changed. The Mac app of 0.4.9 works with it unchanged.
+
 ## 0.4.9 – 2026-11-29
 
 ### Added
