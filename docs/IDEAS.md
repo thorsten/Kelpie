@@ -52,7 +52,6 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 |---|---|---|
 | Global keyboard shortcut | Open the menu, or toggle a chosen space, from anywhere. | S |
 | Shortcuts and App Intents | "Start space", "Stop space", "Spaces that need me" as actions for the Shortcuts app, and with that for Focus modes, automations and Spotlight. | M |
-| Notification with an action | The "needs you" notification gets a button "Stop agent", and the "finished" one a button "Stop" as well. | S |
 | Quiet hours | No notifications during a Focus mode of your choice, or between two set hours. | S |
 | Desktop widget | A WidgetKit widget with the same list as the menu. Needs an app group and a shared snapshot file; the app has no sandbox today, so the widget extension would be the first sandboxed part. | M |
 | Update notice | A check against the GitHub releases page, at most once a day and only if switched on, that says a newer version exists. An outgoing request only; still nothing listens. | S |
@@ -104,11 +103,11 @@ Listed so they are not forgotten, and so the reason they are not built stays wri
 
 The first small ones shipped: progress on the button, time in the current state and
 the menu bar icon with the overall state in 0.4.0, the tone on the iPad in 0.4.1, the
-reasons for a failed toggle in both languages in 0.4.2. Next in line, small and
-touching no line:
+reasons for a failed toggle in both languages in 0.4.2, the stop button on the Mac's
+notifications in 0.4.3. Next in line, small and touching no line:
 
-1. Notification with an action ("Stop agent").
-2. Hook output: the last lines of a failed hook in the Mac menu.
+1. Hook output: the last lines of a failed hook in the Mac menu.
+2. Interrupt without stopping, as a second choice in the confirmation.
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the

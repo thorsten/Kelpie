@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.3 – 2026-11-29
+
+### Added
+
+- **A stop button on the Mac's notifications.** The notification that a space needs you
+  has a button "Stop agent", the one that an agent finished a button "Stop". macOS shows
+  the button when the pointer is over the notification, or under "Options".
+  - The button only ever stops. If the agent is gone by the time you press it, nothing
+    happens; it does not start a new one.
+  - Under "needs you" it stops the waiting agent without asking again. If you answered
+    in the meantime and the agent works again, it is left alone.
+  - Under "finished" it stops the idle agent. If the agent has new work or waits for
+    you by then, it is left alone.
+  - When the stop is refused or fails, a second notification says why.
+
+Only the Mac app changed. The iPad app of 0.4.2 works with it unchanged.
+
 ## 0.4.2 – 2026-11-29
 
 ### Changed
