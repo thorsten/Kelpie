@@ -141,6 +141,14 @@ def check_page(site, rel, lang, pages, errors):
     if "width=device-width" not in named.get("viewport", ""):
         fault("no meta viewport")
 
+    # What a shared link shows: every page says what it is and where it lives.
+    shared = {a.get("property"): a.get("content", "") for a in metas if a.get("property")}
+    for name in ("og:type", "og:title", "og:description"):
+        if not shared.get(name, "").strip():
+            fault(f"no meta {name}")
+    if shared.get("og:url") != canonical(rel):
+        fault(f"og:url must be {canonical(rel)}")
+
     links = [a for tag, a, _ in tags if tag == "link"]
     canonicals = [a.get("href") for a in links if a.get("rel") == "canonical"]
     if canonicals != [canonical(rel)]:
@@ -168,6 +176,8 @@ def check_page(site, rel, lang, pages, errors):
                 is_link = tag == "a" and (url.startswith("https://") or url.startswith("mailto:"))
                 if not is_link:
                     fault(f'<{tag}> points to "{url}"; only links may leave the site')
+            elif site not in path.parents:
+                fault(f'"{url}" points outside the site; it would not be published')
             elif not path.is_file():
                 fault(f'"{url}" does not exist')
             elif fragment and path.suffix == ".html":
@@ -220,8 +230,6 @@ def check_page(site, rel, lang, pages, errors):
         if "style" in attributes:
             fault(f"<{tag}> has a style attribute; styles belong in style.css")
 
-    return named
-
 
 def luminance(color):
     color = color.strip().lstrip("#")
@@ -256,6 +264,14 @@ def check_css(site, errors):
     for number, line in enumerate(css.splitlines(), start=1):
         if COLOR_LITERAL.search(line) and not PROPERTY_LINE.match(line):
             fault(f"line {number}: a color outside the custom properties")
+
+    # The stylesheet may load only what lies next to it: no font, no image and no
+    # other stylesheet from another server or from the root of the host.
+    loaded = re.findall(r"url\(\s*['\"]?([^'\")\s]+)", css)
+    loaded += re.findall(r"@import\s+['\"]([^'\"]+)", css)
+    for target in loaded:
+        if SCHEME.match(target) or target.startswith("/"):
+            fault(f'loads "{target}"; only relative paths inside the site are allowed')
 
     light = properties(css, ":root")
     system_dark = properties(css, ':root:not([data-theme="light"])')

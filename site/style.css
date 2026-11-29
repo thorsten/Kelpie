@@ -11,7 +11,9 @@
   --muted: #595959;
   --border: #dadad5;
   --shadow: rgba(0, 0, 0, 0.14);
-  --off: #4d4d4d;
+  /* The state colors of KelpiePad/DeckView.swift, the same in both modes. Orange is a
+     little darker than in the app, so white text on it reaches a contrast of 4.5:1. */
+  --off: #383838;
   --idle: #1f7a3d;
   --busy: #a36100;
   --blocked: #b82924;
@@ -27,7 +29,6 @@
     --muted: #a6a6a6;
     --border: #333333;
     --shadow: rgba(0, 0, 0, 0.5);
-    --off: #383838;
   }
 }
 
@@ -39,7 +40,6 @@
   --muted: #a6a6a6;
   --border: #333333;
   --shadow: rgba(0, 0, 0, 0.5);
-  --off: #383838;
 }
 
 *,
@@ -98,8 +98,10 @@ code {
 
 /* Header */
 
+/* Brand and tools go on two lines when one is too narrow (small phone, large text). */
 .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -108,6 +110,7 @@ code {
 
 .brand {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 0.5rem;
   font-size: 1.2rem;
@@ -123,6 +126,7 @@ code {
 
 .tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1.1rem;
   font-size: 0.95rem;

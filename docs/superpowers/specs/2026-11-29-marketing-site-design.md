@@ -46,7 +46,9 @@ Both languages have the same sections in the same order:
 2. Hero: one sentence of benefit, a button "Download the Mac app" (releases page), a
    button "Source code" (repository), and below them the iPad screenshot.
 3. The four colors: gray off, green ready, orange working, red needs you; one sentence
-   each. The color values are those of `KelpiePad/DeckView.swift`.
+   each. The color values are those of `KelpiePad/DeckView.swift`; orange is a little
+   darker than in the app (`#a36100`), because white text on the app's orange reaches a
+   contrast of only 4.2:1.
 4. What it does: a tap starts or stops the agent; progress and time in state; a symbol
    per space; notification on the Mac and a pulsing button when a space needs you; the
    menu bar app that works without an iPad, with the Mac screenshot.
