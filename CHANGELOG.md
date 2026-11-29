@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.1 – 2026-11-29
+
+### Added
+
+- **Actions that run in a shell tab.** An action can be typed into a free shell tab of
+  its space instead of being run out of sight, so you see it run and can stop it there:
+  tick "in a tab" next to the action in the Mac's settings, or set `"tab": true` in
+  `spaces.json`. That suits commands that keep running, such as a dev server or a log.
+  Kelpie picks the free shell with the highest tab number that sits at its prompt (the
+  agent starts in the lowest) and types nothing if there is none. It reports that the
+  command was typed, not how it ends: the iPad's note reads "runs in a tab".
+
+Both apps changed, and the protocol version is still 2. With an iPad app of 0.5.0 such
+an action works too, but its note says "done".
+
 ## 0.5.0 – 2026-11-29
 
 ### Added
