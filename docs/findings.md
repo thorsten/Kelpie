@@ -327,3 +327,23 @@ assumption that `hc` has no such time.
 What this means: the time a space has been in its state need not start with the Mac
 app. 0.4.0 does not use `status_ms`; it stamps the changes it sees itself. 0.4.1 takes
 `status_ms` and falls back to its own stamps (SPEC.md 5.7).
+
+## Features of 0.4.1 to 0.4.10 on the real devices
+
+**Confirmed by the user** on 2026-11-29, not observed by the agent. These were built and
+tested against the fake `hc` only; the user then tried each on the Mac and the iPad mini
+and reported that all of them worked. Which spaces and which cases were tried was not
+recorded.
+
+- The tone on the iPad when a space starts to need you (0.4.1).
+- The stop button on the Mac's notifications (0.4.3).
+- "Interrupt only" for a working space (0.4.5).
+- "Stop all ready spaces" (0.4.6).
+- Restarting a space (0.4.8), including that a shell is back at its prompt within the
+  30 s the Mac waits after `/exit`, with the real Box.
+- The global shortcut: recording it in the settings and opening the menu with it (0.4.9).
+- Dimming the iPad's screen and getting the brightness back (0.4.10).
+
+Not part of this: the symbol per space (0.4.11), the note for an unchecked `hc` version
+with a real other version (0.4.7), and the submenu with a real failed hook's output
+(0.4.4). Those were seen in the demo mode or covered by tests only.
