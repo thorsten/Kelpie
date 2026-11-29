@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.2 – 2026-11-29
+
+### Fixed
+
+- **A space whose agent had finished was shown as working.** Claude Code reports the
+  status `done` after a finished turn, while it waits at its prompt. Kelpie took every
+  status other than `idle` for work in progress, so the space stayed orange. `done` now
+  counts as idle: the space is green, the "finished" notification comes at that moment,
+  and stopping the space sends `/exit` without interrupting first.
+
+The state is worked out on the Mac, so the iPad app of 0.3.0 shows the right color as
+soon as the Mac app is updated. Until the iPad app is updated too, it may still show a
+finished agent's last text under the name.
+
 ## 0.3.1 – 2026-11-29
 
 ### Added
