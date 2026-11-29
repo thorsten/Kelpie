@@ -557,11 +557,20 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 - Header: connection state, Mac name from `hello`, "n von m aktiv".
 - Disconnected: buttons grayed out, last known state stays visible.
 - The screen stays awake while connected (`isIdleTimerDisabled`); can be turned off.
+- The screen can dim when nothing happens, for a board that stands in a room at night:
+  off by default, in the menu "nie", after 5 minutes, 15 minutes or 1 hour. Nothing
+  happens as long as no space changes its state and nobody touches the screen; a new
+  `msg` under the same state does not count, so long work dims too. The app then turns
+  the iPad's brightness down to 5 % (a darker setting stays) and lays a dark veil over
+  the grid. A change of state, a new connection or a touch brings the old brightness
+  back. The first touch on the dimmed screen only wakes it and reaches no button. The
+  brightness is also given back when the connection is lost and when the app leaves the
+  foreground.
 - Order: as delivered by the Mac. There the spaces are sorted alphabetically,
   case-insensitive, and with the setting "Aktive Spaces zuerst anzeigen" (on by default)
   grouped by state first: `blocked`, `busy`, `idle`, then `off`. Hidden spaces are not
   sent. The same list is the Mac menu. Buttons animate to their new place.
-- The "…" menu holds the three switches, "Alle bereiten Spaces beenden …" (see 5.3;
+- The "…" menu holds the three switches, the choice for dimming, "Alle bereiten Spaces beenden …" (see 5.3;
   with a confirmation that names them, sends `stop_idle`, and every space meant shows
   "…" until its state changes; only when the Mac's `hello` said it can) and a line with version, git commit and copyright.
 - The language is the one the Mac sent in `hello`. The iPad remembers it; before its
@@ -623,7 +632,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   that can, stop all with one request for several spaces, a restart that waits for the
   result, invalid input, a known and an
   unknown problem in the banner, flashing, the
-  time in a state with a clock that differs from the Mac's, what is reported for the
+  time in a state with a clock that differs from the Mac's, going quiet and waking for
+  the dimming, what is reported for the
   tone, the tone as a WAV file).
 - `KelpieIntegrationTests`: the Mac core and the iPad core connected over TCP on
   `127.0.0.1` with a fake `hc`: a toggle from the iPad to `hc` and the status back,

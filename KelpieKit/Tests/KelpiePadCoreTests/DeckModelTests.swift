@@ -416,6 +416,50 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(samples.first == 0)
     }
 
+    @Test func goesQuietWhenNothingHappensAndWakesOnNewsOrATouch() async {
+        await connect()
+        // Never, unless asked for.
+        try? await Task.sleep(for: .milliseconds(150))
+        #expect(model.isQuiet == false)
+
+        model.dimAfter = .milliseconds(250)
+        func heartbeat(_ spaces: [SpaceStatus]) { mac.say(.status(spaces: spaces)) }
+        var spaces = model.spaces
+        // The same states again and again, with a new text: that is nothing happening.
+        spaces[2] = SpaceStatus(space: "C", state: .busy, terminals: 1, agents: [
+            AgentStatus(address: "t1", agent: "claude-code", status: "working", msg: "Still at it"),
+        ])
+        for _ in 0..<4 {
+            try? await Task.sleep(for: .milliseconds(120))
+            heartbeat(spaces)
+        }
+        await eventually("quiet") { model.isQuiet }
+
+        // A touch wakes it, and the wait starts anew.
+        model.userDidInteract()
+        #expect(model.isQuiet == false)
+        for _ in 0..<4 {
+            try? await Task.sleep(for: .milliseconds(120))
+            heartbeat(spaces)
+        }
+        await eventually("quiet again") { model.isQuiet }
+
+        // So does a space that changes its state.
+        spaces[2] = space("C", .blocked)
+        heartbeat(spaces)
+        await eventually("woken by news") { !model.isQuiet }
+
+        // Without a connection there is nothing to dim for.
+        for _ in 0..<4 {
+            try? await Task.sleep(for: .milliseconds(120))
+            heartbeat(spaces)
+        }
+        await eventually("quiet a third time") { model.isQuiet }
+        mac.close()
+        await eventually("disconnected") { !model.isConnected }
+        await eventually("not quiet") { !model.isQuiet }
+    }
+
     @Test func unknownMessagesAreIgnored() async {
         await connect()
         mac.sayRaw(#"{"type":"future","x":1}"# + "\n")

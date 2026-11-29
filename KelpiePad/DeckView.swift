@@ -20,6 +20,9 @@ struct DeckView: View {
     @AppStorage("keepAwake") private var keepAwake = true
     @AppStorage("flashButtons") private var flashButtons = true
     @AppStorage("soundNeedsYou") private var soundNeedsYou = false
+    /// Minutes without news or a touch after which the screen is dimmed; 0 for never.
+    @AppStorage("dimAfterMinutes") private var dimAfterMinutes = 0
+    @Environment(\.scenePhase) private var scenePhase
     @State private var confirming: SpaceStatus?
     /// The spaces "stop all" was asked for, while its question is on screen.
     @State private var confirmingStopIdle: [String]?
@@ -66,6 +69,27 @@ struct DeckView: View {
             .opacity(deck.isConnected ? 1 : 0.4)
         }
         .background(Color(white: 0.07).ignoresSafeArea())
+        // Any tap counts as someone being there, also one that hits no button.
+        .simultaneousGesture(TapGesture().onEnded { deck.userDidInteract() })
+        .overlay {
+            if deck.isQuiet {
+                // Darker still than the backlight alone, and the first tap only wakes
+                // the screen: it must not land on a button and stop a space.
+                Color.black.opacity(0.6)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { deck.userDidInteract() }
+                    .accessibilityLabel(l.pick("Bildschirm aufwecken", "Wake the screen"))
+                    .accessibilityAddTraits(.isButton)
+            }
+        }
+        .animation(.easeInOut(duration: 0.6), value: deck.isQuiet)
+        .onChange(of: dimAfterMinutes, initial: true) {
+            deck.dimAfter = dimAfterMinutes > 0 ? .seconds(dimAfterMinutes * 60) : nil
+        }
+        .onChange(of: deck.isQuiet, initial: true) { applyDimming() }
+        // The brightness belongs to the whole iPad: give it back when the app steps aside.
+        .onChange(of: scenePhase) { applyDimming() }
         .alert(
             confirming?.stopQuestion(l, canInterrupt: deck.macCanInterrupt).title ?? "",
             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
@@ -116,6 +140,10 @@ struct DeckView: View {
         return "Kelpie \(version)\(commit) · \(copyright)"
     }
 
+    private func applyDimming() {
+        ScreenDimmer.shared.set(dimmed: deck.isQuiet && scenePhase == .active)
+    }
+
     private func applyIdleTimer() {
         UIApplication.shared.isIdleTimerDisabled = keepAwake && deck.isConnected
     }
@@ -140,6 +168,13 @@ struct DeckView: View {
                 Toggle(l.pick("Bildschirm anlassen, solange verbunden", "Keep the screen on while connected"), isOn: $keepAwake)
                 Toggle(l.pick("Tasten aufleuchten lassen, wenn sich etwas tut", "Let buttons pulse when something happens"), isOn: $flashButtons)
                 Toggle(l.pick("Ton, wenn ein Space dich braucht", "Sound when a space needs you"), isOn: $soundNeedsYou)
+                Picker(l.pick("Abdunkeln, wenn sich nichts tut", "Dim when nothing happens"), selection: $dimAfterMinutes) {
+                    Text(l.pick("nie", "never")).tag(0)
+                    Text(l.pick("nach 5 Minuten", "after 5 minutes")).tag(5)
+                    Text(l.pick("nach 15 Minuten", "after 15 minutes")).tag(15)
+                    Text(l.pick("nach 1 Stunde", "after 1 hour")).tag(60)
+                }
+                .pickerStyle(.menu)
                 if deck.macCanStopIdle {
                     Section {
                         Button(Wording.stopIdle(l) + " …", role: .destructive) {

@@ -31,6 +31,15 @@ public final class DeckModel {
     /// Spaces whose button should draw attention right now, and why.
     public private(set) var flashing: [String: SpaceEvent.Kind] = [:]
 
+    /// After how long without news or a touch the screen may be dimmed; nil for never.
+    /// A setting of the app.
+    public var dimAfter: Duration? {
+        didSet { updateQuiet() }
+    }
+    /// True when nothing happened for `dimAfter` while connected: no space changed its
+    /// state and nobody touched the screen. The app dims the screen then.
+    public private(set) var isQuiet = false
+
     public var activeCount: Int { spaces.filter { $0.state != .off }.count }
     public var canToggle: Bool { isConnected && mismatchedVersion == nil }
     /// Whether the connected Mac can interrupt an agent without stopping it (its
@@ -58,6 +67,8 @@ public final class DeckModel {
     /// False until the first `status` of a connection: what changed while nobody was
     /// connected is not news.
     @ObservationIgnored private var hasStatusOnThisConnection = false
+    /// The last time a space changed its state, a connection began or the screen was touched.
+    @ObservationIgnored private var lastActivity = ContinuousClock.now
     /// Ids of requests that were for several spaces at once.
     @ObservationIgnored private var groupRequests: Set<String> = []
     @ObservationIgnored private let wallClock: @MainActor () -> Date
@@ -155,6 +166,11 @@ public final class DeckModel {
                 if !events.isEmpty { onEvents(events) }
             }
             hasStatusOnThisConnection = true
+            // A new text under the same state is no reason to light up the room.
+            func states(_ list: [SpaceStatus]) -> [String: SpaceState] {
+                Dictionary(list.map { ($0.space, $0.state) }, uniquingKeysWith: { first, _ in first })
+            }
+            if states(newSpaces) != states(spaces) || !isConnected { noteActivity() }
             spaces = newSpaces
             lastStatus = .now
             isConnected = true
@@ -189,9 +205,25 @@ public final class DeckModel {
         Task { try? await connection.send(DeckCodec.encode(message)) }
     }
 
+    /// A touch anywhere on the screen: ends the quiet and starts the wait anew.
+    public func userDidInteract() {
+        noteActivity()
+    }
+
+    private func noteActivity() {
+        lastActivity = .now
+        updateQuiet()
+    }
+
+    private func updateQuiet() {
+        let quiet = dimAfter.map { isConnected && ContinuousClock.now - lastActivity > $0 } ?? false
+        if quiet != isQuiet { isQuiet = quiet }
+    }
+
     /// The second choice for a working space: interrupt its agents, which stay. The
     /// "…" ends like a toggle's, when the state changes.
     public func interrupt(_ space: SpaceStatus) {
+        noteActivity()
         guard canToggle, macCanInterrupt, pending[space.space] == nil else { return }
         let id = UUID().uuidString
         pending[space.space] = Pending(id: id, stateAtTap: space.state, deadline: .now + toggleTimeout)
@@ -201,6 +233,7 @@ public final class DeckModel {
     /// Stops the space and starts it again. The caller has asked for confirmation
     /// before passing `force`. The "…" stays until the Mac reports the result.
     public func restart(_ space: SpaceStatus, force: Bool = false) {
+        noteActivity()
         guard canToggle, macCanRestart, pending[space.space] == nil else { return }
         let id = UUID().uuidString
         pending[space.space] = Pending(
@@ -213,6 +246,7 @@ public final class DeckModel {
     /// stops each only if it is still idle. Every one of them shows "…" until its
     /// state changes.
     public func stopIdle(_ names: [String]) {
+        noteActivity()
         let wanted = spaces.filter { names.contains($0.space) && pending[$0.space] == nil }
         guard canToggle, macCanStopIdle, !wanted.isEmpty else { return }
         let id = UUID().uuidString
@@ -232,6 +266,7 @@ public final class DeckModel {
 
     /// A tap on a button. The caller has asked for confirmation before passing `force`.
     public func toggle(_ space: SpaceStatus, force: Bool = false) {
+        noteActivity()
         guard canToggle, pending[space.space] == nil else { return }
         let id = UUID().uuidString
         pending[space.space] = Pending(id: id, stateAtTap: space.state, deadline: .now + toggleTimeout)
@@ -254,6 +289,7 @@ public final class DeckModel {
         if isConnected, let lastStatus, now - lastStatus > statusTimeout {
             isConnected = false
         }
+        updateQuiet()
         for (space, deadline) in flashDeadlines where now > deadline {
             flashDeadlines[space] = nil
             flashing[space] = nil
