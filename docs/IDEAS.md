@@ -39,7 +39,6 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 | Idea | What it gives you | Effort |
 |---|---|---|
 | Several agent commands per space | `"agents": {"Claude": "sandbox run claude", "Codex": "sandbox run codex"}`. A tap starts the first, a long press offers the others by name. | M |
-| Extra buttons for configured commands | Named actions per space in `spaces.json` ("Run tests", "Restart containers"), run like hooks through `/bin/zsh -lc` on the Mac. The iPad sends the action's name, never a command. Turns the iPad into a small switch panel for the project. | M |
 | Groups | "Start everything for phpMyFAQ", "Shut everything down for the day". A group is a named list of spaces in the configuration; its button toggles them one after another and reports what did not stop. | M |
 
 ## 4. The Mac app on its own
@@ -99,12 +98,13 @@ notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4, interru
 without stopping in 0.4.5, stop all ready spaces in 0.4.6, the `hc` version check in
 0.4.7, restarting a space in 0.4.8, a global shortcut for the Mac menu in 0.4.9,
 dimming the iPad in 0.4.10, a symbol per space in 0.4.11, the warning before the iPad
-app expires in 0.4.12, quiet hours for the Mac's notifications in 0.4.13, the note about a newer version in
-0.4.14. Next in line, small and touching no line:
+app expires in 0.4.12, quiet hours for the Mac's notifications in 0.4.13, the note
+about a newer version in 0.4.14. The first larger one followed in 0.5.0: actions, named
+commands per space that the iPad picks and the Mac runs. Next in line, small and
+touching no line:
 
 1. Shortcut that toggles a chosen space.
 2. Dimming the iPad between two set hours.
 
-Of the larger ones, extra buttons for configured commands (section 3) changes most what
-the iPad is good for, while keeping the rule that the iPad only ever picks from what the
-Mac has configured.
+Of the larger ones, groups (section 3) and an order of one's own (section 2) build on
+what is there.

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.0 – 2026-11-29
+
+### Added
+
+- **Actions: your own commands per space.** Besides starting and stopping its agent, a
+  space can now have named commands such as "Tests" or "Restart containers". They are
+  set in the Mac's settings under "Spaces" or in `spaces.json`:
+  `"actions": [ { "name": "Tests", "run": "composer test" } ]`. Actions in `defaults`
+  are offered for every space.
+- On the iPad a long press on a space's button lists its actions. While one runs the
+  button shows "▶ Tests …"; when it has ended, a short note says so, and a failure shows
+  the last line of the error output. On the Mac the actions are in the menu under
+  "Actions", and a failed action's output is kept in the menu like a failed hook's.
+- An action runs like a hook, through `/bin/zsh -lc` in the space's folder, for up to 15
+  minutes. It does not touch the agent: it runs in any state of the space and types
+  nothing into a terminal. One action runs per space at a time.
+
+The iPad sends only the name of an action; the Mac looks the command up in its own
+configuration, so text from the iPad still never reaches a shell.
+
+Both apps changed, and the protocol version is still 2. Actions need both apps of
+0.5.0; an older app on either side simply offers none.
+
 ## 0.4.14 – 2026-11-29
 
 ### Added
