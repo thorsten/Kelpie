@@ -113,4 +113,6 @@ Spaces without an entry still appear; the list always comes from `hc ls`.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+Copyright © 2026 Thorsten Rinne.
+
+Released under the MIT License, see [LICENSE](LICENSE).

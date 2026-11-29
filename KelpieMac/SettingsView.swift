@@ -2,6 +2,16 @@ import KelpieKit
 import ServiceManagement
 import SwiftUI
 
+/// Version and copyright as built into the app's Info.plist.
+enum AppInfo {
+    static var line: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? ""
+        let copyright = info["NSHumanReadableCopyright"] as? String ?? ""
+        return "Kelpie \(version) · \(copyright)"
+    }
+}
+
 struct SettingsView: View {
     let model: AppModel
 
@@ -80,6 +90,12 @@ struct GeneralSettingsView: View {
                 Text("Für die Entwicklung. Ein iPad am USB-Kabel hat Vorrang.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+            }
+            Section {
+                Text(AppInfo.line)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
         }
         .formStyle(.grouped)

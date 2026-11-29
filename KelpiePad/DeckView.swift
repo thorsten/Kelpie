@@ -65,6 +65,14 @@ struct DeckView: View {
         .onChange(of: keepAwake) { applyIdleTimer() }
     }
 
+    /// Version and copyright as built into the app's Info.plist.
+    private var appInfo: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? ""
+        let copyright = info["NSHumanReadableCopyright"] as? String ?? ""
+        return "Kelpie \(version) · \(copyright)"
+    }
+
     private func applyIdleTimer() {
         UIApplication.shared.isIdleTimerDisabled = keepAwake && deck.isConnected
     }
@@ -85,6 +93,9 @@ struct DeckView: View {
                 .monospacedDigit()
             Menu {
                 Toggle("Bildschirm anlassen, solange verbunden", isOn: $keepAwake)
+                Section {
+                    Text(appInfo)
+                }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3)
             }
