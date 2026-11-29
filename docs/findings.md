@@ -307,3 +307,22 @@ a real `kind` nor what `hc interrupt` does to an open permission question. The r
 its texts are tested with the fake `hc` only. What is known from the manual: `hc send`
 refuses a blocked program without `--force`, which Kelpie never passes; if the interrupt
 does not clear the block, stopping the space fails with hc's message.
+
+## Since when an agent has its status
+
+Checked on 2026-11-29 with `hc` 0.1.22, read-only, after 0.4.0 was built on the
+assumption that `hc` has no such time.
+
+- `hc get <t> --json` has `status_ms` at the top level of the terminal. The schema
+  (`Terminal`) describes it: "When that word last changed, ms since the epoch; null if
+  it never said." `hc ls --json` does not print it.
+- Observed on three agents: two resting ones (`done`, `idle`) carried times three and
+  more hours old, and a working one a time about two minutes old. Read three times
+  within 16 s, none of the three values moved while the status word stayed the same.
+- Not observed: whether a new `msg` under the same word leaves `status_ms` alone over a
+  longer stretch. The schema says it follows the word.
+- The terminal also has `created_ms` and `finished_ms`, and `turn` ("Goes up each time
+  the status leaves `working`").
+
+What this means: the time a space has been in its state need not start with the Mac
+app. 0.4.0 does not use `status_ms`; it stamps the changes it sees itself (SPEC.md 5.7).
