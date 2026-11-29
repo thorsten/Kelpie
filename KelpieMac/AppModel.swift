@@ -17,6 +17,8 @@ enum SettingsKey {
     static let language = "language"
     /// The `hc` version whose "not checked" notice was dismissed in the menu.
     static let dismissedHcVersion = "dismissedHcVersion"
+    /// The shortcut that opens the menu from any app, as `KeyShortcut.stored`; empty for none.
+    static let globalShortcut = "globalShortcut"
 }
 
 /// The language chosen in the settings, for code outside of views.
@@ -41,6 +43,23 @@ final class AppModel {
     @ObservationIgnored private let hc: any HcClient
     /// How often the version is read again: `hc` may be updated while Kelpie runs.
     private static let versionCheckInterval: Duration = .seconds(30 * 60)
+
+    /// True when macOS refused the shortcut from the settings, usually because another
+    /// app holds it.
+    private(set) var shortcutRefused = false
+
+    /// Registers the shortcut from the settings, or removes it. Called at the start
+    /// and whenever the setting changes.
+    func applyShortcut() {
+        let shortcut = KeyShortcut(stored: UserDefaults.standard.string(forKey: SettingsKey.globalShortcut))
+        HotKey.shared.action = { StatusItem.toggleMenu() }
+        shortcutRefused = !HotKey.shared.set(shortcut)
+    }
+
+    /// While a new shortcut is recorded, the old one must not fire.
+    func suspendShortcut() {
+        HotKey.shared.set(nil)
+    }
 
     /// The installed `hc` version if Kelpie was never checked against it.
     var uncheckedHcVersion: String? {
@@ -146,6 +165,7 @@ final class AppModel {
     }
 
     private func start() async {
+        applyShortcut()
         #if DEBUG
         if let demoClient {
             await Demo.fill(demoClient)

@@ -437,9 +437,17 @@ settings; a device on the cable comes first.
   A toggle that failed is reported in an alert, and like a failing `hc ls` in the
   chosen language where Kelpie knows the kind of failure (see section 4); what `hc` or
   a hook said itself is quoted as it is.
+- A shortcut that works in every app opens the menu, and closes it when it is open;
+  the spaces are then chosen with the arrow keys and the return key. There is none
+  until one is recorded in the settings: "Aufnehmen …" takes the next key press (esc
+  gives up), and the key needs ⌃, ⌥ or ⌘ with it. It is registered with the system's
+  hot key service (Carbon `RegisterEventHotKey`), which needs no Accessibility
+  permission; if macOS refuses it, usually because another app holds it, the settings
+  say so. `MenuBarExtra` cannot open its menu from code, so the app clicks its own item
+  in the menu bar. The shortcut toggles no space by itself.
 - Settings, tab "Allgemein" ("General"): language, path to `hc` with the version found
   there (and, whether or not the note in the menu was dismissed, that Kelpie was not
-  checked with it), agent command, launch
+  checked with it), agent command, the shortcut that opens the menu, launch
   at login (`SMAppService`), "Aktive Spaces zuerst anzeigen", notifications, the
   simulator switch, and a line with version, git commit and copyright.
 - Language: German, English, or the same as the system (the default: German if the
@@ -605,7 +613,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   only in the states it was allowed for; no path can call `kill` or `rm`), which
   problem each error becomes, hooks, the lines kept of a failed hook and how long the
   note stays, stopping all idle spaces (only the named, shown and still idle ones),
-  writing `spaces.json`, the version in the output of `hc --version`, the event line
+  writing `spaces.json`, the shortcut (how it is shown, that it needs a modifier, how
+  it is stored), the version in the output of `hc --version`, the event line
   parser, since when a space has its state (from
   `status_ms` and from the Mac's own stamps), and
   the usbmux client against a fake usbmuxd on a temporary socket.

@@ -481,6 +481,34 @@ struct Rig {
         #expect(await rig.hc.actions.isEmpty)
     }
 
+    @Test func aShortcutNeedsAModifierAndSurvivesTheSettingsStore() {
+        let shortcut = KeyShortcut(keyCode: 40, modifiers: [.control, .option], key: "K")
+        #expect(shortcut.display == "⌃⌥K")
+        #expect(shortcut.isUsable)
+        // controlKey | optionKey, as Carbon counts them.
+        #expect(shortcut.carbonModifiers == 0x1800)
+        #expect(KeyShortcut(keyCode: 40, modifiers: [.control, .option, .shift, .command], key: "K").display == "⌃⌥⇧⌘K")
+        #expect(KeyShortcut(keyCode: 40, modifiers: [.command, .shift], key: "K").carbonModifiers == 0x0300)
+        #expect(KeyShortcut(keyCode: 40, modifiers: [], key: "K").isUsable == false)
+        #expect(KeyShortcut(keyCode: 40, modifiers: [.shift], key: "K").isUsable == false)
+
+        #expect(KeyShortcut(stored: shortcut.stored) == shortcut)
+        #expect(KeyShortcut(stored: nil) == nil)
+        #expect(KeyShortcut(stored: "") == nil)
+        #expect(KeyShortcut(stored: "not json") == nil)
+        // A stored shortcut without a modifier is not taken either.
+        #expect(KeyShortcut(stored: KeyShortcut(keyCode: 40, modifiers: [.shift], key: "K").stored) == nil)
+
+        #expect(KeyShortcut.keyLabel(keyCode: 40, characters: "k") == "K")
+        #expect(KeyShortcut.keyLabel(keyCode: 96, characters: "\u{F708}") == "F5")
+        #expect(KeyShortcut.keyLabel(keyCode: 49, characters: " ") == "␣")
+        #expect(KeyShortcut.keyLabel(keyCode: 36, characters: "\r") == "↩")
+        #expect(KeyShortcut.keyLabel(keyCode: 27, characters: "ß") == "SS")
+        // A function key without a name here, and a key that types nothing.
+        #expect(KeyShortcut.keyLabel(keyCode: 105, characters: "\u{F710}") == nil)
+        #expect(KeyShortcut.keyLabel(keyCode: 999, characters: nil) == nil)
+    }
+
     @Test func decodesTheStatusOfTheRealHcGet() throws {
         let json = #"{"address":"t1j","foreground":{"argv":["claude"],"cwd":"/x","name":"2.1.332","pid":22072},"pid":14003,"status":{"app":"claude-code","msg":"Inspecting terminal details","state":"working"}}"#
         let detail = try JSONDecoder().decode(HcTerminalDetail.self, from: Data(json.utf8))

@@ -96,15 +96,7 @@ enum Demo {
         guard let marker = ProcessInfo.processInfo.environment["KELPIE_SHOW_MENU"] else { return }
         Task {
             try? await Task.sleep(for: .seconds(4))
-            func find(_ view: NSView?) -> NSStatusBarButton? {
-                guard let view else { return nil }
-                if let button = view as? NSStatusBarButton { return button }
-                return view.subviews.lazy.compactMap(find).first
-            }
-            let button = NSApp.windows.lazy
-                .filter { $0.className.contains("StatusBar") }
-                .compactMap { find($0.contentView) }
-                .first
+            let button = StatusItem.button
             FileManager.default.createFile(atPath: marker, contents: Data((button == nil ? "no button" : "ok").utf8))
             button?.performClick(nil)
         }
