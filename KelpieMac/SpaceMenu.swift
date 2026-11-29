@@ -4,25 +4,15 @@ import KelpieMacCore
 import SwiftUI
 
 extension SpaceState {
-    var color: NSColor {
+    /// The state as a colored character in front of the name. Images did not work: the
+    /// menu items had them (checked in AppKit), but the menu on screen showed none.
+    var marker: String {
         switch self {
-        case .off: .systemGray
-        case .idle: .systemGreen
-        case .busy: .systemOrange
-        case .blocked: .systemRed
+        case .off: "⚪️"
+        case .idle: "🟢"
+        case .busy: "🟠"
+        case .blocked: "🔴"
         }
-    }
-
-    /// A colored dot. Menus draw template images in one color, so this is a real image.
-    var dot: NSImage {
-        let color = color
-        let image = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in
-            color.setFill()
-            NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
-            return true
-        }
-        image.isTemplate = false
-        return image
     }
 }
 
@@ -31,8 +21,8 @@ struct SpaceMenu: View {
 
     /// "name – state", plus the agent's text shortened to fit a menu.
     private func title(for space: SpaceStatus, toggling: Bool) -> String {
-        if toggling { return "\(space.space) – …" }
-        var title = "\(space.space) – \(space.stateLabel)"
+        if toggling { return "\(space.state.marker) \(space.space) – …" }
+        var title = "\(space.state.marker) \(space.space) – \(space.stateLabel)"
         if let hint = space.hint {
             let short = hint.count > 60 ? hint.prefix(59) + "…" : Substring(hint)
             title += ": \(short)"
@@ -69,12 +59,7 @@ struct SpaceMenu: View {
                 Button {
                     model.toggle(space)
                 } label: {
-                    // A menu shows an image only as the icon of a Label.
-                    Label {
-                        Text(title(for: space, toggling: store.toggling.contains(space.space)))
-                    } icon: {
-                        Image(nsImage: space.state.dot)
-                    }
+                    Text(title(for: space, toggling: store.toggling.contains(space.space)))
                 }
                 .disabled(store.toggling.contains(space.space))
             }
