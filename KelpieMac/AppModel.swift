@@ -1,0 +1,101 @@
+import AppKit
+import Foundation
+import KelpieKit
+import KelpieMacCore
+import Observation
+
+/// Settings stored in UserDefaults. The keys are read from background code too,
+/// which is why they are plain strings on a thread-safe store.
+enum SettingsKey {
+    static let hcPath = "hcPath"
+    static let agentCommand = "agentCommand"
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    let store: SpaceStore
+    let configFile = SpacesConfigFile()
+    /// Shown in the menu while `hc` has not been found.
+    private(set) var setupProblem: String?
+
+    init() {
+        let configFile = configFile
+        let path: @Sendable () -> String = { UserDefaults.standard.string(forKey: SettingsKey.hcPath) ?? "" }
+        let controller = SpaceController(
+            hc: ProcessHcClient(path: path),
+            hooks: ShellHookRunner(),
+            config: { try configFile.current() },
+            fallbackAgent: {
+                let command = UserDefaults.standard.string(forKey: SettingsKey.agentCommand) ?? ""
+                return command.isEmpty ? SpacesConfig.builtInAgent : command
+            }
+        )
+        store = SpaceStore(controller: controller, eventSource: ProcessHcEventSource(path: path))
+        Task { await self.start() }
+    }
+
+    private func start() async {
+        if (UserDefaults.standard.string(forKey: SettingsKey.hcPath) ?? "").isEmpty {
+            if let found = await ProcessHcClient.locateHc() {
+                UserDefaults.standard.set(found, forKey: SettingsKey.hcPath)
+            } else {
+                setupProblem = "hc wurde nicht gefunden. Bitte den Pfad in den Einstellungen eintragen."
+            }
+        }
+        store.start()
+    }
+
+    func hcPathChanged() {
+        setupProblem = nil
+        Task { await store.refresh() }
+    }
+
+    /// A click in the menu: asks before stopping a busy space, shows errors as an alert.
+    func toggle(_ space: SpaceStatus) {
+        var force = false
+        if space.state == .busy {
+            let alert = NSAlert()
+            alert.messageText = "\(space.space) arbeitet noch."
+            alert.informativeText = "Der Agent wird unterbrochen und dann beendet."
+            alert.addButton(withTitle: "Trotzdem beenden")
+            alert.addButton(withTitle: "Abbrechen")
+            NSApp.activate(ignoringOtherApps: true)
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            force = true
+        }
+        Task {
+            let outcome = await store.toggle(space.space, force: force)
+            if !outcome.ok {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = "\(space.space) wurde nicht geschaltet."
+                alert.informativeText = outcome.message
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+        }
+    }
+
+    /// Opens spaces.json in the default editor, creating a starting point if it is missing.
+    func openConfigFile() {
+        let url = configFile.url
+        if !FileManager.default.fileExists(atPath: url.path) {
+            let template = """
+            {
+              "defaults": { "agent": "\(SpacesConfig.builtInAgent)" }
+            }
+
+            """
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(template.utf8).write(to: url)
+            } catch {
+                let alert = NSAlert(error: error)
+                alert.runModal()
+                return
+            }
+        }
+        NSWorkspace.shared.open(url)
+    }
+}

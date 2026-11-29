@@ -1,0 +1,288 @@
+import Foundation
+import KelpieKit
+import Testing
+@testable import KelpieMacCore
+
+/// The fixture from SPEC.md 2.2 plus Voltopia with two free shells.
+let listFixture = Data(#"""
+{"hidden_finished":0,"terminals":[
+ {"address":"t1","agent":"claude-code","cwd":"/Users/thorsten/htdocs/phpMyFAQ","state":"live","status":"idle","turn":139,"where":"phpMyFAQ / 1"},
+ {"address":"t2","agent":"claude-code","cwd":"/Users/thorsten/htdocs/phpMyFAQ-4.1","state":"live","status":"idle","turn":49,"where":"phpMyFAQ-4.1 / 1"},
+ {"address":"t3","agent":"zsh","cwd":"/Users/thorsten/htdocs/www.phpmyfaq.de","state":"live","turn":11,"where":"www.phpmyfaq.de / 1"},
+ {"address":"t9b","agent":"zsh","cwd":"/Users/thorsten/htdocs/Voltopia/sub","state":"live","turn":0,"where":"Voltopia / 2"},
+ {"address":"t9","agent":"zsh","cwd":"/Users/thorsten/htdocs/Voltopia","state":"live","turn":0,"where":"Voltopia / 1"},
+ {"address":"t12","agent":"zsh","cwd":"/Users/thorsten/htdocs/phpMyFAQ","state":"live","turn":6,"where":"phpMyFAQ / 3"},
+ {"address":"t1h","agent":"zsh","cwd":"/Users/thorsten/htdocs/phpMyFAQ","state":"live","turn":11,"where":"phpMyFAQ / 2"}
+]}
+"""#.utf8)
+
+struct Rig {
+    let hc: FakeHcClient
+    let hooks = FakeHookRunner()
+    let controller: SpaceController
+
+    init(config: SpacesConfig = SpacesConfig(), fallbackAgent: String = SpacesConfig.builtInAgent) throws {
+        let hc = try FakeHcClient(listOutput: listFixture)
+        self.hc = hc
+        controller = SpaceController(hc: hc, hooks: hooks, config: { config }, fallbackAgent: { fallbackAgent })
+    }
+}
+
+@Suite struct SpaceControllerUpTests {
+    @Test func picksTheFreeShellWithTheLowestTabAndSendsExactlyTheAgentCommand() async throws {
+        let rig = try Rig()
+        let message = try await rig.controller.up(space: "Voltopia")
+        #expect(await rig.hc.actions == [.send("t9", "sandbox run claude")])
+        #expect(message == "started 'sandbox run claude' in t9")
+    }
+
+    @Test func skipsTabsThatRunAnAgent() async throws {
+        let rig = try Rig()
+        await rig.hc.setTerminals([
+            HcTerminal(address: "a", agent: "claude-code", status: "idle", where: "S / 1"),
+            HcTerminal(address: "c", agent: "zsh", where: "S / 3"),
+            HcTerminal(address: "b", agent: "zsh", where: "S / 2"),
+        ])
+        // An agent runs, so `up` does nothing; the free-shell rule is checked on the model.
+        #expect(try await rig.controller.spaces()[0].firstFreeShell?.address == "b")
+    }
+
+    @Test func withARunningAgentSendsNothing() async throws {
+        let rig = try Rig()
+        let message = try await rig.controller.up(space: "phpMyFAQ")
+        #expect(await rig.hc.actions.isEmpty)
+        #expect(await rig.hooks.runs.isEmpty)
+        #expect(message == "agent already runs in t1")
+    }
+
+    @Test func usesTheConfiguredAgentCommand() async throws {
+        let config = SpacesConfig(entries: ["defaults": .init(agent: "claude"), "Voltopia": .init(agent: "sandbox run claude --x")])
+        let rig = try Rig(config: config)
+        _ = try await rig.controller.up(space: "Voltopia")
+        _ = try await rig.controller.up(space: "www.phpmyfaq.de")
+        #expect(await rig.hc.actions == [.send("t9", "sandbox run claude --x"), .send("t3", "claude")])
+    }
+
+    @Test func usesTheFallbackFromTheSettings() async throws {
+        let rig = try Rig(fallbackAgent: "claude --resume")
+        _ = try await rig.controller.up(space: "Voltopia")
+        #expect(await rig.hc.actions == [.send("t9", "claude --resume")])
+    }
+
+    @Test func runsTheUpHookFirstInTheFolderOfTheLowestTab() async throws {
+        let rig = try Rig(config: SpacesConfig(entries: ["Voltopia": .init(up: "docker compose up -d")]))
+        _ = try await rig.controller.up(space: "Voltopia")
+        #expect(await rig.hooks.runs == [.init(command: "docker compose up -d", cwd: "/Users/thorsten/htdocs/Voltopia")])
+        #expect(await rig.hc.actions == [.send("t9", "sandbox run claude")])
+    }
+
+    @Test func agentNoneRunsTheHookAndSendsNothing() async throws {
+        let rig = try Rig(config: SpacesConfig(entries: ["Voltopia": .init(agent: "none", up: "make up")]))
+        let message = try await rig.controller.up(space: "Voltopia")
+        #expect(await rig.hooks.runs.map(\.command) == ["make up"])
+        #expect(await rig.hc.actions.isEmpty)
+        #expect(message == "no agent configured for 'Voltopia'")
+    }
+
+    @Test func aFailingUpHookStartsNoAgent() async throws {
+        let rig = try Rig(config: SpacesConfig(entries: ["Voltopia": .init(up: "false")]))
+        await rig.hooks.setFailure(HookError(command: "false", reason: "exit code 1"))
+        await #expect(throws: HookError.self) { try await rig.controller.up(space: "Voltopia") }
+        #expect(await rig.hc.actions.isEmpty)
+    }
+
+    @Test func anUnknownSpaceFails() async throws {
+        let rig = try Rig()
+        await #expect(throws: SpaceError.unknownSpace("Nowhere")) { try await rig.controller.up(space: "Nowhere") }
+        #expect(await rig.hc.actions.isEmpty)
+    }
+}
+
+@Suite struct SpaceControllerDownTests {
+    @Test func onIdleSendsOnlyExit() async throws {
+        let rig = try Rig()
+        let message = try await rig.controller.down(space: "phpMyFAQ")
+        #expect(await rig.hc.actions == [.send("t1", "/exit")])
+        #expect(message == "sent '/exit' to t1")
+    }
+
+    @Test(arguments: ["working", "blocked", "done", "error", "new-word"])
+    func onAnyOtherStatusInterruptsWaitsThenExits(status: String) async throws {
+        let rig = try Rig()
+        await rig.hc.setStatus(status, of: "t1")
+        _ = try await rig.controller.down(space: "phpMyFAQ")
+        #expect(await rig.hc.actions == [.interrupt("t1"), .wait("t1"), .send("t1", "/exit")])
+    }
+
+    @Test func stopsEveryAgentOfTheSpaceAndLeavesShellsAlone() async throws {
+        let rig = try Rig()
+        await rig.hc.setTerminals([
+            HcTerminal(address: "a", agent: "claude-code", status: "working", where: "S / 1"),
+            HcTerminal(address: "b", agent: "zsh", where: "S / 2"),
+            HcTerminal(address: "c", agent: "claude-code", status: "idle", where: "S / 3"),
+            HcTerminal(address: "x", agent: "claude-code", status: "idle", where: "Other / 1"),
+        ])
+        _ = try await rig.controller.down(space: "S")
+        #expect(await rig.hc.actions == [.interrupt("a"), .wait("a"), .send("a", "/exit"), .send("c", "/exit")])
+    }
+
+    @Test func doesNotSendExitWhenTheWaitDidNotEnd() async throws {
+        let rig = try Rig(config: SpacesConfig(entries: ["phpMyFAQ": .init(down: "docker compose down")]))
+        await rig.hc.setStatus("working", of: "t1")
+        await rig.hc.setNeverEnding(["t1"])
+        await #expect(throws: SpaceError.self) { try await rig.controller.down(space: "phpMyFAQ") }
+        #expect(await rig.hc.actions == [.interrupt("t1"), .wait("t1")])
+        #expect(await rig.hooks.runs.isEmpty)
+    }
+
+    @Test func reportsWhenHcRefusesTheSend() async throws {
+        let rig = try Rig()
+        await rig.hc.setSendError(.failed(command: "send", exitCode: 9, kind: "blocked", message: "t1 is blocked"), for: "t1")
+        let outcome = await rig.controller.toggle(space: "phpMyFAQ", force: true)
+        #expect(outcome.ok == false)
+        #expect(outcome.message.contains("t1 is blocked"))
+    }
+
+    @Test func runsTheDownHookAfterTheAgents() async throws {
+        let rig = try Rig(config: SpacesConfig(entries: ["phpMyFAQ": .init(down: "docker compose down")]))
+        _ = try await rig.controller.down(space: "phpMyFAQ")
+        #expect(await rig.hooks.runs == [.init(command: "docker compose down", cwd: "/Users/thorsten/htdocs/phpMyFAQ")])
+    }
+}
+
+@Suite struct SpaceControllerToggleTests {
+    @Test func startsASpaceThatIsOff() async throws {
+        let rig = try Rig()
+        let outcome = await rig.controller.toggle(space: "Voltopia", force: false)
+        #expect(outcome == ToggleOutcome(ok: true, message: "started 'sandbox run claude' in t9"))
+        #expect(try await rig.controller.spaces().first { $0.name == "Voltopia" }?.state == .idle)
+    }
+
+    @Test func stopsASpaceThatIsIdle() async throws {
+        let rig = try Rig()
+        let outcome = await rig.controller.toggle(space: "phpMyFAQ", force: false)
+        #expect(outcome.ok)
+        #expect(await rig.hc.actions == [.send("t1", "/exit")])
+        #expect(try await rig.controller.spaces().first { $0.name == "phpMyFAQ" }?.state == .off)
+    }
+
+    @Test func rejectsAnUnknownSpace() async throws {
+        let rig = try Rig()
+        let outcome = await rig.controller.toggle(space: "; rm -rf ~", force: true)
+        #expect(outcome == ToggleOutcome(ok: false, message: "unknown space '; rm -rf ~'"))
+        #expect(await rig.hc.actions.isEmpty)
+        #expect(await rig.hooks.runs.isEmpty)
+    }
+
+    @Test func rejectsBusyWithoutForce() async throws {
+        let rig = try Rig()
+        await rig.hc.setStatus("working", of: "t1")
+        let outcome = await rig.controller.toggle(space: "phpMyFAQ", force: false)
+        #expect(outcome.ok == false)
+        #expect(await rig.hc.actions.isEmpty)
+    }
+
+    @Test func stopsBusyWithForce() async throws {
+        let rig = try Rig()
+        await rig.hc.setStatus("working", of: "t1")
+        let outcome = await rig.controller.toggle(space: "phpMyFAQ", force: true)
+        #expect(outcome.ok)
+        #expect(await rig.hc.actions == [.interrupt("t1"), .wait("t1"), .send("t1", "/exit")])
+    }
+
+    @Test func anInvalidConfigurationTogglesNothing() async throws {
+        let hc = try FakeHcClient(listOutput: listFixture)
+        let controller = SpaceController(hc: hc, hooks: FakeHookRunner(), config: {
+            throw SpacesConfigError.invalidFile("unexpected end of file")
+        })
+        for space in ["Voltopia", "phpMyFAQ"] {
+            let outcome = await controller.toggle(space: space, force: false)
+            #expect(outcome.ok == false)
+            #expect(outcome.message.contains("spaces.json"))
+        }
+        #expect(await hc.actions.isEmpty)
+    }
+
+    @Test func reportsAFailingHcLs() async throws {
+        let rig = try Rig()
+        await rig.hc.setListError(.notRunnable(path: "/nope/hc", reason: "no such file"))
+        let outcome = await rig.controller.toggle(space: "Voltopia", force: false)
+        #expect(outcome.ok == false)
+        #expect(outcome.message.contains("/nope/hc"))
+    }
+
+    /// The protocol has no way to end a program or remove a terminal, so no path can.
+    @Test func theClientCannotKillOrRemove() async throws {
+        let rig = try Rig()
+        for space in ["Voltopia", "phpMyFAQ", "phpMyFAQ-4.1", "www.phpmyfaq.de"] {
+            _ = await rig.controller.toggle(space: space, force: true)
+            _ = await rig.controller.toggle(space: space, force: true)
+        }
+        for call in await rig.hc.calls {
+            switch call {
+            case .list, .interrupt, .wait: break
+            case let .send(_, text): #expect(["sandbox run claude", "/exit"].contains(text))
+            }
+        }
+    }
+}
+
+@Suite struct HcEventLineTests {
+    @Test func parsesTheLinesSeenOnTheMac() {
+        #expect(HcEventLine.parse(#"{"channel":null,"seq":849,"terminals":[]}"#) == .snapshot)
+        #expect(HcEventLine.parse(#"{"jsonrpc":"2.0","method":"event","params":{"data":{"reported":true,"status":{"app":"claude-code","state":"working"}},"seq":852,"terminal":"t1j","type":"status"}}"#) == .event(type: "status", terminal: "t1j"))
+        #expect(HcEventLine.parse(#"{"jsonrpc":"2.0","method":"heartbeat","params":{"seq":853}}"#) == .heartbeat)
+        #expect(HcEventLine.parse("garbage") == .other)
+        #expect(HcEventLine.parse(#"{"jsonrpc":"2.0","method":"later"}"#) == .other)
+    }
+
+    @Test func onlyRelevantLinesTriggerARefresh() {
+        #expect(HcEventLine.snapshot.triggersRefresh)
+        #expect(HcEventLine.missed.triggersRefresh)
+        #expect(HcEventLine.event(type: "status", terminal: "t1").triggersRefresh)
+        #expect(HcEventLine.event(type: "created", terminal: "t1").triggersRefresh)
+        #expect(HcEventLine.event(type: "title", terminal: "t1").triggersRefresh == false)
+        #expect(HcEventLine.event(type: "size", terminal: "t1").triggersRefresh == false)
+        #expect(HcEventLine.heartbeat.triggersRefresh == false)
+    }
+}
+
+@Suite @MainActor struct SpaceStoreTests {
+    @Test func publishesTheListAndOnlyChanges() async throws {
+        let rig = try Rig()
+        let store = SpaceStore(controller: rig.controller)
+        var published: [[SpaceStatus]] = []
+        store.observe { published.append($0) }
+        await store.refresh()
+        await store.refresh()
+        #expect(published.count == 1)
+        #expect(store.spaces.map(\.space) == ["phpMyFAQ", "phpMyFAQ-4.1", "Voltopia", "www.phpmyfaq.de"])
+        await rig.hc.setStatus("working", of: "t2")
+        await store.refresh()
+        #expect(published.count == 2)
+        #expect(store.spaces[1].state == .busy)
+    }
+
+    @Test func toggleRefreshesAndReportsTheOutcome() async throws {
+        let rig = try Rig()
+        let store = SpaceStore(controller: rig.controller)
+        await store.refresh()
+        let outcome = await store.toggle("Voltopia", force: false)
+        #expect(outcome.ok)
+        #expect(store.spaces.first { $0.space == "Voltopia" }?.state == .idle)
+        #expect(store.toggling.isEmpty)
+    }
+
+    @Test func keepsTheLastListWhenHcFails() async throws {
+        let rig = try Rig()
+        let store = SpaceStore(controller: rig.controller)
+        await store.refresh()
+        await rig.hc.setListError(.timedOut(command: "ls", seconds: 20))
+        await store.refresh()
+        #expect(store.spaces.count == 4)
+        #expect(store.listError == "hc ls did not answer within 20 s")
+        await rig.hc.setListError(nil)
+        await store.refresh()
+        #expect(store.listError == nil)
+    }
+}

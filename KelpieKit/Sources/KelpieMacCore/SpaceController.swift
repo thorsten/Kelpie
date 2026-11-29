@@ -1,0 +1,144 @@
+import Foundation
+import KelpieKit
+
+public struct ToggleOutcome: Sendable, Equatable {
+    public var ok: Bool
+    public var message: String
+
+    public init(ok: Bool, message: String) {
+        self.ok = ok
+        self.message = message
+    }
+}
+
+public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
+    case unknownSpace(String)
+    case busy(String)
+    case inProgress(String)
+    case noFreeShell(String)
+    case stillWorking(terminal: String, status: String?)
+    case partial(space: String, problems: [String])
+
+    public var errorDescription: String? {
+        switch self {
+        case let .unknownSpace(space): "unknown space '\(space)'"
+        case let .busy(space): "'\(space)' is busy; confirm to stop it anyway"
+        case let .inProgress(space): "'\(space)' is already being toggled"
+        case let .noFreeShell(space): "no free shell tab in '\(space)'"
+        case let .stillWorking(terminal, status):
+            "\(terminal) is still \(status ?? "working") after the interrupt; '/exit' was not sent"
+        case let .partial(space, problems):
+            "'\(space)' was not stopped completely: " + problems.joined(separator: "; ")
+        }
+    }
+}
+
+/// Starts and stops the agents of a space (SPEC.md 5.2 and 5.3).
+public actor SpaceController {
+    public static let exitCommand = "/exit"
+
+    private let hc: any HcClient
+    private let hooks: any HookRunner
+    private let config: @Sendable () throws -> SpacesConfig
+    private let fallbackAgent: @Sendable () -> String
+    private var inProgress: Set<String> = []
+
+    public init(
+        hc: any HcClient, hooks: any HookRunner,
+        config: @escaping @Sendable () throws -> SpacesConfig = { SpacesConfig() },
+        fallbackAgent: @escaping @Sendable () -> String = { SpacesConfig.builtInAgent }
+    ) {
+        self.hc = hc
+        self.hooks = hooks
+        self.config = config
+        self.fallbackAgent = fallbackAgent
+    }
+
+    public func spaces() async throws -> [Space] {
+        Space.spaces(from: try await hc.listTerminals())
+    }
+
+    private func space(named name: String) async throws -> Space {
+        // Only spaces from the current `hc ls` are ever touched (SPEC.md 7).
+        guard let space = try await spaces().first(where: { $0.name == name }) else {
+            throw SpaceError.unknownSpace(name)
+        }
+        return space
+    }
+
+    /// `up` if no agent runs in the space, else `down`. Never throws: the outcome
+    /// carries the error text for the `result` message.
+    public func toggle(space name: String, force: Bool) async -> ToggleOutcome {
+        guard inProgress.insert(name).inserted else {
+            return ToggleOutcome(ok: false, message: SpaceError.inProgress(name).localizedDescription)
+        }
+        defer { inProgress.remove(name) }
+        do {
+            let space = try await space(named: name)
+            if space.state == .busy && !force { throw SpaceError.busy(name) }
+            let message = space.agents.isEmpty ? try await up(space) : try await down(space)
+            return ToggleOutcome(ok: true, message: message)
+        } catch {
+            return ToggleOutcome(ok: false, message: error.localizedDescription)
+        }
+    }
+
+    public func up(space name: String) async throws -> String {
+        try await up(try await space(named: name))
+    }
+
+    public func down(space name: String) async throws -> String {
+        try await down(try await space(named: name))
+    }
+
+    private func up(_ space: Space) async throws -> String {
+        if let running = space.agents.first {
+            return "agent already runs in \(running.address)"
+        }
+        // An invalid spaces.json stops here: guessing defaults could start the wrong agent.
+        let config = try config()
+        if let hook = config.hook(.up, for: space.name) {
+            try await hooks.run(hook, cwd: space.cwd)
+        }
+        guard let command = config.agentCommand(for: space.name, fallback: fallbackAgent()) else {
+            return "no agent configured for '\(space.name)'"
+        }
+        guard let shell = space.firstFreeShell else {
+            throw SpaceError.noFreeShell(space.name)
+        }
+        try await hc.send(shell.address, text: command)
+        return "started '\(command)' in \(shell.address)"
+    }
+
+    private func down(_ space: Space) async throws -> String {
+        let config = try config()
+        var stopped: [String] = []
+        var problems: [String] = []
+        for agent in space.agents {
+            do {
+                if !agent.isIdle {
+                    _ = try await hc.interrupt(agent.address)
+                    let wait = try await hc.wait(agent.address)
+                    guard wait.ended else {
+                        throw SpaceError.stillWorking(terminal: agent.address, status: wait.status)
+                    }
+                }
+                try await hc.send(agent.address, text: Self.exitCommand)
+                stopped.append(agent.address)
+            } catch {
+                problems.append("\(agent.address): \(error.localizedDescription)")
+            }
+        }
+        // The hook tears down what the agents use; it does not run under an agent
+        // that could not be stopped.
+        guard problems.isEmpty else {
+            throw SpaceError.partial(space: space.name, problems: problems)
+        }
+        if let hook = config.hook(.down, for: space.name) {
+            try await hooks.run(hook, cwd: space.cwd)
+        }
+        return stopped.isEmpty
+            ? "no agent runs in '\(space.name)'"
+            : "sent '\(Self.exitCommand)' to \(stopped.joined(separator: ", "))"
+    }
+}

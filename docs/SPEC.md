@@ -134,6 +134,12 @@ One Xcode project, three parts:
 | `KelpieMac` | macOS app, min. macOS 14 | menu bar app, `UsbmuxClient`, `HcClient`, `SpaceController` |
 | `KelpiePad` | iPadOS app, min. iPadOS 17 | button grid, `DeckListener` |
 
+The package `KelpieKit` has more than one library target. Everything of an app that has
+no user interface lives in the package (`KelpieMacCore`: `HcClient`, `SpaceController`,
+configuration, status source, later `UsbmuxClient`), so `swift test` covers it and the
+integration test can connect both cores in one process. The app targets hold only the
+user interface. The scheme `KelpieMac` runs the package tests.
+
 Generate the project file with XcodeGen (`project.yml`) so it stays readable in the repo.
 Swift 6, strict concurrency, no third-party packages.
 
@@ -171,8 +177,11 @@ Rules:
 
 - Protocol `HcClient` with `listTerminals()`, `send(_:text:)`, `interrupt(_:)`, `wait(_:)`;
   the real implementation uses `Process` with an argument array, **never** a shell line.
-- Path to `hc`: a setting, defaulting to the result of `which hc` on first launch; show
-  errors clearly.
+- Path to `hc`: a setting, defaulting to the result of `command -v hc` in the user's
+  login shell (`/bin/zsh -lic`) on first launch, because an app started from the Finder
+  does not have the shell's `PATH`; show errors clearly.
+- `hc wait` is called with `--timeout 30`. `HC_TERMINAL_ID` is removed from the
+  environment of every `hc` call, so `hc` never takes Kelpie for one of its terminals.
 - A second implementation `FakeHcClient` for tests.
 
 ### 5.2 Starting a space (`up`)
@@ -193,7 +202,9 @@ For every agent terminal of the space:
 2. `hc send <t> "/exit"`, without `--force`. If `hc` refuses (for example because the
    agent is `blocked`), report its error message; the space stays as it is.
 
-Afterwards run the optional `down` hook. **`hc kill` and `hc rm` are never applied to
+Afterwards run the optional `down` hook, but only if every agent of the space got its
+`/exit`; the hook does not tear things down under an agent that could not be stopped.
+**`hc kill` and `hc rm` are never applied to
 shell tabs**: that would end the login shell and with it the tab in the space.
 
 ### 5.4 Configuration
@@ -213,6 +224,10 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
 - Hooks run through `/bin/zsh -lc` in the `cwd` of the tab with the lowest number.
   Only hooks from this file are ever executed, never text from the iPad.
 - Reload the file when it changes.
+- A file that exists but is not valid JSON of this shape is an error, not "no file":
+  every toggle is rejected with the reason until the file is fixed, and the menu shows it.
+- A hook that fails (exit code other than 0, or no result within 300 s) fails the toggle.
+  A failed `up` hook starts no agent.
 
 ### 5.5 `UsbmuxClient`
 

@@ -1,0 +1,9 @@
+// Shared build settings. Personal values (team ID, bundle prefix) belong in
+// Config/Local.xcconfig, which is not checked in. See Local.xcconfig.example.
+
+BUNDLE_PREFIX = dev.kelpie.local
+DEVELOPMENT_TEAM =
+// Without a team the Mac app is signed to run locally.
+CODE_SIGN_IDENTITY = -
+
+#include? "Local.xcconfig"

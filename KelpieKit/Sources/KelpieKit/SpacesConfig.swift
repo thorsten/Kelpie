@@ -5,8 +5,14 @@ public enum SpaceHook: String, Sendable, Equatable {
     case down
 }
 
-public enum SpacesConfigError: Error, Equatable, Sendable {
+public enum SpacesConfigError: Error, Equatable, Sendable, LocalizedError {
     case invalidFile(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case let .invalidFile(reason): "spaces.json is not valid: \(reason)"
+        }
+    }
 }
 
 /// `~/.config/kelpie/spaces.json` (SPEC.md 5.4). A space's own entry wins over
