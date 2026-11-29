@@ -291,8 +291,12 @@ Checked on 2026-11-29 for the `blocked` state and the text under the space name.
 - Read-only run of the Mac core against the real `hc`: the space of this session came
   back as `busy` with the `msg` of the command that was running at that moment.
 
-**Not observed:** a real agent in the state `blocked`, and therefore neither a real
-`kind` nor what `hc interrupt` does to an open permission question. The red state and
+**Confirmed by the user** on 2026-11-29, not observed by the agent: with a real agent in
+the space phpMyFAQ that waited for a person, the red state worked. Which parts were
+looked at (button, notification, text, stopping) was not recorded.
+
+**Not observed by the agent:** a real agent in the state `blocked`, and therefore neither
+a real `kind` nor what `hc interrupt` does to an open permission question. The red state and
 its texts are tested with the fake `hc` only. What is known from the manual: `hc send`
 refuses a blocked program without `--force`, which Kelpie never passes; if the interrupt
 does not clear the block, stopping the space fails with hc's message.
