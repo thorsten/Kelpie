@@ -18,6 +18,7 @@ struct DeckView: View {
     let deck: DeckModel
     let listenerProblem: String?
     @AppStorage("keepAwake") private var keepAwake = true
+    @AppStorage("flashButtons") private var flashButtons = true
     @State private var confirming: SpaceStatus?
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 12)]
@@ -29,7 +30,10 @@ struct DeckView: View {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(deck.spaces) { space in
-                        SpaceButton(space: space, isPending: deck.pending[space.space] != nil) {
+                        SpaceButton(
+                            space: space, isPending: deck.pending[space.space] != nil,
+                            isFlashing: flashButtons && deck.flashing[space.space] != nil
+                        ) {
                             if space.state.needsForce {
                                 confirming = space
                             } else {
@@ -86,6 +90,7 @@ struct DeckView: View {
                 .monospacedDigit()
             Menu {
                 Toggle("Bildschirm anlassen, solange verbunden", isOn: $keepAwake)
+                Toggle("Tasten aufleuchten lassen, wenn sich etwas tut", isOn: $flashButtons)
                 Section {
                     Text(appInfo)
                 }
@@ -138,7 +143,9 @@ private struct Notice: View {
 private struct SpaceButton: View {
     let space: SpaceStatus
     let isPending: Bool
+    let isFlashing: Bool
     let action: () -> Void
+    @State private var pulse = false
 
     /// Lets a long name wrap after a dot or hyphen instead of being hyphenated in the
     /// middle of a domain ("www.phpmyfaq.-de").
@@ -172,6 +179,20 @@ private struct SpaceButton: View {
             .background(space.state.color, in: RoundedRectangle(cornerRadius: 16))
             .foregroundStyle(.white)
             .opacity(isPending ? 0.5 : 1)
+            // Draws attention when the space starts to need you or its agent finished.
+            .overlay {
+                RoundedRectangle(cornerRadius: 16)
+                    .strokeBorder(.white, lineWidth: 4)
+                    .opacity(isFlashing ? (pulse ? 0.95 : 0.15) : 0)
+            }
+            .scaleEffect(isFlashing && pulse ? 1.03 : 1)
+            .onChange(of: isFlashing, initial: true) {
+                if isFlashing {
+                    withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { pulse = true }
+                } else {
+                    withAnimation(.easeOut(duration: 0.2)) { pulse = false }
+                }
+            }
         }
         .buttonStyle(.plain)
         .disabled(isPending)

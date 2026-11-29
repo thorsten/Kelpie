@@ -10,6 +10,8 @@ enum SettingsKey {
     static let hcPath = "hcPath"
     static let agentCommand = "agentCommand"
     static let useSimulator = "useSimulator"
+    static let notifyNeedsYou = "notifyNeedsYou"
+    static let notifyFinished = "notifyFinished"
 }
 
 @MainActor
@@ -17,6 +19,7 @@ enum SettingsKey {
 final class AppModel {
     let store: SpaceStore
     let link: DeckLink
+    let notifier = Notifier()
     let configFile = SpacesConfigFile()
     /// Shown in the menu while `hc` has not been found.
     private(set) var setupProblem: String?
@@ -54,6 +57,7 @@ final class AppModel {
                 setupProblem = "hc wurde nicht gefunden. Bitte den Pfad in den Einstellungen eintragen."
             }
         }
+        notifier.watch(store)
         store.start()
         link.start()
         #if DEBUG

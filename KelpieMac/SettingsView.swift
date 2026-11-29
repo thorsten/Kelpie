@@ -31,6 +31,8 @@ struct GeneralSettingsView: View {
     @AppStorage(SettingsKey.hcPath) private var hcPath = ""
     @AppStorage(SettingsKey.agentCommand) private var agentCommand = ""
     @AppStorage(SettingsKey.useSimulator) private var useSimulator = false
+    @AppStorage(SettingsKey.notifyNeedsYou) private var notifyNeedsYou = true
+    @AppStorage(SettingsKey.notifyFinished) private var notifyFinished = false
 
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginProblem: String?
@@ -85,6 +87,15 @@ struct GeneralSettingsView: View {
                     Text(loginProblem).font(.callout).foregroundStyle(.red)
                 }
             }
+            Section("Mitteilungen") {
+                Toggle("Wenn ein Space auf dich wartet oder einen Fehler meldet", isOn: $notifyNeedsYou)
+                Toggle("Wenn ein Agent fertig ist", isOn: $notifyFinished)
+                if let problem = model.notifier.problem, notifyNeedsYou || notifyFinished {
+                    Text(problem).font(.callout).foregroundStyle(.red)
+                }
+            }
+            .onChange(of: notifyNeedsYou) { model.notifier.settingsChanged() }
+            .onChange(of: notifyFinished) { model.notifier.settingsChanged() }
             Section {
                 Toggle("Auch den iPad-Simulator verbinden (127.0.0.1:\(String(DeckProtocol.port)))", isOn: $useSimulator)
                 Text("Für die Entwicklung. Ein iPad am USB-Kabel hat Vorrang.")

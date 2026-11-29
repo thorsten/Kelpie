@@ -143,3 +143,63 @@ import Testing
         #expect(throws: DeckCodecError.self) { try framer.messages(from: Data("{oops\n".utf8)) }
     }
 }
+
+@Suite struct SpaceEventTests {
+    func space(_ name: String, _ state: SpaceState, status: String? = nil, msg: String? = nil, kind: String? = nil) -> SpaceStatus {
+        SpaceStatus(space: name, state: state, terminals: 1, agents: status.map {
+            [AgentStatus(address: "t", agent: "claude-code", status: $0, msg: msg, kind: kind)]
+        } ?? [])
+    }
+
+    func kinds(_ old: SpaceState, _ new: SpaceState) -> [SpaceEvent.Kind] {
+        SpaceEvent.events(from: [space("A", old)], to: [space("A", new)]).map(\.kind)
+    }
+
+    @Test func becomingBlockedNeedsYouFromAnyState() {
+        #expect(kinds(.busy, .blocked) == [.needsYou])
+        #expect(kinds(.idle, .blocked) == [.needsYou])
+        #expect(kinds(.off, .blocked) == [.needsYou])
+    }
+
+    @Test func onlyBusyToIdleIsFinished() {
+        #expect(kinds(.busy, .idle) == [.finished])
+        #expect(kinds(.blocked, .idle).isEmpty)
+        #expect(kinds(.off, .idle).isEmpty)
+        #expect(kinds(.busy, .off).isEmpty)
+        #expect(kinds(.idle, .busy).isEmpty)
+        #expect(kinds(.blocked, .busy).isEmpty)
+    }
+
+    @Test func noChangeAndNewSpacesReportNothing() {
+        #expect(kinds(.blocked, .blocked).isEmpty)
+        #expect(kinds(.idle, .idle).isEmpty)
+        #expect(SpaceEvent.events(from: [], to: [space("A", .blocked)]).isEmpty)
+        #expect(SpaceEvent.events(from: [space("B", .busy)], to: [space("A", .blocked)]).isEmpty)
+    }
+
+    @Test func reportsEverySpaceThatChanged() {
+        let events = SpaceEvent.events(
+            from: [space("A", .busy), space("B", .busy), space("C", .idle)],
+            to: [space("A", .idle), space("B", .blocked), space("C", .idle)]
+        )
+        #expect(events.map(\.space.space) == ["A", "B"])
+        #expect(events.map(\.kind) == [.finished, .needsYou])
+    }
+
+    @Test func noticeWording() {
+        func notice(_ kind: SpaceEvent.Kind, _ space: SpaceStatus) -> [String] {
+            let notice = SpaceEvent(kind: kind, space: space).notice
+            return [notice.title, notice.text]
+        }
+        #expect(notice(.needsYou, space("A", .blocked, status: "blocked", msg: "May I run rm?"))
+            == ["A wartet auf dich", "May I run rm?"])
+        #expect(notice(.needsYou, space("A", .blocked, status: "blocked", kind: "permission"))
+            == ["A wartet auf dich", "wartet auf eine Erlaubnis"])
+        #expect(notice(.needsYou, space("A", .blocked, status: "error"))
+            == ["A meldet einen Fehler", ""])
+        #expect(notice(.needsYou, space("A", .blocked, status: "error", msg: "API overloaded"))
+            == ["A meldet einen Fehler", "API overloaded"])
+        #expect(notice(.finished, space("A", .idle, status: "idle"))
+            == ["A ist fertig", "Der Agent ist bereit für die nächste Aufgabe."])
+    }
+}

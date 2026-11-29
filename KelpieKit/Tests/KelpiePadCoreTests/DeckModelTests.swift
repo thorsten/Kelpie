@@ -51,7 +51,10 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
 }
 
 @Suite @MainActor struct DeckModelTests {
-    let model = DeckModel(deviceName: "iPad mini", statusTimeout: .milliseconds(400), toggleTimeout: .milliseconds(600))
+    let model = DeckModel(
+        deviceName: "iPad mini", statusTimeout: .milliseconds(400), toggleTimeout: .milliseconds(600),
+        flashDuration: .milliseconds(300)
+    )
     let mac = FakeMac()
 
     func connect(_ spaces: [SpaceStatus] = [space("A", .off), space("B", .idle), space("C", .busy)]) async {
@@ -182,6 +185,30 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
             ? "{not json}\n"
             : String(repeating: "x", count: DeckProtocol.maxLineBytes + 1))
         await eventually("closed") { mac.closed && !model.isConnected }
+    }
+
+    @Test func flashesWhenASpaceNeedsYouOrFinishesAndStopsAgain() async {
+        await connect()
+        // Nothing flashes for the first list of a connection, whatever it says.
+        #expect(model.flashing.isEmpty)
+        mac.say(.status(spaces: [space("A", .off), space("B", .blocked), space("C", .idle)]))
+        await eventually("flashing") { model.flashing == ["B": .needsYou, "C": .finished] }
+        // Keep the connection alive while the flash runs out.
+        for _ in 0..<4 {
+            try? await Task.sleep(for: .milliseconds(150))
+            mac.say(.status(spaces: model.spaces))
+        }
+        await eventually("flash over") { model.flashing.isEmpty }
+    }
+
+    @Test func doesNotFlashForChangesThatHappenedWhileDisconnected() async {
+        await connect()
+        let second = FakeMac()
+        model.accept(second)
+        second.say(.hello(version: DeckProtocol.version, host: "Mac mini"))
+        second.say(.status(spaces: [space("A", .blocked), space("B", .idle), space("C", .idle)]))
+        await eventually("new list") { model.spaces.first?.state == .blocked }
+        #expect(model.flashing.isEmpty)
     }
 
     @Test func unknownMessagesAreIgnored() async {

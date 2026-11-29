@@ -292,7 +292,12 @@ loopback interface, so the Mac app reaches the simulated iPad app at `127.0.0.1:
 - Menu: list of all spaces with their state and the agent's text, a click toggles (with a
   confirmation on `busy` and `blocked`).
 - Settings, tab "Allgemein": path to `hc`, agent command, launch at login
-  (`SMAppService`), the simulator switch.
+  (`SMAppService`), notifications, the simulator switch.
+- Notifications (`UserNotifications`), each with its own switch: when a space becomes
+  `blocked` (on by default), and when a space goes from `busy` to `idle`, that is, its
+  agent finished (off by default). Only a change between two consecutive lists counts;
+  the first list after a start reports nothing. One notification per space, a newer one
+  replaces the older. macOS asks for permission when a switch is on.
 - Settings, tab "Spaces": a form for `spaces.json` (see 5.4). The list shows "Vorgabe für
   alle" (the entry `defaults`), every space of the current `hc ls`, and under "Nicht
   aktiv" the entries whose space is not in `hc ls` right now. Per entry: the agent
@@ -336,6 +341,10 @@ so the space list is not rebuilt from it. Instead:
 - A tap sends `toggle`; the button shows "…" until the state changes or a `result` with
   `ok:false` arrives (then show the error as a banner). Timeout 30 s.
 - A tap on `busy` or `blocked` asks for confirmation and only then sends `force:true`.
+- A button pulses with a white border for 6 s when its space becomes `blocked` or goes
+  from `busy` to `idle`. Changes that happened while disconnected do not count: the
+  first `status` of a connection triggers nothing. Can be turned off in the menu. The
+  iPad derives this from consecutive `status` messages; the protocol is unchanged.
 - Header: connection state, Mac name from `hello`, "n of m active".
 - Disconnected: buttons grayed out, last known state stays visible.
 - Keep the screen awake while connected (`isIdleTimerDisabled`), can be turned off.

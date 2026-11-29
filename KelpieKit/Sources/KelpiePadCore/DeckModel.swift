@@ -22,6 +22,8 @@ public final class DeckModel {
     public private(set) var pending: [String: Pending] = [:]
     /// The latest problem, shown as a banner until dismissed.
     public var banner: String?
+    /// Spaces whose button should draw attention right now, and why.
+    public private(set) var flashing: [String: SpaceEvent.Kind] = [:]
 
     public var activeCount: Int { spaces.filter { $0.state != .off }.count }
     public var canToggle: Bool { isConnected && mismatchedVersion == nil }
@@ -34,12 +36,19 @@ public final class DeckModel {
     @ObservationIgnored private var readTask: Task<Void, Never>?
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var lastStatus: ContinuousClock.Instant?
+    @ObservationIgnored private let flashDuration: Duration
+    @ObservationIgnored private var flashDeadlines: [String: ContinuousClock.Instant] = [:]
+    /// False until the first `status` of a connection: what changed while nobody was
+    /// connected is not news.
+    @ObservationIgnored private var hasStatusOnThisConnection = false
 
     public init(
         deviceName: String,
         statusTimeout: Duration = DeckProtocol.statusTimeout,
-        toggleTimeout: Duration = DeckProtocol.toggleTimeout
+        toggleTimeout: Duration = DeckProtocol.toggleTimeout,
+        flashDuration: Duration = .seconds(6)
     ) {
+        self.flashDuration = flashDuration
         self.deviceName = deviceName
         self.statusTimeout = statusTimeout
         self.toggleTimeout = toggleTimeout
@@ -55,6 +64,7 @@ public final class DeckModel {
         let id = connectionID
         lastStatus = nil
         mismatchedVersion = nil
+        hasStatusOnThisConnection = false
         startWatchdog()
         readTask = Task { [weak self] in
             var framer = LineFramer()
@@ -90,6 +100,13 @@ public final class DeckModel {
             mismatchedVersion = version == DeckProtocol.version ? nil : version
             send(.hello(version: DeckProtocol.version, host: deviceName))
         case let .status(newSpaces):
+            if hasStatusOnThisConnection {
+                for event in SpaceEvent.events(from: spaces, to: newSpaces) {
+                    flashing[event.space.space] = event.kind
+                    flashDeadlines[event.space.space] = .now + flashDuration
+                }
+            }
+            hasStatusOnThisConnection = true
             spaces = newSpaces
             lastStatus = .now
             isConnected = true
@@ -139,6 +156,10 @@ public final class DeckModel {
         let now = ContinuousClock.now
         if isConnected, let lastStatus, now - lastStatus > statusTimeout {
             isConnected = false
+        }
+        for (space, deadline) in flashDeadlines where now > deadline {
+            flashDeadlines[space] = nil
+            flashing[space] = nil
         }
         for (space, waiting) in pending where now > waiting.deadline {
             pending[space] = nil
