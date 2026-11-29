@@ -362,3 +362,11 @@ recorded.
 Not part of this: the warning itself before the iPad app expires (0.4.12). The installed
 profile runs until 2027-11-29, so the notice is not due yet; its texts and thresholds
 are covered by tests only.
+
+## Actions (0.5.0 and 0.5.1) on the real devices
+
+**Confirmed by the user** on 2026-11-29, not observed by the agent: after trying the
+actions on the Mac and the iPad mini, the user reported that they work. Which actions
+were tried was not recorded, in particular whether one with `"tab": true` was among
+them, which is typed with the real `hc send`; until then both kinds had run against the
+fakes only.
