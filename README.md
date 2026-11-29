@@ -54,6 +54,14 @@ your developer account.
 3. Tap a gray button to start the agent, a green one to stop it. An orange one asks
    first, because the agent is interrupted before it is stopped.
 
+For a Mac other than the one you build on, the app has to be signed with a Developer ID
+and notarized, or Gatekeeper refuses it:
+
+```bash
+xcrun notarytool store-credentials kelpie-notary --apple-id <apple id> --team-id <team id>
+Scripts/release-mac.sh        # writes .build/dist/Kelpie.zip
+```
+
 To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switch on
 "Auch den iPad-Simulator verbinden" in the Mac app's settings.
 
@@ -68,6 +76,7 @@ To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switc
 | `KelpieMac/` | menu bar app (user interface only) |
 | `KelpiePad/` | iPad app (user interface only) |
 | `Scripts/make-icons.swift` | draws the app icons |
+| `Scripts/release-mac.sh` | builds, signs and notarizes the Mac app for another Mac |
 | `docs/SPEC.md` | the specification |
 | `docs/findings.md` | what was verified on a real machine, and how |
 | `docs/prototype/` | the three scripts the apps replace |

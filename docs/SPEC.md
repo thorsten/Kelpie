@@ -383,8 +383,10 @@ Acceptance on the device (together with the user, on a non-critical space such a
 7. ~~If the agent's input field holds a draft, `/exit` is appended instead of executed.~~
    Answered: stopping through Kelpie works with a draft in the input field too (tested by
    the user). No `hc keys` step is added.
-8. May a self-signed, non-notarized app launch on the target Mac? Otherwise plan
-   notarization through the developer account.
+8. ~~May a self-signed, non-notarized app launch on the target Mac?~~ Answered: the target
+   Mac is another machine, and Gatekeeper rejects the build there ("Unnotarized Developer
+   ID"). The Mac app is therefore built with `Scripts/release-mac.sh`: Release, Developer
+   ID signature, notarization, stapling. The notarization itself is still to be run.
 
 Record the results in `docs/findings.md` and adjust this specification wherever reality
 differs.

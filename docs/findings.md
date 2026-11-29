@@ -260,3 +260,19 @@ prompt, the tab stays, and the Box shuts down with it. 5.3 needs no extra step f
 through Kelpie ends the agent even when its input field holds a draft. How exactly was
 not recorded (hc holds a send back for up to 60 s after the person's last key, see point
 1). Kelpie sends only `/exit` and presses no keys first.
+
+## Point 8: launching on the target Mac
+
+The target Mac is not the development Mac (stated by the user, 2026-11-29).
+
+**Verified on the development Mac:** `Scripts/release-mac.sh --no-notarize` produces a
+universal (x86_64 and arm64) Release build signed with "Developer ID Application", with
+Hardened Runtime, a secure timestamp and no `get-task-allow` entitlement.
+`spctl --assess --type execute` rejects it with `source=Unnotarized Developer ID`. So
+without notarization it will not start on another Mac by a double click.
+
+**Not done yet:** the notarization. It uploads the app to Apple and needs credentials
+stored with `xcrun notarytool store-credentials`; no profile exists on this Mac.
+
+**Not verified:** the launch on the target Mac itself, and whether that Mac has `hc`
+in the login shell's `PATH` and trusts the iPad.
