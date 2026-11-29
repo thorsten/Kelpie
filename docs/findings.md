@@ -366,7 +366,7 @@ are covered by tests only.
 ## Actions (0.5.0 and 0.5.1) on the real devices
 
 **Confirmed by the user** on 2026-11-29, not observed by the agent: after trying the
-actions on the Mac and the iPad mini, the user reported that they work. Which actions
-were tried was not recorded, in particular whether one with `"tab": true` was among
-them, which is typed with the real `hc send`; until then both kinds had run against the
-fakes only.
+actions on the Mac and the iPad mini, the user reported that they work, and on asking
+that this includes an action with `"tab": true`, which is typed into a shell tab with
+the real `hc send`. Until then both kinds had run against the fakes only. Which
+commands and spaces were used was not recorded.
