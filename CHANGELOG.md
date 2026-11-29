@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.12 – 2026-11-29
+
+### Added
+
+- **A warning before the iPad app expires.** An iPad app that is built and installed
+  from Xcode carries a development profile with an end date; after it the app no longer
+  starts. The app now reads that date and shows a notice two weeks ahead (two days ahead
+  for the week-long profile of a free developer account), with the date and the hint to
+  install it again from the Mac. Closing the notice hides it until the next day.
+- The iPad's "…" menu shows until when the installed app is valid.
+
+Only the iPad app changed. The Mac app of 0.4.11 works with it unchanged.
+
 ## 0.4.11 – 2026-11-29
 
 ### Added

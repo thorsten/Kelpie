@@ -51,7 +51,6 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 | Quiet hours | No notifications during a Focus mode of your choice, or between two set hours. | S |
 | Desktop widget | A WidgetKit widget with the same list as the menu. Needs an app group and a shared snapshot file; the app has no sandbox today, so the widget extension would be the first sandboxed part. | M |
 | Update notice | A check against the GitHub releases page, at most once a day and only if switched on, that says a newer version exists. An outgoing request only; still nothing listens. | S |
-| Warning before the iPad profile expires | The iPad app carries a development profile that runs out. The iPad can read its own expiry date and show a notice a few days ahead. | S |
 
 ## 5. Automation
 
@@ -101,8 +100,8 @@ reasons for a failed toggle in both languages in 0.4.2, the stop button on the M
 notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4, interrupt
 without stopping in 0.4.5, stop all ready spaces in 0.4.6, the `hc` version check in
 0.4.7, restarting a space in 0.4.8, a global shortcut for the Mac menu in 0.4.9,
-dimming the iPad in 0.4.10, a symbol per space in 0.4.11. Next in line, small and
-touching no line:
+dimming the iPad in 0.4.10, a symbol per space in 0.4.11, the warning before the iPad
+app expires in 0.4.12. Next in line, small and touching no line:
 
 1. Quiet hours for the Mac's notifications.
 2. Update notice: a check against the GitHub releases page.
