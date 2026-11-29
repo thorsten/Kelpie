@@ -275,5 +275,5 @@ without notarization it will not start on another Mac by a double click.
 answered `Accepted`, the ticket was stapled, and `spctl --assess --type execute` now says
 `accepted`, `source=Notarized Developer ID`. The result is `.build/dist/Kelpie.zip`.
 
-**Not verified:** the launch on the target Mac itself, and whether that Mac has `hc`
-in the login shell's `PATH` and trusts the iPad.
+**Confirmed by the user** on 2026-11-29, not observed by the agent: the notarized app
+was installed on the second Mac and works there.

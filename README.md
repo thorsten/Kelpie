@@ -11,7 +11,8 @@ does the same without an iPad.
 The connection runs over the USB cable only (usbmux). Nothing listens on the network.
 
 **Status:** working. The six acceptance checks of `docs/SPEC.md` section 8 passed on an
-iPad mini. A few open points remain in section 9 of the specification.
+iPad mini, and the notarized Mac app runs on a second Mac. All open points in section 9
+of the specification are answered.
 
 ## Requirements
 
