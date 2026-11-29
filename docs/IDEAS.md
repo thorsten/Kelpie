@@ -28,7 +28,6 @@ These need no new data source; the Mac already has the information.
 
 | Idea | What it gives you | Effort |
 |---|---|---|
-| Sound or haptic when a space needs you | The specification says "there is no sound". An optional short tone when a button turns red, with its own switch, for the moments you are not looking at the iPad. | S |
 | Blocked spaces first and larger | When one space is red and nine are gray, the red one could take a double-width tile. | M |
 | Own order and pinning | Sorting is alphabetical within a state. Let a space be pinned to the front, or let the order be set by hand in the Mac's settings (`order` in `spaces.json`). | M |
 | Color or symbol per space | An optional `icon` (SF Symbol name) or accent color per space in `spaces.json`, to find a space by shape and not only by name. | S |
@@ -104,12 +103,12 @@ Listed so they are not forgotten, and so the reason they are not built stays wri
 
 ## Where to start
 
-The first three small ones (progress on the button, time in the current state, menu bar
-icon with the overall state) shipped with 0.4.0. Next in line, small and touching no
-line:
+The first small ones shipped: progress on the button, time in the current state and
+the menu bar icon with the overall state in 0.4.0, the tone on the iPad in 0.4.1. Next
+in line, small and touching no line:
 
-1. Optional sound on the iPad when a space needs you.
-2. Why a toggle failed, in the user's language.
+1. Why a toggle failed, in the user's language.
+2. Notification with an action ("Stop agent").
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the

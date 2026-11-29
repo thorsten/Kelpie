@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.1 – 2026-11-29
+
+### Added
+
+- **A tone when a space needs you.** The iPad can play a short tone of two notes when a
+  button turns red, for the moments you are not looking at it. It is off by default and
+  switched on in the iPad's "…" menu; switching it on plays it once. The tone follows the
+  iPad's silent mode and leaves other audio playing. There is no tone when an agent
+  finishes.
+
+### Fixed
+
+- **The time in a state was missing after the Mac app started.** 0.4.0 could only time
+  the changes it saw itself, so every space began without a time. `hc` does know when an
+  agent's status last changed (`status_ms` of `hc get`); the Mac app now takes the time
+  from there. A space that has been blocked or ready for hours says so right away.
+
+Both apps changed. The tone needs the iPad app of 0.4.1, the corrected times the Mac
+app of 0.4.1; each works with the other side's 0.4.0.
+
 ## 0.4.0 – 2026-11-29
 
 ### Added
