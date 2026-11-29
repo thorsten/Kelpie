@@ -370,9 +370,8 @@ Acceptance on the device (together with the user, on a non-critical space such a
    `blocked`, `error` (see 2.2).
 2. ~~Format of `hc events`: is it usable as the push source for 5.7?~~ Answered: usable
    as a trigger (see 5.7).
-3. Do usbmux connections arrive on loopback on the iPad, so the listener can bind there?
-   If not: widen the binding, document it, and adjust section 7. The Mac side of usbmux
-   is verified (5.5); this half needs the device.
+3. ~~Do usbmux connections arrive on loopback on the iPad?~~ Answered: yes, verified on
+   the device. The listener stays bound to loopback.
 4. Does a loopback `NWListener` trigger the Local Network prompt? If so, set the usage
    description in `Info.plist`.
 5. Does `/exit` end Claude Code cleanly inside the Box as well, and does the shell return

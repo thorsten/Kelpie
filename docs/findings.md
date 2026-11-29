@@ -193,9 +193,21 @@ Still open: a successful `Connect` (needs the app on the iPad).
 
 ### 3b. Do usbmux connections arrive on loopback on the iPad?
 
-**Not verified.** Needs the device. One piece of evidence the user can supply:
-`ipad_server.py` binds `127.0.0.1` unless started with `--all`. If the test in SPEC.md 2.5
-ran without `--all`, the answer is already yes.
+**Verified: yes.** On 2026-11-29 the iPad app ran on an iPad mini (6th generation) with
+its listener bound to `127.0.0.1:27042` only, and the Mac app connected to it through
+usbmuxd (`Connect` answered 0; the Mac app held a second socket to `/var/run/usbmuxd`
+and no TCP connection). The binding stays as in SPEC.md sections 6 and 7.
+
+### Acceptance on the device (SPEC.md section 8)
+
+Run by the user on 2026-11-29 with the space Voltopia; checks 1 to 5 reported as ok:
+connected within seconds, all 14 spaces with the right colors, a tap starts the agent in
+the first tab, a second tap ends it and the shell tab stays, pulling the cable shows
+"disconnected" and plugging it in reconnects. For check 6 the Mac app was quit and
+relaunched; the tunnel came back within seconds while the iPad app kept running.
+
+Needed once on the iPad: Developer Mode (Settings, Privacy & Security). Xcode registered
+the device in the developer account during the first device build.
 
 ## Point 6: a shell at the prompt versus a shell that runs a program
 
