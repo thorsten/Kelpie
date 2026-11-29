@@ -1,0 +1,167 @@
+import Foundation
+
+public enum DeckProtocol {
+    public static let version = 1
+    public static let port: UInt16 = 27042
+    /// Longest accepted line, without the newline.
+    public static let maxLineBytes = 64 * 1024
+    /// The Mac sends `status` at least this often.
+    public static let heartbeatInterval: Duration = .seconds(2)
+    /// The iPad counts as disconnected after this long without `status`.
+    public static let statusTimeout: Duration = .seconds(6)
+    /// How long a button waits for its toggle to show an effect.
+    public static let toggleTimeout: Duration = .seconds(30)
+}
+
+public struct AgentStatus: Codable, Sendable, Equatable {
+    public var address: String
+    public var agent: String
+    public var status: String?
+
+    public init(address: String, agent: String, status: String?) {
+        self.address = address
+        self.agent = agent
+        self.status = status
+    }
+}
+
+public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
+    public var space: String
+    public var state: SpaceState
+    public var terminals: Int
+    public var agents: [AgentStatus]
+
+    public var id: String { space }
+
+    public init(space: String, state: SpaceState, terminals: Int, agents: [AgentStatus]) {
+        self.space = space
+        self.state = state
+        self.terminals = terminals
+        self.agents = agents
+    }
+}
+
+/// The messages of SPEC.md section 4.
+public enum DeckMessage: Sendable, Equatable {
+    // Mac → iPad
+    case hello(version: Int, host: String)
+    case status(spaces: [SpaceStatus])
+    case result(id: String, ok: Bool, message: String)
+    // iPad → Mac
+    case toggle(id: String, space: String, force: Bool)
+}
+
+public enum DeckCodecError: Error, Equatable, Sendable {
+    /// Not a JSON object, or a known `type` with missing or mistyped fields.
+    case invalidJSON(String)
+    /// A line longer than `DeckProtocol.maxLineBytes`.
+    case oversized
+}
+
+public enum DeckCodec {
+    private struct Envelope: Decodable {
+        var type: String
+    }
+
+    private struct Hello: Codable {
+        var type = "hello"
+        var v: Int
+        var host: String
+    }
+
+    private struct Status: Codable {
+        var type = "status"
+        var spaces: [SpaceStatus]
+    }
+
+    private struct Result: Codable {
+        var type = "result"
+        var id: String
+        var ok: Bool
+        var message: String
+    }
+
+    private struct Toggle: Codable {
+        var type = "toggle"
+        var id: String
+        var space: String
+        var force: Bool?
+    }
+
+    /// One line including the trailing newline.
+    public static func encode(_ message: DeckMessage) -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let body: Data
+        do {
+            switch message {
+            case let .hello(version, host):
+                body = try encoder.encode(Hello(v: version, host: host))
+            case let .status(spaces):
+                body = try encoder.encode(Status(spaces: spaces))
+            case let .result(id, ok, text):
+                body = try encoder.encode(Result(id: id, ok: ok, message: text))
+            case let .toggle(id, space, force):
+                body = try encoder.encode(Toggle(id: id, space: space, force: force))
+            }
+        } catch {
+            // Only strings, integers and booleans are encoded; this cannot fail.
+            preconditionFailure("DeckMessage is not encodable: \(error)")
+        }
+        return body + Data([0x0A])
+    }
+
+    /// Decodes one line. Returns nil for an unknown `type`, which the protocol ignores.
+    public static func decode(_ line: Data) throws -> DeckMessage? {
+        let decoder = JSONDecoder()
+        do {
+            switch try decoder.decode(Envelope.self, from: line).type {
+            case "hello":
+                let hello = try decoder.decode(Hello.self, from: line)
+                return .hello(version: hello.v, host: hello.host)
+            case "status":
+                return .status(spaces: try decoder.decode(Status.self, from: line).spaces)
+            case "result":
+                let result = try decoder.decode(Result.self, from: line)
+                return .result(id: result.id, ok: result.ok, message: result.message)
+            case "toggle":
+                let toggle = try decoder.decode(Toggle.self, from: line)
+                return .toggle(id: toggle.id, space: toggle.space, force: toggle.force ?? false)
+            default:
+                return nil
+            }
+        } catch {
+            throw DeckCodecError.invalidJSON(String(describing: error))
+        }
+    }
+}
+
+/// Cuts a byte stream into lines. Feed it whatever the socket delivers.
+public struct LineFramer: Sendable {
+    private var buffer = Data()
+    private let maxLineBytes: Int
+
+    public init(maxLineBytes: Int = DeckProtocol.maxLineBytes) {
+        self.maxLineBytes = maxLineBytes
+    }
+
+    /// Returns the complete lines (without newline, empty lines dropped) and keeps the rest.
+    /// Throws `DeckCodecError.oversized` as soon as a line exceeds the limit.
+    public mutating func append(_ data: Data) throws -> [Data] {
+        buffer.append(data)
+        var lines: [Data] = []
+        while let newline = buffer.firstIndex(of: 0x0A) {
+            let line = buffer[buffer.startIndex..<newline]
+            guard line.count <= maxLineBytes else { throw DeckCodecError.oversized }
+            if !line.isEmpty { lines.append(Data(line)) }
+            buffer = Data(buffer[buffer.index(after: newline)...])
+        }
+        guard buffer.count <= maxLineBytes else { throw DeckCodecError.oversized }
+        return lines
+    }
+
+    /// Lines decoded into messages; unknown types are dropped.
+    public mutating func messages(from data: Data) throws -> [DeckMessage] {
+        try append(data).compactMap { try DeckCodec.decode($0) }
+    }
+}

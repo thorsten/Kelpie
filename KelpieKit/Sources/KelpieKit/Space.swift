@@ -1,0 +1,74 @@
+import Foundation
+
+public enum SpaceState: String, Codable, Sendable, Equatable {
+    /// No agent runs in the space.
+    case off
+    /// Every agent is idle.
+    case idle
+    /// At least one agent is not idle (any status word other than `idle`, or none).
+    case busy
+}
+
+public struct SpaceTab: Sendable, Equatable {
+    public var number: Int
+    public var terminal: HcTerminal
+
+    public init(number: Int, terminal: HcTerminal) {
+        self.number = number
+        self.terminal = terminal
+    }
+}
+
+/// A Herdr space: all terminals whose `where` names it, ordered by tab number.
+public struct Space: Sendable, Equatable {
+    public var name: String
+    public var tabs: [SpaceTab]
+
+    public init(name: String, tabs: [SpaceTab]) {
+        self.name = name
+        self.tabs = tabs.sorted { $0.number < $1.number }
+    }
+
+    public var agents: [HcTerminal] { tabs.map(\.terminal).filter(\.isAgent) }
+
+    /// The free shell with the lowest tab number.
+    public var firstFreeShell: HcTerminal? { tabs.map(\.terminal).first { !$0.isAgent } }
+
+    /// Working directory of the tab with the lowest number.
+    public var cwd: String? { tabs.first?.terminal.cwd }
+
+    public var state: SpaceState { Self.state(ofAgents: agents) }
+
+    public static func state(ofAgents agents: [HcTerminal]) -> SpaceState {
+        if agents.isEmpty { return .off }
+        return agents.allSatisfy(\.isIdle) ? .idle : .busy
+    }
+
+    /// Groups live terminals by the space in `where` (never by `cwd`) and sorts the
+    /// spaces alphabetically, case-insensitive. Terminals without a parsable `where`
+    /// belong to no space and are left out.
+    public static func spaces(from terminals: [HcTerminal]) -> [Space] {
+        var tabsBySpace: [String: [SpaceTab]] = [:]
+        for terminal in terminals {
+            if let state = terminal.state, state != "live" { continue }
+            guard let location = terminal.where, let parts = HcListParser.splitWhere(location) else { continue }
+            tabsBySpace[parts.space, default: []].append(SpaceTab(number: parts.tab, terminal: terminal))
+        }
+        return tabsBySpace
+            .map { Space(name: $0.key, tabs: $0.value) }
+            .sorted {
+                let order = $0.name.caseInsensitiveCompare($1.name)
+                return order == .orderedSame ? $0.name < $1.name : order == .orderedAscending
+            }
+    }
+
+    /// The wire representation for the `status` message.
+    public var status: SpaceStatus {
+        SpaceStatus(
+            space: name,
+            state: state,
+            terminals: tabs.count,
+            agents: agents.map { AgentStatus(address: $0.address, agent: $0.agent, status: $0.status) }
+        )
+    }
+}

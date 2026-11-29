@@ -1,0 +1,111 @@
+import Foundation
+import Testing
+@testable import KelpieKit
+
+@Suite struct HcListTests {
+    let spaces: [Space]
+
+    init() throws {
+        spaces = Space.spaces(from: try HcListParser.terminals(from: Fixtures.hcList))
+    }
+
+    func space(_ name: String) throws -> Space {
+        try #require(spaces.first { $0.name == name })
+    }
+
+    @Test func fixtureHasSixSpacesSortedCaseInsensitively() {
+        #expect(spaces.map(\.name) == [
+            "handball-trikot-bestellung.de", "maintenance-agent", "phpMyFAQ", "phpMyFAQ-4.1",
+            "Sandbox Watcher", "www.phpmyfaq.de",
+        ])
+    }
+
+    @Test func tabNumbersAreParsedAndOrdered() throws {
+        let phpMyFAQ = try space("phpMyFAQ")
+        #expect(phpMyFAQ.tabs.map(\.number) == [1, 2, 3])
+        #expect(phpMyFAQ.tabs.map(\.terminal.address) == ["t1", "t1h", "t12"])
+    }
+
+    @Test func statesFromTheFixture() throws {
+        #expect(try space("phpMyFAQ").state == .idle)
+        #expect(try space("phpMyFAQ-4.1").state == .idle)
+        #expect(try space("maintenance-agent").state == .off)
+        #expect(try space("Sandbox Watcher").state == .off)
+    }
+
+    @Test func groupsByWhereNotByCwd() throws {
+        // t1f sits in the phpMyFAQ folder but belongs to the space maintenance-agent.
+        #expect(try space("maintenance-agent").tabs.map(\.terminal.address) == ["t1f"])
+        #expect(try space("handball-trikot-bestellung.de").cwd == "/Users/thorsten/htdocs/sandbox-watcher")
+    }
+
+    @Test func splitWhere() {
+        #expect(HcListParser.splitWhere("Sandbox Watcher / 1")?.space == "Sandbox Watcher")
+        #expect(HcListParser.splitWhere("www.phpmyfaq.de / 12")?.tab == 12)
+        // Greedy like ^(.*) / (\d+)$: the last separator counts.
+        #expect(HcListParser.splitWhere("a / 2 / 3")?.space == "a / 2")
+        #expect(HcListParser.splitWhere("phpMyFAQ") == nil)
+        #expect(HcListParser.splitWhere("phpMyFAQ / ") == nil)
+        #expect(HcListParser.splitWhere("phpMyFAQ / x1") == nil)
+        #expect(HcListParser.splitWhere("phpMyFAQ /1") == nil)
+    }
+
+    @Test func terminalsOutsideASpaceAndFinishedOnesAreLeftOut() throws {
+        let json = Data(#"""
+        {"terminals":[
+         {"address":"t1","agent":"zsh","where":"A / 1"},
+         {"address":"t2","agent":"zsh"},
+         {"address":"t3","agent":"zsh","state":"finished","where":"A / 2"},
+         {"address":"t4","agent":"zsh","where":"no tab"}
+        ]}
+        """#.utf8)
+        let spaces = Space.spaces(from: try HcListParser.terminals(from: json))
+        #expect(spaces.map(\.name) == ["A"])
+        #expect(spaces[0].tabs.map(\.terminal.address) == ["t1"])
+    }
+
+    @Test func invalidOutputThrows() {
+        #expect(throws: HcListError.self) { try HcListParser.terminals(from: Data("not json".utf8)) }
+        #expect(throws: HcListError.self) { try HcListParser.terminals(from: Data(#"{"spaces":[]}"#.utf8)) }
+    }
+
+    @Test func statusMessageShape() throws {
+        let status = try space("phpMyFAQ").status
+        #expect(status == SpaceStatus(
+            space: "phpMyFAQ", state: .idle, terminals: 3,
+            agents: [AgentStatus(address: "t1", agent: "claude-code", status: "idle")]
+        ))
+    }
+}
+
+@Suite struct SpaceStateTests {
+    func agent(_ status: String?) -> HcTerminal {
+        HcTerminal(address: "t1", agent: "claude-code", status: status)
+    }
+
+    @Test func noAgentIsOff() {
+        #expect(Space.state(ofAgents: []) == .off)
+    }
+
+    @Test func allIdleIsIdle() {
+        #expect(Space.state(ofAgents: [agent("idle"), agent("idle")]) == .idle)
+    }
+
+    @Test(arguments: ["working", "done", "blocked", "error", "something-new", ""])
+    func anyOtherStatusIsBusy(status: String) {
+        #expect(Space.state(ofAgents: [agent("idle"), agent(status)]) == .busy)
+    }
+
+    @Test func missingStatusIsBusy() {
+        #expect(Space.state(ofAgents: [agent(nil)]) == .busy)
+    }
+
+    @Test func shellsDoNotCount() {
+        let space = Space(name: "A", tabs: [
+            SpaceTab(number: 2, terminal: HcTerminal(address: "t2", agent: "zsh")),
+            SpaceTab(number: 1, terminal: HcTerminal(address: "t1", agent: "zsh")),
+        ])
+        #expect(space.state == .off)
+        #expect(space.firstFreeShell?.address == "t1")
+    }
+}

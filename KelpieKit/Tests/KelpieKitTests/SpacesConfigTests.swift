@@ -1,0 +1,63 @@
+import Foundation
+import Testing
+@testable import KelpieKit
+
+@Suite struct SpacesConfigTests {
+    static let example = Data(#"""
+    {
+      "defaults": { "agent": "sandbox run claude --fast" },
+      "prospektor": { "up": "docker compose up -d", "down": "docker compose down" },
+      "download.phpmyfaq.de": { "agent": "none" },
+      "Voltopia": { "agent": "claude", "comment": "unknown keys are ignored" }
+    }
+    """#.utf8)
+
+    @Test func withoutFileEverySpaceUsesTheBuiltInAgentAndNoHooks() {
+        let config = SpacesConfig()
+        #expect(config.agentCommand(for: "anything") == "sandbox run claude")
+        #expect(config.hook(.up, for: "anything") == nil)
+        #expect(config.hook(.down, for: "anything") == nil)
+    }
+
+    @Test func missingFileIsTheEmptyConfiguration() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "kelpie-\(UUID().uuidString).json")
+        #expect(try SpacesConfig.load(from: url) == SpacesConfig())
+    }
+
+    @Test func defaultsOverrideTheFallback() throws {
+        let config = try SpacesConfig(data: Self.example)
+        #expect(config.agentCommand(for: "phpMyFAQ") == "sandbox run claude --fast")
+        #expect(config.agentCommand(for: "prospektor") == "sandbox run claude --fast")
+    }
+
+    @Test func spaceEntryOverridesDefaults() throws {
+        let config = try SpacesConfig(data: Self.example)
+        #expect(config.agentCommand(for: "Voltopia") == "claude")
+        #expect(config.hook(.up, for: "prospektor") == "docker compose up -d")
+        #expect(config.hook(.down, for: "prospektor") == "docker compose down")
+        #expect(config.hook(.up, for: "Voltopia") == nil)
+    }
+
+    @Test func agentNoneMeansNoAgent() throws {
+        let config = try SpacesConfig(data: Self.example)
+        #expect(config.agentCommand(for: "download.phpmyfaq.de") == nil)
+    }
+
+    @Test func fallbackComesFromTheCaller() throws {
+        let config = try SpacesConfig(data: Data(#"{"a":{"up":"true"}}"#.utf8))
+        #expect(config.agentCommand(for: "a", fallback: "claude") == "claude")
+        #expect(config.agentCommand(for: "a", fallback: "none") == nil)
+    }
+
+    @Test func loadsFromDisk() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "kelpie-\(UUID().uuidString).json")
+        try Self.example.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        #expect(try SpacesConfig.load(from: url).agentCommand(for: "Voltopia") == "claude")
+    }
+
+    @Test func invalidFileThrows() {
+        #expect(throws: SpacesConfigError.self) { try SpacesConfig(data: Data("[1,2]".utf8)) }
+        #expect(throws: SpacesConfigError.self) { try SpacesConfig(data: Data(#"{"a":{"agent":5}}"#.utf8)) }
+    }
+}

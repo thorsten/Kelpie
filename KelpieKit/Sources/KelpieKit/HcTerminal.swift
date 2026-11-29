@@ -1,0 +1,65 @@
+import Foundation
+
+/// One entry of `hc ls --json`. This is the shape the `hc` command line prints,
+/// not the API type `Terminal` (see docs/findings.md, point 1).
+public struct HcTerminal: Codable, Sendable, Equatable {
+    /// `agent` value of a free shell.
+    public static let shellAgent = "zsh"
+    public static let idleStatus = "idle"
+
+    public var address: String
+    public var agent: String
+    public var cwd: String?
+    public var state: String?
+    /// Only present for agents: `idle`, `working`, `done`, `blocked`, `error`, or any other word.
+    public var status: String?
+    public var turn: Int?
+    /// `"<space name> / <tab number>"`. Missing for terminals outside a Herdr space.
+    public var `where`: String?
+
+    public init(
+        address: String, agent: String, cwd: String? = nil, state: String? = "live",
+        status: String? = nil, turn: Int? = nil, where: String? = nil
+    ) {
+        self.address = address
+        self.agent = agent
+        self.cwd = cwd
+        self.state = state
+        self.status = status
+        self.turn = turn
+        self.where = `where`
+    }
+
+    public var isAgent: Bool { agent != Self.shellAgent }
+    public var isIdle: Bool { status == Self.idleStatus }
+}
+
+public enum HcListError: Error, Equatable, Sendable {
+    /// The output of `hc ls --json` could not be decoded.
+    case invalidOutput(String)
+}
+
+public enum HcListParser {
+    private struct ListResult: Decodable {
+        var terminals: [HcTerminal]
+    }
+
+    /// Decodes the output of `hc ls --json`. Unknown fields are ignored.
+    public static func terminals(from data: Data) throws -> [HcTerminal] {
+        do {
+            return try JSONDecoder().decode(ListResult.self, from: data).terminals
+        } catch {
+            throw HcListError.invalidOutput(String(describing: error))
+        }
+    }
+
+    /// Splits `"<space name> / <tab number>"`, equivalent to `^(.*) / (\d+)$`.
+    public static func splitWhere(_ value: String) -> (space: String, tab: Int)? {
+        guard let separator = value.range(of: " / ", options: .backwards) else { return nil }
+        let digits = value[separator.upperBound...]
+        guard !digits.isEmpty, digits.utf8.allSatisfy({ (0x30...0x39).contains($0) }),
+              let tab = Int(digits)
+        else { return nil }
+        return (String(value[..<separator.lowerBound]), tab)
+    }
+}
