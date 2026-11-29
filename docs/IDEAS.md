@@ -75,7 +75,6 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 
 | Idea | What it gives you | Effort |
 |---|---|---|
-| `hc` version check | Kelpie was checked against `hc` 0.1.22. Read `hc --version` at start and show a notice for a version that was never tested. | S |
 | Talk to herdr-core through `hc connect` | One long-lived process speaking the API instead of a new `hc` process per call. Fewer processes, and `msg` without the extra `hc get` per agent. The API shape differs from the command line's (see SPEC 2.2), so the parser would get a second input. | L |
 | Compatibility across protocol versions | Today a version mismatch stops everything. The Mac could speak the older version to an iPad that was not updated yet, which matters because the iPad app has to be rebuilt and reinstalled by hand. | M |
 | Several devices at once | The Mac already tries every attached USB device; make it official that an iPad and an iPhone show the same board together, and test it. | M |
@@ -102,11 +101,11 @@ The first small ones shipped: progress on the button, time in the current state 
 the menu bar icon with the overall state in 0.4.0, the tone on the iPad in 0.4.1, the
 reasons for a failed toggle in both languages in 0.4.2, the stop button on the Mac's
 notifications in 0.4.3, a failed hook's output in the Mac menu in 0.4.4, interrupt
-without stopping in 0.4.5, stop all ready spaces in 0.4.6. Next in line, small and
-touching no line:
+without stopping in 0.4.5, stop all ready spaces in 0.4.6, the `hc` version check in
+0.4.7. Next in line, small and touching no line:
 
-1. `hc` version check: a notice for a version Kelpie was never tested with.
-2. Restart a space: stop, wait for the shell prompt, start again.
+1. Restart a space: stop, wait for the shell prompt, start again.
+2. Global keyboard shortcut for the Mac menu.
 
 Of the larger ones, extra buttons for configured commands (section 3) changes most what
 the iPad is good for, while keeping the rule that the iPad only ever picks from what the

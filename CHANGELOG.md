@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.7 – 2026-11-29
+
+### Added
+
+- **A note when `hc` is a version Kelpie was not checked with.** Kelpie is built and
+  checked against a certain `hc` (0.1.22 so far). The Mac app now reads `hc --version`
+  at its start, when the path changes and every half hour. For any other version the
+  menu shows "⚠️ hc <version> was not checked with Kelpie", so that an `hc` update is
+  the first suspect when something misbehaves. Kelpie keeps working as usual; the note
+  can be hidden for that version, and a later version brings it back.
+- The settings show the `hc` version found at the path.
+
+Only the Mac app changed. The iPad app of 0.4.6 works with it unchanged.
+
 ## 0.4.6 – 2026-11-29
 
 ### Added
