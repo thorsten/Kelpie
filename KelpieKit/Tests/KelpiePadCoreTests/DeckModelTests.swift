@@ -173,10 +173,14 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(model.isConnected)
     }
 
-    @Test(arguments: ["{not json}\n", String(repeating: "x", count: DeckProtocol.maxLineBytes + 1)])
-    func invalidInputClosesTheConnection(garbage: String) async {
+    // The argument is a label, not the input itself: the test log prints arguments, and
+    // a 64 KB line makes GitHub drop the rest of the log.
+    @Test(arguments: ["invalid JSON", "oversized line"])
+    func invalidInputClosesTheConnection(kind: String) async {
         await connect()
-        mac.sayRaw(garbage)
+        mac.sayRaw(kind == "invalid JSON"
+            ? "{not json}\n"
+            : String(repeating: "x", count: DeckProtocol.maxLineBytes + 1))
         await eventually("closed") { mac.closed && !model.isConnected }
     }
 
