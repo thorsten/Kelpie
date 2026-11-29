@@ -69,8 +69,12 @@ struct SpaceMenu: View {
                 Button {
                     model.toggle(space)
                 } label: {
-                    Image(nsImage: space.state.dot)
-                    Text(title(for: space, toggling: store.toggling.contains(space.space)))
+                    // A menu shows an image only as the icon of a Label.
+                    Label {
+                        Text(title(for: space, toggling: store.toggling.contains(space.space)))
+                    } icon: {
+                        Image(nsImage: space.state.dot)
+                    }
                 }
                 .disabled(store.toggling.contains(space.space))
             }

@@ -18,6 +18,10 @@ The connection runs over the USB cable only (usbmux). Nothing listens on the net
 
 *The iPad app with example spaces: gray is off, green ready, orange working, red needs you.*
 
+<img src="docs/images/mac.png" alt="The Mac app's menu: every space with its state" width="360">
+
+*The Mac app in the menu bar: the same list, a click toggles a space.*
+
 **Status:** working. The six acceptance checks of `docs/SPEC.md` section 8 passed on an
 iPad mini, and the notarized Mac app runs on a second Mac. All open points in section 9
 of the specification are answered.
