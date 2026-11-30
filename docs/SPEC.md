@@ -425,6 +425,12 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   its place among the others: lower first, and spaces without one after them by name
   (see section 6 for how the two work with "Aktive Spaces zuerst anzeigen"). Both are
   ignored in `defaults`. Anything but a whole number for `order` makes the file invalid.
+- `"shortcut"` in a space's own entry is a key press that toggles the space from any
+  app on the Mac (see 5.6): `{"key": "K", "keyCode": 40, "modifiers": 3}`. `keyCode` is
+  the key as macOS numbers it (a virtual key code), `modifiers` the sum of 1 for ⌃, 2
+  for ⌥, 4 for ⇧ and 8 for ⌘, and `key` what the settings show for the key. A shortcut
+  without ⌃, ⌥ or ⌘ is ignored, and so is `shortcut` in `defaults`. It is meant to be
+  recorded in the settings; an entry of another shape makes the file invalid.
 - `"actions"` is a list of named commands, each with `name` and `run`, in the order to
   show them (see 5.3). A space has the actions of `defaults` and then its own; an own
   action replaces the one of `defaults` with the same name, in its place. Names and
@@ -440,7 +446,7 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   each line cut to 200 characters) and shows them in its menu (see 5.6).
 - The file is read again whenever it changed on disk.
 - The file is the only place the configuration lives; the settings window writes to it.
-  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon`, `actions`, `pinned` and `order` of the one entry being
+  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon`, `actions`, `pinned`, `order` and `shortcut` of the one entry being
   edited: other entries and keys the app does not know are kept, an entry without values
   is removed. The file is rewritten with sorted keys, so hand-made formatting is lost.
   The app never overwrites a file it cannot read.
@@ -515,6 +521,18 @@ settings; a device on the cable comes first.
   permission; if macOS refuses it, usually because another app holds it, the settings
   say so. `MenuBarExtra` cannot open its menu from code, so the app clicks its own item
   in the menu bar. The shortcut toggles no space by itself.
+- A space can have a shortcut of its own (`shortcut` in 5.4, recorded in the settings
+  under "Spaces" in the same way, in force once the entry is saved). Pressed in any
+  app, it does what a click on the space in the menu does: a space that is off starts,
+  an idle one stops, and before stopping one that works or waits for you the same
+  question appears; a failed toggle is reported in the same alert. Nothing else shows
+  that the key was taken; the menu bar icon follows the space's state as always. It
+  does nothing while the space is hidden, not in `hc ls`, already being toggled, or
+  while a question of the app is open. The settings do not save a shortcut that
+  another space or the menu already has. All shortcuts are registered again when one
+  changes, the spaces' in the order of their names, and `spaces.json` is looked at
+  every 5 seconds for shortcuts changed by hand; a space whose shortcut macOS refused
+  says so in its settings. The demo mode registers no shortcuts of spaces.
 - Settings, tab "Allgemein" ("General"): language, path to `hc` with the version found
   there (and, whether or not the note in the menu was dismissed, that Kelpie was not
   checked with it), agent command, the shortcut that opens the menu, launch
@@ -565,7 +583,7 @@ settings; a device on the cable comes first.
   to notify when the agent finishes (default, yes, no), its actions (name, command and
   "im Tab" per line), and for a space its symbol
   (with a preview, and a hint when this Mac knows no symbol of that name), "Vorn
-  anpinnen" with the field "Platz" for its `order`, and the switch
+  anpinnen" with the field "Platz" for its `order`, "Schalten mit" for its shortcut, and the switch
   "In Kelpie ausblenden". A pinned space has a pin in the list. The Mac menu does not show the symbol, because images in its
   items do not appear (see above). "Konfigurationsdatei öffnen" stays for
   editing by hand.
@@ -734,7 +752,7 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
 - `KelpieKitTests`: the `hc ls` parser with the fixture from 2.2 (6 spaces, tab numbers,
   names with spaces and dots), state derivation including unknown status words, protocol
   and framing (split and concatenated lines, oversized message, invalid JSON),
-  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, `icon`, `actions`, `pinned`, `order`, missing file), ordering
+  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, `icon`, `actions`, `pinned`, `order`, `shortcut`, missing file), ordering
   (by state, pinned first, own order),
   `actions` and `running` in `status` and the message `action`,
   the changes worth a notification, the wording in both languages, the language in

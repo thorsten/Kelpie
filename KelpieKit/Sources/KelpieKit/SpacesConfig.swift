@@ -63,12 +63,15 @@ public struct SpacesConfig: Sendable, Equatable {
         /// The space's place among the others: lower numbers first, spaces without a
         /// number after them by name.
         public var order: Int?
+        /// A key press that toggles the space from any app on the Mac.
+        public var shortcut: KeyShortcut?
 
         public init(
             agent: String? = nil, up: String? = nil, down: String? = nil, hidden: Bool? = nil,
             notifyFinished: Bool? = nil, icon: String? = nil, actions: [SpaceAction]? = nil,
-            pinned: Bool? = nil, order: Int? = nil
+            pinned: Bool? = nil, order: Int? = nil, shortcut: KeyShortcut? = nil
         ) {
+            self.shortcut = shortcut
             self.pinned = pinned
             self.order = order
             self.actions = actions
@@ -99,13 +102,15 @@ public struct SpacesConfig: Sendable, Equatable {
                 agent: clean(agent), up: clean(up), down: clean(down),
                 hidden: hidden == true ? true : nil, notifyFinished: notifyFinished,
                 icon: clean(icon), actions: kept.isEmpty ? nil : kept,
-                pinned: pinned == true ? true : nil, order: order
+                pinned: pinned == true ? true : nil, order: order,
+                // One without ⌃, ⌥ or ⌘ would take a key away from typing.
+                shortcut: shortcut?.isUsable == true ? shortcut : nil
             )
         }
 
         public var isEmpty: Bool {
             agent == nil && up == nil && down == nil && hidden == nil && notifyFinished == nil
-                && icon == nil && actions == nil && pinned == nil && order == nil
+                && icon == nil && actions == nil && pinned == nil && order == nil && shortcut == nil
         }
     }
 
@@ -184,6 +189,28 @@ public struct SpacesConfig: Sendable, Equatable {
     /// The space's place among the others, from its own entry. Nil without one.
     public func order(for space: String) -> Int? {
         space == Self.defaultsKey ? nil : entries[space]?.order
+    }
+
+    /// The key press that toggles a space, from its own entry. Nil without one, and for
+    /// one without ⌃, ⌥ or ⌘.
+    public func shortcut(for space: String) -> KeyShortcut? {
+        space == Self.defaultsKey ? nil : entries[space]?.normalized.shortcut
+    }
+
+    /// Every space with a shortcut, by name.
+    public var shortcuts: [String: KeyShortcut] {
+        var result: [String: KeyShortcut] = [:]
+        for name in configuredSpaces {
+            result[name] = shortcut(for: name)
+        }
+        return result
+    }
+
+    /// The first other space, by name, that the same key press already belongs to.
+    public func space(using shortcut: KeyShortcut, except space: String) -> String? {
+        configuredSpaces.first { name in
+            name != space && self.shortcut(for: name)?.isSameKeys(as: shortcut) == true
+        }
     }
 
     /// Whether a text has the form of an SF Symbol's name: lower-case letters, digits

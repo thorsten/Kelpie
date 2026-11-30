@@ -148,6 +148,9 @@ Per space you can set the agent command and two hooks. The easiest way is the ta
 - `pinned` / `order`: `"pinned": true` keeps a space at the front, whatever its state;
   `"order": 1` gives it a place among the others (lower numbers first, spaces without a
   number follow by name).
+- `shortcut`: a key press that toggles the space from any app on the Mac, like a click
+  on it in the menu. Record it in the settings under "Spaces"; the file then holds
+  something like `"shortcut": {"key": "K", "keyCode": 40, "modifiers": 3}`.
 - `actions`: named commands of your own, for example
   `"actions": [ { "name": "Tests", "run": "composer test" } ]`. They run like hooks in
   the space's folder, whatever the agent does. You start them from the Mac menu

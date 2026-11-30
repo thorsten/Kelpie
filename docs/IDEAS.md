@@ -43,7 +43,6 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 
 | Idea | What it gives you | Effort |
 |---|---|---|
-| Shortcut that toggles a chosen space | The global shortcut of 0.4.9 opens the menu. A second kind could toggle one chosen space directly, without the menu. | S |
 | Shortcuts and App Intents | "Start space", "Stop space", "Spaces that need me" as actions for the Shortcuts app, and with that for Focus modes, automations and Spotlight. | M |
 | Desktop widget | A WidgetKit widget with the same list as the menu. Needs an app group and a shared snapshot file; the app has no sandbox today, so the widget extension would be the first sandboxed part. | M |
 
@@ -98,10 +97,8 @@ without stopping in 0.4.5, stop all ready spaces in 0.4.6, the `hc` version chec
 dimming the iPad in 0.4.10, a symbol per space in 0.4.11, the warning before the iPad
 app expires in 0.4.12, quiet hours for the Mac's notifications in 0.4.13, the note
 about a newer version in 0.4.14. The first larger one followed in 0.5.0: actions, named
-commands per space that the iPad picks and the Mac runs. Next in line, small and
+commands per space that the iPad picks and the Mac runs. An order of one's own and
+pinning followed in 0.5.2, a shortcut per space in 0.5.3. Next in line, small and
 touching no line:
 
-1. Shortcut that toggles a chosen space.
-2. Dimming the iPad between two set hours.
-
-An order of one's own and pinning followed in 0.5.2.
+1. Dimming the iPad between two set hours.

@@ -1,6 +1,7 @@
 import Foundation
 
-/// A key with modifiers that opens Kelpie's menu from any app (SPEC.md 5.6).
+/// A key with modifiers that works in every app: it opens Kelpie's menu, or toggles
+/// the one space it belongs to (SPEC.md 5.6).
 public struct KeyShortcut: Codable, Sendable, Equatable {
     public struct Modifiers: OptionSet, Codable, Sendable, Equatable {
         public let rawValue: Int
@@ -28,6 +29,11 @@ public struct KeyShortcut: Codable, Sendable, Equatable {
     /// or ⌘. Shift alone is not enough.
     public var isUsable: Bool {
         !modifiers.isDisjoint(with: [.control, .option, .command])
+    }
+
+    /// Whether both are the same key press, whatever the key is called.
+    public func isSameKeys(as other: KeyShortcut) -> Bool {
+        keyCode == other.keyCode && modifiers == other.modifiers
     }
 
     /// As macOS writes shortcuts: "⌃⌥K".

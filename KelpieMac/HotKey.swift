@@ -1,40 +1,59 @@
 import AppKit
 import Carbon.HIToolbox
+import KelpieKit
 import KelpieMacCore
 
-/// The one system-wide shortcut of the app, registered with Carbon's hot key service.
+/// The app's system-wide shortcuts, registered with Carbon's hot key service.
 /// That needs no Accessibility permission, unlike watching every key press.
 @MainActor
 final class HotKey {
     static let shared = HotKey()
-    var action: (() -> Void)?
-    private var registration: EventHotKeyRef?
+    private var registered: [UInt32: (reference: EventHotKeyRef, action: () -> Void)] = [:]
+    private var nextID: UInt32 = 1
     private var handler: EventHandlerRef?
 
-    /// Registers the shortcut in place of the current one; nil removes it. False when
-    /// macOS refuses, for instance because another app holds the same shortcut.
+    /// Registers one more shortcut. False when macOS refuses, for instance because
+    /// another app holds the same shortcut.
     @discardableResult
-    func set(_ shortcut: KeyShortcut?) -> Bool {
-        if let registration {
-            UnregisterEventHotKey(registration)
-            self.registration = nil
-        }
-        guard let shortcut else { return true }
+    func add(_ shortcut: KeyShortcut, action: @escaping () -> Void) -> Bool {
         installHandler()
         // 'KLPE'
-        let id = EventHotKeyID(signature: 0x4B4C_5045, id: 1)
+        let id = EventHotKeyID(signature: 0x4B4C_5045, id: nextID)
+        var reference: EventHotKeyRef?
         let status = RegisterEventHotKey(
-            UInt32(shortcut.keyCode), shortcut.carbonModifiers, id, GetApplicationEventTarget(), 0, &registration
+            UInt32(shortcut.keyCode), shortcut.carbonModifiers, id, GetApplicationEventTarget(), 0, &reference
         )
-        return status == noErr && registration != nil
+        guard status == noErr, let reference else { return false }
+        registered[nextID] = (reference, action)
+        nextID += 1
+        return true
+    }
+
+    /// Gives every shortcut back.
+    func removeAll() {
+        for entry in registered.values {
+            UnregisterEventHotKey(entry.reference)
+        }
+        registered = [:]
+    }
+
+    private func pressed(_ id: UInt32) {
+        registered[id]?.action()
     }
 
     private func installHandler() {
         guard handler == nil else { return }
         var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
-            // Called on the main thread; the hop keeps the menu out of Carbon's handler.
-            Task { @MainActor in HotKey.shared.action?() }
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+            var id = EventHotKeyID()
+            let status = GetEventParameter(
+                event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                nil, MemoryLayout<EventHotKeyID>.size, nil, &id
+            )
+            guard status == noErr else { return status }
+            let number = id.id
+            // Called on the main thread; the hop keeps menus and alerts out of Carbon's handler.
+            Task { @MainActor in HotKey.shared.pressed(number) }
             return noErr
         }, 1, &pressed, nil, &handler)
     }

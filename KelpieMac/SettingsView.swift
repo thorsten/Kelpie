@@ -85,43 +85,11 @@ struct GeneralSettingsView: View {
     }
 
     @AppStorage(SettingsKey.globalShortcut) private var storedShortcut = ""
-    /// The key monitor while the next key press is taken as the new shortcut.
-    @State private var recorder: Any?
-    /// Set when the last recorded key press could not serve as a shortcut.
-    @State private var shortcutNeedsModifier = false
-
-    private func startRecording() {
-        shortcutNeedsModifier = false
-        model.suspendShortcut()
-        recorder = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            // esc gives up; the shortcut that was there stays.
-            if event.keyCode == 53 {
-                stopRecording()
-                return nil
-            }
-            var modifiers: KeyShortcut.Modifiers = []
-            if event.modifierFlags.contains(.control) { modifiers.insert(.control) }
-            if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
-            if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
-            if event.modifierFlags.contains(.command) { modifiers.insert(.command) }
-            guard let key = KeyShortcut.keyLabel(
-                keyCode: Int(event.keyCode), characters: event.charactersIgnoringModifiers
-            ) else { return nil }
-            let shortcut = KeyShortcut(keyCode: Int(event.keyCode), modifiers: modifiers, key: key)
-            if shortcut.isUsable {
-                storedShortcut = shortcut.stored
-                stopRecording()
-            } else {
-                shortcutNeedsModifier = true
-            }
-            return nil
-        }
-    }
-
-    private func stopRecording() {
-        if let recorder { NSEvent.removeMonitor(recorder) }
-        recorder = nil
-        model.applyShortcut()
+    private var menuShortcut: Binding<KeyShortcut?> {
+        Binding(
+            get: { KeyShortcut(stored: storedShortcut) },
+            set: { storedShortcut = $0?.stored ?? "" }
+        )
     }
 
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -213,46 +181,17 @@ struct GeneralSettingsView: View {
                 }
             }
             Section {
-                LabeledContent(l.pick("Menü öffnen mit", "Open the menu with")) {
-                    HStack {
-                        if recorder != nil {
-                            Text(l.pick("Tastenkombination drücken …", "Press the keys …"))
-                                .foregroundStyle(.secondary)
-                            Button(Wording.cancel(l)) { stopRecording() }
-                        } else {
-                            Text(KeyShortcut(stored: storedShortcut)?.display ?? l.pick("kein Kurzbefehl", "no shortcut"))
-                                .monospaced()
-                            Button(l.pick("Aufnehmen …", "Record …")) { startRecording() }
-                            if !storedShortcut.isEmpty {
-                                Button(l.pick("Entfernen", "Remove")) {
-                                    storedShortcut = ""
-                                    model.applyShortcut()
-                                }
-                            }
-                        }
-                    }
-                }
+                ShortcutRecorder(
+                    title: l.pick("Menü öffnen mit", "Open the menu with"), shortcut: menuShortcut,
+                    model: model, l: l, refused: model.shortcutRefused
+                )
                 Text(l.pick(
-                    "Öffnet das Kelpie-Menü aus jeder App; die Spaces lassen sich dann mit den Pfeiltasten wählen. Der Kurzbefehl braucht ⌃, ⌥ oder ⌘.",
-                    "Opens the Kelpie menu from any app; the spaces can then be chosen with the arrow keys. The shortcut needs ⌃, ⌥ or ⌘."
+                    "Öffnet das Kelpie-Menü aus jeder App; die Spaces lassen sich dann mit den Pfeiltasten wählen. Der Kurzbefehl braucht ⌃, ⌥ oder ⌘. Einen Kurzbefehl, der einen einzelnen Space schaltet, gibt es unter „Spaces“.",
+                    "Opens the Kelpie menu from any app; the spaces can then be chosen with the arrow keys. The shortcut needs ⌃, ⌥ or ⌘. A shortcut that toggles a single space is found under “Spaces”."
                 ))
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                if shortcutNeedsModifier {
-                    Text(l.pick(
-                        "Diese Taste allein geht nicht: bitte mit ⌃, ⌥ oder ⌘ drücken.",
-                        "This key alone will not do: please press it with ⌃, ⌥ or ⌘."
-                    ))
-                        .font(.callout).foregroundStyle(.red)
-                } else if model.shortcutRefused, recorder == nil {
-                    Text(l.pick(
-                        "macOS hat diesen Kurzbefehl abgelehnt; vermutlich nutzt ihn schon eine andere App.",
-                        "macOS refused this shortcut; another app probably uses it already."
-                    ))
-                        .font(.callout).foregroundStyle(.red)
-                }
             }
-            .onDisappear { if recorder != nil { stopRecording() } }
             Section {
                 Toggle(l.pick("Aktive Spaces zuerst anzeigen", "Show active spaces first"), isOn: $activeFirst)
                 Text(l.pick(

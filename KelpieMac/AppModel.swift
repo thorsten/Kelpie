@@ -59,18 +59,75 @@ final class AppModel {
     /// True when macOS refused the shortcut from the settings, usually because another
     /// app holds it.
     private(set) var shortcutRefused = false
+    /// The spaces whose own shortcut macOS refused.
+    private(set) var refusedSpaceShortcuts: Set<String> = []
+    /// The spaces' shortcuts as they were registered last.
+    private var appliedSpaceShortcuts: [String: KeyShortcut] = [:]
+    /// True while a shortcut is recorded in the settings and none may fire.
+    private var shortcutsSuspended = false
+    /// How often spaces.json is looked at for shortcuts changed by hand.
+    private static let shortcutPoll: Duration = .seconds(5)
 
-    /// Registers the shortcut from the settings, or removes it. Called at the start
-    /// and whenever the setting changes.
-    func applyShortcut() {
-        let shortcut = KeyShortcut(stored: UserDefaults.standard.string(forKey: SettingsKey.globalShortcut))
-        HotKey.shared.action = { StatusItem.toggleMenu() }
-        shortcutRefused = !HotKey.shared.set(shortcut)
+    /// The shortcut that opens the menu, as the settings hold it.
+    var menuShortcut: KeyShortcut? {
+        KeyShortcut(stored: UserDefaults.standard.string(forKey: SettingsKey.globalShortcut))
     }
 
-    /// While a new shortcut is recorded, the old one must not fire.
+    private var spaceShortcuts: [String: KeyShortcut] {
+        #if DEBUG
+        if demoClient != nil { return [:] }
+        #endif
+        return ((try? configFile.current()) ?? SpacesConfig()).shortcuts
+    }
+
+    /// Registers the shortcut that opens the menu and those of the spaces, in place of
+    /// the ones registered before. Called at the start and whenever one changes.
+    func applyShortcut() {
+        shortcutsSuspended = false
+        HotKey.shared.removeAll()
+        shortcutRefused = false
+        if let menuShortcut {
+            shortcutRefused = !HotKey.shared.add(menuShortcut) { StatusItem.toggleMenu() }
+        }
+        let shortcuts = spaceShortcuts
+        var refused: Set<String> = []
+        // By name, so that of two spaces with the same keys always the same one wins.
+        for name in shortcuts.keys.sorted() {
+            guard let shortcut = shortcuts[name] else { continue }
+            let added = HotKey.shared.add(shortcut) { [weak self] in self?.toggleByShortcut(name) }
+            if !added { refused.insert(name) }
+        }
+        appliedSpaceShortcuts = shortcuts
+        refusedSpaceShortcuts = refused
+    }
+
+    /// While a new shortcut is recorded, the old ones must not fire.
     func suspendShortcut() {
-        HotKey.shared.set(nil)
+        shortcutsSuspended = true
+        HotKey.shared.removeAll()
+    }
+
+    /// A space's own shortcut was pressed: the same as a click on it in the menu. A
+    /// space that is hidden or gone is not toggled.
+    private func toggleByShortcut(_ name: String) {
+        // Not on top of a question that is still open.
+        guard NSApp.modalWindow == nil,
+              let space = store.spaces.first(where: { $0.space == name }),
+              !store.toggling.contains(name)
+        else { return }
+        toggle(space)
+    }
+
+    /// spaces.json can be edited by hand; its shortcuts are picked up from there.
+    private func watchSpaceShortcuts() {
+        Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.shortcutPoll)
+                if !shortcutsSuspended, spaceShortcuts != appliedSpaceShortcuts {
+                    applyShortcut()
+                }
+            }
+        }
     }
 
     /// The installed `hc` version if Kelpie was never checked against it.
@@ -289,6 +346,7 @@ final class AppModel {
         notifier.watch(store, config: { (try? configFile.current()) ?? SpacesConfig() })
         watchHcVersion()
         watchUpdates()
+        watchSpaceShortcuts()
         store.start()
         link.start()
         #if DEBUG

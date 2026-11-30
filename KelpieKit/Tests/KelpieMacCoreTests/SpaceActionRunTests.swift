@@ -244,4 +244,18 @@ import Testing
         #expect(try file.current().entries["A"]?.actions == nil)
         #expect(try file.current().actions(for: "A").map(\.name) == ["Pull"])
     }
+
+    @Test func writesAndRemovesAShortcut() throws {
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let file = SpacesConfigFile(url: url)
+        let shortcut = KeyShortcut(keyCode: 40, modifiers: [.control, .option], key: "K")
+        try file.setEntry(.init(agent: "claude", shortcut: shortcut), for: "A")
+        #expect(try file.current().shortcut(for: "A") == shortcut)
+        let text = String(decoding: try Data(contentsOf: url), as: UTF8.self)
+        #expect(text.contains(#""keyCode" : 40"#) && text.contains(#""modifiers" : 3"#))
+
+        try file.setEntry(.init(agent: "claude"), for: "A")
+        #expect(try file.current().shortcut(for: "A") == nil)
+        #expect(try file.current().agentCommand(for: "A") == "claude")
+    }
 }

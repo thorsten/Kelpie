@@ -63,12 +63,13 @@ struct SpacesSettingsView: View {
             Divider()
             if let name = selection {
                 SpaceEntryEditor(
-                    name: name, config: config, fallbackAgent: fallbackAgent,
+                    model: model, name: name, config: config, fallbackAgent: fallbackAgent,
                     fallbackNotifyFinished: notifyFinished, l: l,
                     save: { entry in
                         try model.configFile.setEntry(entry, for: name)
                         revision += 1
                         model.arrangementChanged()
+                        model.applyShortcut()
                     },
                     openFile: { model.openConfigFile() }
                 )
@@ -118,6 +119,7 @@ private struct SpaceEntryEditor: View {
         case none
     }
 
+    let model: AppModel
     let name: String
     let config: SpacesConfig
     let fallbackAgent: String
@@ -138,17 +140,19 @@ private struct SpaceEntryEditor: View {
     @State private var pinned: Bool
     /// The place as typed; empty for none.
     @State private var order: String
+    @State private var shortcut: KeyShortcut?
     @State private var problem: String?
 
     private let saved: SpacesConfig.Entry
     private var isDefaults: Bool { name == SpacesConfig.defaultsKey }
 
     init(
-        name: String, config: SpacesConfig, fallbackAgent: String,
+        model: AppModel, name: String, config: SpacesConfig, fallbackAgent: String,
         fallbackNotifyFinished: Bool, l: Language,
         save: @escaping (SpacesConfig.Entry) throws -> Void, openFile: @escaping () -> Void
     ) {
         self.fallbackNotifyFinished = fallbackNotifyFinished
+        self.model = model
         self.l = l
         self.name = name
         self.config = config
@@ -170,6 +174,7 @@ private struct SpaceEntryEditor: View {
         _icon = State(initialValue: entry.icon ?? "")
         _pinned = State(initialValue: entry.pinned == true)
         _order = State(initialValue: entry.order.map(String.init) ?? "")
+        _shortcut = State(initialValue: name == SpacesConfig.defaultsKey ? nil : entry.shortcut)
         _actions = State(initialValue: (entry.actions ?? []).map { ActionRow(name: $0.name, run: $0.run, tab: $0.isTyped) })
     }
 
@@ -183,6 +188,15 @@ private struct SpaceEntryEditor: View {
     private var iconExists: Bool {
         let name = edited.icon ?? ""
         return SpacesConfig.isSymbolName(name) && NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+    }
+
+    /// What already has the chosen shortcut: another space's name, or the menu.
+    private var shortcutTakenBy: String? {
+        guard let shortcut else { return nil }
+        if model.menuShortcut?.isSameKeys(as: shortcut) == true {
+            return l.pick("das Öffnen des Menüs", "opening the menu")
+        }
+        return config.space(using: shortcut, except: name)
     }
 
     private var orderText: String { order.trimmingCharacters(in: .whitespaces) }
@@ -202,7 +216,8 @@ private struct SpaceEntryEditor: View {
             notifyFinished: finished == "inherit" ? nil : finished == "yes",
             icon: isDefaults ? nil : icon,
             actions: actions.map { SpaceAction(name: $0.name, run: $0.run, tab: $0.tab ? true : nil) },
-            pinned: isDefaults ? nil : pinned, order: isDefaults ? nil : Int(orderText)
+            pinned: isDefaults ? nil : pinned, order: isDefaults ? nil : Int(orderText),
+            shortcut: isDefaults ? nil : shortcut
         ).normalized
     }
 
@@ -370,6 +385,29 @@ private struct SpaceEntryEditor: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Section {
+                    ShortcutRecorder(
+                        title: l.pick("Schalten mit", "Toggle with"), shortcut: $shortcut, model: model, l: l,
+                        // What macOS said applies to the saved shortcut only.
+                        refused: shortcut == saved.shortcut && model.refusedSpaceShortcuts.contains(name)
+                    )
+                    if let shortcutTakenBy {
+                        Text(l.pick(
+                            "Diesen Kurzbefehl hat schon \(shortcutTakenBy).",
+                            "This shortcut already belongs to \(shortcutTakenBy)."
+                        ))
+                            .font(.callout).foregroundStyle(.red)
+                    }
+                } header: {
+                    Text(l.pick("Kurzbefehl", "Shortcut"))
+                } footer: {
+                    Text(l.pick(
+                        "Schaltet diesen Space aus jeder App, wie ein Klick im Menü: Ein ausgeschalteter Space startet, ein bereiter stoppt, und vor dem Stoppen eines Space, der arbeitet oder auf dich wartet, fragt Kelpie nach. Der Kurzbefehl braucht ⌃, ⌥ oder ⌘ und gilt nach dem Sichern. Solange der Space ausgeblendet ist, bewirkt er nichts.",
+                        "Toggles this space from any app, like a click in the menu: a space that is off starts, a ready one stops, and before stopping a space that works or waits for you, Kelpie asks. The shortcut needs ⌃, ⌥ or ⌘ and applies once saved. While the space is hidden it does nothing."
+                    ))
+                        .font(.callout).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Section {
                     Toggle(l.pick("In Kelpie ausblenden", "Hide in Kelpie"), isOn: $hidden)
                 } footer: {
                     Text(l.pick(
@@ -395,7 +433,7 @@ private struct SpaceEntryEditor: View {
                         }
                     }
                     .keyboardShortcut("s")
-                    .disabled(edited == saved || customAgentMissing || orderInvalid)
+                    .disabled(edited == saved || customAgentMissing || orderInvalid || shortcutTakenBy != nil)
                 }
             }
         }
