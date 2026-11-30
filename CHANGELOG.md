@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0 – 2026-11-30
+
+### Added
+
+- **Several agent commands per space.** A space can have further agent commands with a
+  name, for example "Codex" next to the usual Claude: in the Mac's settings under
+  "Spaces" ("Further agents"), or as `"agents": [{"name": "Codex", "run": "sandbox run
+  codex"}]` in `spaces.json`. A tap still starts the usual agent. A space that is off
+  can be started with one of the others: in the Mac menu under "Start with", on the
+  iPad or iPhone with a long press on its button. The `up` hook runs as always, and the
+  device only ever sends the name. Agents in `defaults` are offered for every space.
+
+Both apps changed, and the protocol version is still 2. With an app of 0.8.0 or earlier
+on the device, the Mac menu offers the agents and the device does not.
+
 ## 0.8.0 – 2026-11-30
 
 ### Added
