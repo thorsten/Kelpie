@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.3 – 2026-11-30
+
+### Added
+
+- **A shortcut per space.** In the Mac's settings under "Spaces" a space can get a
+  shortcut of its own ("Toggle with"). Pressed in any app, it does what a click on the
+  space in the menu does: a space that is off starts, a ready one stops, and before
+  stopping a space that works or waits for you Kelpie asks first. Like the shortcut
+  that opens the menu it needs ⌃, ⌥ or ⌘ and no Accessibility permission. The settings
+  do not take a shortcut that another space or the menu already has. In `spaces.json`
+  it is the key `shortcut` of the space's entry.
+
+Only the Mac app changed. The iPad app of 0.5.1 or 0.5.2 works with it unchanged.
+
 ## 0.5.2 – 2026-11-29
 
 ### Added
