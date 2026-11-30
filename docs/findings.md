@@ -433,3 +433,10 @@ by side on the real Mac; until then only the fake usbmuxd and two TCP listeners 
 tests had shown it. The agent had suggested checking the two lines in the Mac's menu
 and that a tap on one device shows on the other. Which of them were tried, and whether
 a device was unplugged meanwhile, was not recorded.
+
+## Several agent commands per space (0.9.0) on the real devices
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
+that several agent commands per space work. Until then a start with a named agent had
+run against the fakes only. Which agents and spaces were used, and whether the start
+came from the Mac menu, the iPad or the iPhone, was not recorded.
