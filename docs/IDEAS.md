@@ -22,7 +22,6 @@ Nothing is open here: the list of all agents of a space shipped in 0.6.0.
 
 | Idea | What it gives you | Effort |
 |---|---|---|
-| Blocked spaces first and larger | When one space is red and nine are gray, the red one could take a double-width tile. | M |
 | Live Activity or lock screen widget | The count of spaces that need you and that work, visible with the iPad locked. Needs the app to keep its listener alive in the background, which iPadOS limits; to be checked before anything is built. | L |
 
 ## 3. More than one switch per space
