@@ -55,6 +55,9 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
     case unknownAction(space: String, action: String)
     /// `running` is the action that already runs for the space.
     case actionRunning(space: String, running: String)
+    case unknownAgent(space: String, agent: String)
+    /// The space was to be started with a named agent, but an agent runs in it.
+    case alreadyRunning(space: String, agent: String)
 
     public var errorDescription: String? {
         switch self {
@@ -72,6 +75,9 @@ public enum SpaceError: Error, Equatable, Sendable, LocalizedError {
             "\(terminal) is still \(status ?? "working") after the interrupt"
         case let .unknownAction(space, action): "'\(space)' has no action '\(action)'"
         case let .actionRunning(space, running): "'\(running)' already runs for '\(space)'"
+        case let .unknownAgent(space, agent): "'\(space)' has no agent '\(agent)'"
+        case let .alreadyRunning(space, agent):
+            "an agent already runs in '\(space)'; '\(agent)' was not started"
         case let .notRestarted(space):
             "'\(space)' was stopped, but no shell came back to its prompt; the agent was not started again"
         case let .notAllInterrupted(space, problems):
@@ -313,6 +319,29 @@ public actor SpaceController {
         }
     }
 
+    /// Starts a space that is off with the named agent from the configuration instead
+    /// of its usual one: the `up` hook, then the agent's command in the first free
+    /// shell. Refused when an agent runs in the space already. Never throws.
+    public func start(space name: String, with agent: String) async -> ToggleOutcome {
+        guard inProgress.insert(name).inserted else {
+            return ToggleOutcome(failure: SpaceError.inProgress(name))
+        }
+        defer { inProgress.remove(name) }
+        do {
+            let space = try await space(named: name)
+            guard space.agents.isEmpty else {
+                throw SpaceError.alreadyRunning(space: name, agent: agent)
+            }
+            // The command comes from the configuration; the name is all that was sent.
+            guard let command = try config().namedAgents(for: name).first(where: { $0.name == agent })?.run else {
+                throw SpaceError.unknownAgent(space: name, agent: agent)
+            }
+            return ToggleOutcome(ok: true, message: try await up(space, command: command))
+        } catch {
+            return ToggleOutcome(failure: error)
+        }
+    }
+
     public func up(space name: String) async throws -> String {
         try await up(try await space(named: name))
     }
@@ -321,7 +350,8 @@ public actor SpaceController {
         try await down(try await space(named: name))
     }
 
-    private func up(_ space: Space) async throws -> String {
+    /// `command` is a named agent's; without one the space's usual agent starts.
+    private func up(_ space: Space, command named: String? = nil) async throws -> String {
         if let running = space.agents.first {
             return "agent already runs in \(running.address)"
         }
@@ -330,7 +360,7 @@ public actor SpaceController {
         if let hook = config.hook(.up, for: space.name) {
             try await hooks.run(hook, cwd: space.cwd)
         }
-        guard let command = config.agentCommand(for: space.name, fallback: fallbackAgent()) else {
+        guard let command = named ?? config.agentCommand(for: space.name, fallback: fallbackAgent()) else {
             return "no agent configured for '\(space.name)'"
         }
         // `hc ls` lists a shell that runs a program as a free shell too; only

@@ -190,6 +190,7 @@ iPad → Mac:
 {"type":"stop_idle","id":"<uuid>","spaces":["phpMyFAQ","phpMyFAQ-4.1"]}
 {"type":"restart","id":"<uuid>","space":"phpMyFAQ","force":false}
 {"type":"action","id":"<uuid>","space":"phpMyFAQ","name":"Tests"}
+{"type":"start","id":"<uuid>","space":"phpMyFAQ","name":"Codex"}
 ```
 
 The iPad answers the Mac's `hello` with its own; otherwise the Mac could not know the
@@ -232,6 +233,14 @@ Rules:
   `unknown_action` or `action_running`, with the action's name in `action`. It is
   rejected like a `toggle` when `v` does not match or the iPad has not said hello. No
   entry in `can` announces it: a Mac that lists `actions` understands it.
+- A space may carry `starters` (from 0.9.0): the names of the agents it can be started
+  with instead of its usual one (see 5.2). `start` asks the Mac to start a space that
+  is off with the agent `name`. The iPad sends only a name the Mac listed in that
+  space's `starters`, only for a space that is `off`, and shows "…" like after a tap,
+  until the state changes or a `result` reports a failure. A failure carries the
+  `problem` code `unknown_agent` or `already_running` (each with the agent's name in
+  `action`), or any code a start by tap can have. No entry in `can` announces it: a Mac
+  that lists `starters` understands it, an older one lists none.
 - A space may carry `typed` (from 0.5.1), those of its `actions` that are typed into a
   shell tab. For them the `result` comes when the command was typed, and the iPad's
   note says that it runs in a tab instead of that it is done. Optional; an iPad app of
@@ -317,6 +326,17 @@ Rules:
    `hc get <t> --json`: it is at the prompt when `foreground.pid == pid`. If there is
    none: error "no free shell tab".
 5. `hc send <t> "<agent command>"`.
+
+**Starting with another agent (from 0.9.0).** A space can have further agent commands
+with a name (`agents` in 5.4). A tap, a click, a shortcut and a restart still start the
+usual one (`agent`). "Starten mit" offers the named ones for a space that is off: the
+same steps as `up`, with the named command in place of the usual one, so the `up` hook
+runs first and the command goes to the free shell with the lowest tab number at its
+prompt. The command is looked up by name in the configuration as it is then, and only
+for a space that is shown and lists that name (`unknown_agent` otherwise). If an agent
+runs in the space, nothing is started (`already_running`): a second agent next to a
+running one is not started this way. The space is stopped as always, whatever it was
+started with.
 
 ### 5.3 Stopping a space (`down`)
 
@@ -435,6 +455,13 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   for ⌥, 4 for ⇧ and 8 for ⌘, and `key` what the settings show for the key. A shortcut
   without ⌃, ⌥ or ⌘ is ignored, and so is `shortcut` in `defaults`. It is meant to be
   recorded in the settings; an entry of another shape makes the file invalid.
+- `"agents"` is a list of further agent commands, each with `name` and `run`, in the
+  order to show them (see 5.2): `"agents": [{"name": "Codex", "run": "sandbox run
+  codex"}]`. A space has those of `defaults` and then its own; an own one replaces the
+  one of `defaults` with the same name, in its place. Names and commands are trimmed,
+  one without a name or a command is dropped, of two with one name the first counts, a
+  name is cut to 40 characters, and at most 8 per space are offered. `agent` is not
+  touched by them, and a space with `"agent": "none"` can still have them.
 - `"actions"` is a list of named commands, each with `name` and `run`, in the order to
   show them (see 5.3). A space has the actions of `defaults` and then its own; an own
   action replaces the one of `defaults` with the same name, in its place. Names and
@@ -450,7 +477,7 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   each line cut to 200 characters) and shows them in its menu (see 5.6).
 - The file is read again whenever it changed on disk.
 - The file is the only place the configuration lives; the settings window writes to it.
-  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon`, `actions`, `pinned`, `order` and `shortcut` of the one entry being
+  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon`, `actions`, `pinned`, `order`, `shortcut` and `agents` of the one entry being
   edited: other entries and keys the app does not know are kept, an entry without values
   is removed. The file is rewritten with sorted keys, so hand-made formatting is lost.
   The app never overwrites a file it cannot read.
@@ -509,6 +536,9 @@ settings; from 0.8.0 it is then served next to the devices on the cable.
   Below the spaces, the submenu "Neu starten" with every space that has an agent (see
   5.3; with a confirmation on `busy` and `blocked`), and "Alle bereiten Spaces beenden …" (see 5.3), with a confirmation
   that names them; without an idle space the item is disabled. If any space has
+  named agents (see 5.2), the submenu "Starten mit" lists them under the name of each
+  such space that is off; it is disabled while none of them is off, and a start that
+  fails is reported in an alert. If any space has
   actions (see 5.3), the submenu "Aktionen" lists them under each space's name; a click
   runs one, and a space whose action runs shows "▶ <name> …" there and in its own line,
   with its actions disabled until it has ended.
@@ -688,6 +718,8 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 - A long press on the button of a space that has an agent opens a menu with "Neu
   starten" ("Restart", see 5.3), with a confirmation on `busy` and `blocked` that sends
   `force:true`. Only when the Mac's `hello` said it can.
+- For a space that is off and has `starters`, the same menu lists them under "Starten
+  mit" (see 5.2). A tap sends `start`; the button shows "…" as after a tap on it.
 - The same menu lists the space's actions under "Aktionen" (see 5.3), for a space in any
   state. A tap sends `action`; there is no confirmation, since opening the menu and
   choosing are two touches already. While an action runs, the button shows "▶ <name> …"
@@ -768,6 +800,9 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   presses the stop key of agents that work; it types nothing.
 - A `restart` from the iPad carries only the name of a space and `force`. What is typed
   is `/exit` and the agent command configured on the Mac, as for two toggles.
+- A `start` from the iPad carries only the names of a space and of an agent. The Mac
+  compares the name with those in its configuration for that space and types the
+  command written there; text from the iPad is never part of what is typed.
 - An `action` from the iPad carries only the names of a space and of an action. The Mac
   compares the name with those in its configuration for that space and runs the command
   written there; text from the iPad is never part of what is run. The command and what
@@ -791,9 +826,9 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
 - `KelpieKitTests`: the `hc ls` parser with the fixture from 2.2 (6 spaces, tab numbers,
   names with spaces and dots), state derivation including unknown status words, protocol
   and framing (split and concatenated lines, oversized message, invalid JSON),
-  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, `icon`, `actions`, `pinned`, `order`, `shortcut`, missing file), ordering
+  `spaces.json` (defaults, overrides, `agent: none`, `hidden`, `icon`, `actions`, `pinned`, `order`, `shortcut`, `agents`, missing file), ordering
   (by state, pinned first, own order),
-  `actions` and `running` in `status` and the message `action`,
+  `actions` and `running` in `status` and the message `action`, `starters` and the message `start`,
   the changes worth a notification, the wording in both languages, an agent's own state, words and tab, the language in
   `hello`, `can` in `hello` and the messages `interrupt`, `stop_idle` and `restart`, `since` and `now`, the wording of a time span, `problem` in a `result` and
   the words for every kind of problem in both languages.

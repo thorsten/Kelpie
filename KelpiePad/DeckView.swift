@@ -83,6 +83,7 @@ struct DeckView: View {
                                 }
                             },
                             onAction: { deck.runAction($0, in: space) },
+                            onStart: { deck.start(space, with: $0) },
                             // With one agent the button already says everything.
                             onShowAgents: space.agents.count > 1 ? { showingAgents = space.space } : nil
                         ) {
@@ -341,6 +342,8 @@ private struct SpaceButton: View {
     let onRestart: (() -> Void)?
     /// Runs the action of that name; the names come from the space.
     let onAction: (String) -> Void
+    /// Starts the space with the agent of that name; the names come from the space.
+    let onStart: (String) -> Void
     /// Opens the list of the space's agents; nil where there is nothing to list.
     let onShowAgents: (() -> Void)?
     let action: () -> Void
@@ -450,6 +453,14 @@ private struct SpaceButton: View {
             }
             if let onRestart {
                 Button(Wording.restart(l), systemImage: "arrow.clockwise", action: onRestart)
+            }
+            if space.state == .off, let starters = space.starters, !starters.isEmpty {
+                // A tap starts the usual agent; these are the others.
+                Section(Wording.startWith(l)) {
+                    ForEach(starters, id: \.self) { name in
+                        Button(name, systemImage: "play.circle") { onStart(name) }
+                    }
+                }
             }
             if let actions = space.actions, !actions.isEmpty {
                 // Whatever the space's state: an action does not touch the agent.

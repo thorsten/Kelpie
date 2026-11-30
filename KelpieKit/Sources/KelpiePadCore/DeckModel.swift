@@ -232,7 +232,7 @@ public final class DeckModel {
             let reason = problem?.text(language) ?? text
             // A request for several spaces names the spaces in its text.
             banner = groupRequests.remove(id) != nil ? reason : "\(space): \(reason)"
-        case .toggle, .interrupt, .stopIdle, .restart, .action:
+        case .toggle, .interrupt, .stopIdle, .restart, .action, .start:
             // Only the iPad sends these.
             break
         }
@@ -284,6 +284,18 @@ public final class DeckModel {
         let id = UUID().uuidString
         actionRequests[id] = (space.space, name, space.typed?.contains(name) == true)
         send(.action(id: id, space: space.space, name: name))
+    }
+
+    /// Starts a space that is off with one of the agents the Mac listed for it. The
+    /// "…" ends like a toggle's, when the state changes or the Mac reports a problem.
+    public func start(_ space: SpaceStatus, with name: String) {
+        noteActivity()
+        guard canToggle, space.state == .off, space.starters?.contains(name) == true,
+              pending[space.space] == nil
+        else { return }
+        let id = UUID().uuidString
+        pending[space.space] = Pending(id: id, stateAtTap: space.state, deadline: .now + toggleTimeout)
+        send(.start(id: id, space: space.space, name: name))
     }
 
     /// Stops the space and starts it again. The caller has asked for confirmation

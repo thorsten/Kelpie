@@ -23,6 +23,8 @@ extension SpaceProblem {
             case .notRestarted: self.init(.restartNoPrompt, message: message)
             case let .unknownAction(_, action): self.init(.unknownAction, message: message, action: action)
             case let .actionRunning(_, running): self.init(.actionRunning, message: message, action: running)
+            case let .unknownAgent(_, agent): self.init(.unknownAgent, message: message, action: agent)
+            case let .alreadyRunning(_, agent): self.init(.alreadyRunning, message: message, action: agent)
             case let .notAllInterrupted(_, problems):
                 self.init(.partialInterrupt, message: message, parts: problems)
             }

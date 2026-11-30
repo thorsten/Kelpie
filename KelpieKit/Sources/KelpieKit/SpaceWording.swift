@@ -135,6 +135,11 @@ public enum Wording {
         "\(count) Agents"
     }
 
+    /// The heading above the agents a space can be started with instead of its usual one.
+    public static func startWith(_ language: Language) -> String {
+        language.pick("Starten mit", "Start with")
+    }
+
     /// The entry that opens the list of a space's agents.
     public static func showAgents(_ language: Language) -> String {
         language.pick("Agents anzeigen", "Show agents")

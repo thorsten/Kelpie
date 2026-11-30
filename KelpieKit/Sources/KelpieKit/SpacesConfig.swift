@@ -38,6 +38,23 @@ public struct SpaceAction: Codable, Sendable, Equatable {
     public var isTyped: Bool { tab == true }
 }
 
+/// An agent command with a name, offered next to the one a tap starts ("Codex").
+/// The iPad only ever sees and sends the name.
+public struct NamedAgent: Codable, Sendable, Equatable {
+    public static let maxNameLength = 40
+    /// More than this many per space are not offered.
+    public static let maxCount = 8
+
+    public var name: String
+    /// The command typed into the shell to start the agent.
+    public var run: String
+
+    public init(name: String, run: String) {
+        self.name = name
+        self.run = run
+    }
+}
+
 /// `~/.config/kelpie/spaces.json` (SPEC.md 5.4). A space's own entry wins over
 /// `defaults`; without either, the fallback agent command applies and there are no hooks.
 public struct SpacesConfig: Sendable, Equatable {
@@ -65,12 +82,16 @@ public struct SpacesConfig: Sendable, Equatable {
         public var order: Int?
         /// A key press that toggles the space from any app on the Mac.
         public var shortcut: KeyShortcut?
+        /// Further agent commands by name, to start the space with instead of `agent`.
+        public var agents: [NamedAgent]?
 
         public init(
             agent: String? = nil, up: String? = nil, down: String? = nil, hidden: Bool? = nil,
             notifyFinished: Bool? = nil, icon: String? = nil, actions: [SpaceAction]? = nil,
-            pinned: Bool? = nil, order: Int? = nil, shortcut: KeyShortcut? = nil
+            pinned: Bool? = nil, order: Int? = nil, shortcut: KeyShortcut? = nil,
+            agents: [NamedAgent]? = nil
         ) {
+            self.agents = agents
             self.shortcut = shortcut
             self.pinned = pinned
             self.order = order
@@ -98,19 +119,29 @@ public struct SpacesConfig: Sendable, Equatable {
                 else { return nil }
                 return SpaceAction(name: name, run: run, tab: action.isTyped ? true : nil)
             }
+            // The same for a named agent.
+            var agentNames: Set<String> = []
+            let keptAgents = (agents ?? []).compactMap { agent -> NamedAgent? in
+                guard let run = clean(agent.run),
+                      let name = clean(agent.name).map({ String($0.prefix(NamedAgent.maxNameLength)) }),
+                      agentNames.insert(name).inserted
+                else { return nil }
+                return NamedAgent(name: name, run: run)
+            }
             return Entry(
                 agent: clean(agent), up: clean(up), down: clean(down),
                 hidden: hidden == true ? true : nil, notifyFinished: notifyFinished,
                 icon: clean(icon), actions: kept.isEmpty ? nil : kept,
                 pinned: pinned == true ? true : nil, order: order,
                 // One without ⌃, ⌥ or ⌘ would take a key away from typing.
-                shortcut: shortcut?.isUsable == true ? shortcut : nil
+                shortcut: shortcut?.isUsable == true ? shortcut : nil,
+                agents: keptAgents.isEmpty ? nil : keptAgents
             )
         }
 
         public var isEmpty: Bool {
             agent == nil && up == nil && down == nil && hidden == nil && notifyFinished == nil
-                && icon == nil && actions == nil && pinned == nil && order == nil && shortcut == nil
+                && icon == nil && actions == nil && pinned == nil && order == nil && shortcut == nil && agents == nil
         }
     }
 
@@ -245,6 +276,22 @@ public struct SpacesConfig: Sendable, Equatable {
             }
         }
         return Array(result.prefix(SpaceAction.maxCount))
+    }
+
+    /// The named agents of a space: those of `defaults`, which every space has, then
+    /// its own. An own one replaces the default one of the same name, in its place.
+    public func namedAgents(for space: String) -> [NamedAgent] {
+        var result = entries[Self.defaultsKey]?.normalized.agents ?? []
+        if space != Self.defaultsKey {
+            for agent in entries[space]?.normalized.agents ?? [] {
+                if let index = result.firstIndex(where: { $0.name == agent.name }) {
+                    result[index] = agent
+                } else {
+                    result.append(agent)
+                }
+            }
+        }
+        return Array(result.prefix(NamedAgent.maxCount))
     }
 
     /// Whether a notification is wanted when this space's agent finishes: the space's

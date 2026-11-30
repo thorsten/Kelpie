@@ -38,6 +38,10 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
         case unknownAction = "unknown_action"
         /// An action already runs for the space.
         case actionRunning = "action_running"
+        /// The space has no agent of that name (any more); `action` is the name.
+        case unknownAgent = "unknown_agent"
+        /// The space was to be started with a named agent, but an agent runs in it.
+        case alreadyRunning = "already_running"
         case configInvalid = "config_invalid"
         case versionMismatch = "version_mismatch"
         case noHello = "no_hello"
@@ -178,6 +182,16 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
         case .actionRunning:
             return l.pick(
                 "Für diesen Space läuft schon „\(action)“.", "'\(action)' already runs for this space."
+            )
+        case .unknownAgent:
+            return l.pick(
+                "Den Agent „\(action)“ gibt es für diesen Space nicht mehr.",
+                "This space no longer has the agent '\(action)'."
+            )
+        case .alreadyRunning:
+            return l.pick(
+                "In diesem Space läuft schon ein Agent; „\(action)“ wurde nicht gestartet.",
+                "An agent already runs in this space; '\(action)' was not started."
             )
         case .configInvalid:
             return l.pick("spaces.json ist nicht gültig: \(detail)", "spaces.json is not valid: \(detail)")

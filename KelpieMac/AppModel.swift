@@ -284,7 +284,8 @@ final class AppModel {
                     icon: config.icon(for:),
                     actions: { config.actions(for: $0).map(\.name) },
                     typed: { config.actions(for: $0).filter(\.isTyped).map(\.name) },
-                    pinned: config.isPinned, order: config.order(for:)
+                    pinned: config.isPinned, order: config.order(for:),
+                    starters: { config.namedAgents(for: $0).map(\.name) }
                 )
             }
         )
@@ -460,6 +461,24 @@ final class AppModel {
                 let alert = NSAlert()
                 alert.alertStyle = .warning
                 alert.messageText = space.space
+                alert.informativeText = outcome.text(language)
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+        }
+    }
+
+    /// "Start with" in the menu: starts a space that is off with a named agent.
+    func start(_ space: SpaceStatus, with name: String) {
+        let language = AppLanguage.current
+        Task {
+            let outcome = await store.start(space.space, with: name)
+            if !outcome.ok {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = language.pick(
+                    "\(space.space) wurde nicht gestartet.", "\(space.space) was not started."
+                )
                 alert.informativeText = outcome.text(language)
                 NSApp.activate(ignoringOtherApps: true)
                 alert.runModal()

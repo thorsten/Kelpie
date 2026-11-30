@@ -288,6 +288,47 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         #expect(model.pending.isEmpty)
     }
 
+    @Test func aSpaceThatIsOffIsStartedWithAnAgentTheMacListed() async {
+        var a = space("A", .off)
+        a.starters = ["Codex", "Gemini"]
+        var b = space("B", .idle)
+        b.starters = ["Codex"]
+        await connect([a, b])
+        // Only a listed name, and only for a space that is off.
+        model.start(model.spaces[0], with: "Plain")
+        model.start(model.spaces[1], with: "Codex")
+        #expect(model.pending.isEmpty)
+        model.start(model.spaces[0], with: "Codex")
+        #expect(model.pending["A"]?.stateAtTap == .off)
+        // Not twice while it waits.
+        model.start(model.spaces[0], with: "Gemini")
+        await eventually("start sent") { mac.heard.count == 2 }
+        guard case let .start(id, name, agent) = mac.heard[1] else {
+            Issue.record("expected a start")
+            return
+        }
+        #expect(name == "A" && agent == "Codex")
+        try? await Task.sleep(for: .milliseconds(80))
+        #expect(mac.heard.count == 2)
+
+        // A refusal ends the wait and is shown.
+        mac.say(.result(
+            id: id, ok: false, message: "no free shell tab in 'A'",
+            problem: SpaceProblem(.noFreeShell, message: "no free shell tab in 'A'")
+        ))
+        await eventually("refused") { model.pending["A"] == nil && model.banner != nil }
+
+        // The next one ends like a tap: when the state changes.
+        model.banner = nil
+        model.start(model.spaces[0], with: "Gemini")
+        await eventually("second start sent") { mac.heard.count == 3 }
+        var started = space("A", .busy)
+        started.starters = ["Codex", "Gemini"]
+        mac.say(.status(spaces: [started, b]))
+        await eventually("started") { model.pending["A"] == nil }
+        #expect(model.banner == nil)
+    }
+
     @Test func anActionIsAskedForByNameAndItsResultIsANoteOrABanner() async {
         var a = space("A", .off)
         a.actions = ["Tests", "Pull"]

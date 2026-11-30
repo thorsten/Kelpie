@@ -51,6 +51,8 @@ enum Demo {
     static var showsFailedHook: Bool { ProcessInfo.processInfo.environment["KELPIE_DEMO_HOOK"] == "1" }
     nonisolated static let hookSpace = "blog"
     nonisolated static let config = SpacesConfig(entries: [
+        // Every invented space can be started with a second agent.
+        SpacesConfig.defaultsKey: .init(agents: [NamedAgent(name: "Codex", run: "sandbox run codex")]),
         hookSpace: .init(up: "docker compose up -d"),
         "api-gateway": .init(actions: [
             SpaceAction(name: "Run tests", run: "make test"),

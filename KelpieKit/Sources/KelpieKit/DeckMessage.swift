@@ -94,6 +94,9 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     public var typed: [String]?
     /// The name of the action that runs for the space right now.
     public var running: String?
+    /// The names of the agents the space can be started with instead of its usual one,
+    /// from the Mac's configuration. The commands behind them stay on the Mac.
+    public var starters: [String]?
 
     public var id: String { space }
 
@@ -121,7 +124,8 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
         actions: (String) -> [String] = { _ in [] },
         typed: (String) -> [String] = { _ in [] },
         pinned: (String) -> Bool = { _ in false },
-        order: (String) -> Int? = { _ in nil }
+        order: (String) -> Int? = { _ in nil },
+        starters: (String) -> [String] = { _ in [] }
     ) -> [SpaceStatus] {
         let visible = spaces.filter { !hidden($0.space) }.map { space in
             var space = space
@@ -130,6 +134,8 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
             space.actions = names.isEmpty ? nil : names
             let inTab = typed(space.space).filter(names.contains)
             space.typed = inTab.isEmpty ? nil : inTab
+            let agents = starters(space.space)
+            space.starters = agents.isEmpty ? nil : agents
             return space
         }
         func rank(_ state: SpaceState) -> Int {
@@ -178,8 +184,9 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
     public init(
         space: String, state: SpaceState, terminals: Int, agents: [AgentStatus], since: Int? = nil,
         icon: String? = nil, actions: [String]? = nil, typed: [String]? = nil,
-        running: String? = nil
+        running: String? = nil, starters: [String]? = nil
     ) {
+        self.starters = starters
         self.typed = typed
         self.actions = actions
         self.running = running
@@ -218,6 +225,9 @@ public enum DeckMessage: Sendable, Equatable {
     /// Run the action of that name for the space. Only a name the Mac listed in the
     /// space's `actions` is sent; the Mac looks the command up in its configuration.
     case action(id: String, space: String, name: String)
+    /// Start a space that is off with the agent of that name instead of its usual one.
+    /// Only a name the Mac listed in the space's `starters` is sent.
+    case start(id: String, space: String, name: String)
 }
 
 public enum DeckCodecError: Error, Equatable, Sendable {
@@ -279,6 +289,13 @@ public enum DeckCodec {
         var name: String
     }
 
+    private struct Start: Codable {
+        var type = "start"
+        var id: String
+        var space: String
+        var name: String
+    }
+
     private struct StopIdle: Codable {
         var type = "stop_idle"
         var id: String
@@ -317,6 +334,8 @@ public enum DeckCodec {
                 body = try encoder.encode(Restart(id: id, space: space, force: force))
             case let .action(id, space, name):
                 body = try encoder.encode(Action(id: id, space: space, name: name))
+            case let .start(id, space, name):
+                body = try encoder.encode(Start(id: id, space: space, name: name))
             }
         } catch {
             // Only strings, integers and booleans are encoded; this cannot fail.
@@ -360,6 +379,9 @@ public enum DeckCodec {
             case "action":
                 let action = try decoder.decode(Action.self, from: line)
                 return .action(id: action.id, space: action.space, name: action.name)
+            case "start":
+                let start = try decoder.decode(Start.self, from: line)
+                return .start(id: start.id, space: start.space, name: start.name)
             default:
                 return nil
             }

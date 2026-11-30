@@ -165,6 +165,21 @@ struct SpaceMenu: View {
                 }
             }
             .disabled(store.spaces.allSatisfy { $0.state == .off })
+            // Only a space that is off can be started, with whatever agent.
+            let startable = store.spaces.filter { $0.state == .off && !($0.starters ?? []).isEmpty }
+            if store.spaces.contains(where: { !($0.starters ?? []).isEmpty }) {
+                Menu(Wording.startWith(l)) {
+                    ForEach(startable) { space in
+                        Section(space.space) {
+                            ForEach(space.starters ?? [], id: \.self) { name in
+                                Button(name) { model.start(space, with: name) }
+                                    .disabled(store.toggling.contains(space.space))
+                            }
+                        }
+                    }
+                }
+                .disabled(startable.isEmpty)
+            }
             let withActions = store.spaces.filter { !($0.actions ?? []).isEmpty }
             if !withActions.isEmpty {
                 Menu(Wording.actions(l)) {

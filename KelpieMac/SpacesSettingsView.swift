@@ -112,6 +112,13 @@ private struct ActionRow: Identifiable, Equatable {
     var tab: Bool
 }
 
+/// One line of the named agents' editor.
+private struct AgentRow: Identifiable, Equatable {
+    let id = UUID()
+    var name: String
+    var run: String
+}
+
 private struct SpaceEntryEditor: View {
     enum AgentMode: Hashable {
         case inherit
@@ -141,6 +148,7 @@ private struct SpaceEntryEditor: View {
     /// The place as typed; empty for none.
     @State private var order: String
     @State private var shortcut: KeyShortcut?
+    @State private var agents: [AgentRow]
     @State private var problem: String?
 
     private let saved: SpacesConfig.Entry
@@ -175,7 +183,13 @@ private struct SpaceEntryEditor: View {
         _pinned = State(initialValue: entry.pinned == true)
         _order = State(initialValue: entry.order.map(String.init) ?? "")
         _shortcut = State(initialValue: name == SpacesConfig.defaultsKey ? nil : entry.shortcut)
+        _agents = State(initialValue: (entry.agents ?? []).map { AgentRow(name: $0.name, run: $0.run) })
         _actions = State(initialValue: (entry.actions ?? []).map { ActionRow(name: $0.name, run: $0.run, tab: $0.isTyped) })
+    }
+
+    /// The names of the defaults' named agents, which a space has as well.
+    private var inheritedAgents: [String] {
+        isDefaults ? [] : (config.entries[SpacesConfig.defaultsKey]?.normalized.agents ?? []).map(\.name)
     }
 
     /// The names of the defaults' actions, which a space has as well.
@@ -217,7 +231,8 @@ private struct SpaceEntryEditor: View {
             icon: isDefaults ? nil : icon,
             actions: actions.map { SpaceAction(name: $0.name, run: $0.run, tab: $0.tab ? true : nil) },
             pinned: isDefaults ? nil : pinned, order: isDefaults ? nil : Int(orderText),
-            shortcut: isDefaults ? nil : shortcut
+            shortcut: isDefaults ? nil : shortcut,
+            agents: agents.map { NamedAgent(name: $0.name, run: $0.run) }
         ).normalized
     }
 
@@ -276,6 +291,45 @@ private struct SpaceEntryEditor: View {
                     ))
                         .font(.callout).foregroundStyle(.secondary)
                 }
+            }
+            Section {
+                ForEach($agents) { $row in
+                    HStack {
+                        TextField(l.pick("Name", "Name"), text: $row.name, prompt: Text("Codex"))
+                            .labelsHidden()
+                            .frame(width: 120)
+                        TextField(l.pick("Befehl", "Command"), text: $row.run, prompt: Text("sandbox run codex"))
+                            .labelsHidden()
+                            .font(.body.monospaced())
+                        Button(l.pick("Agent entfernen", "Remove agent"), systemImage: "minus.circle") {
+                            agents.removeAll { $0.id == row.id }
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                    }
+                }
+                Button(l.pick("Agent hinzufügen", "Add agent"), systemImage: "plus") {
+                    agents.append(AgentRow(name: "", run: ""))
+                }
+                .disabled(agents.count >= NamedAgent.maxCount)
+            } header: {
+                Text(l.pick("Weitere Agents", "Further agents"))
+            } footer: {
+                Text(
+                    l.pick(
+                        "Agent-Befehle mit Namen, mit denen sich ein ausgeschalteter Space statt mit dem Agent oben starten lässt: im Menü unter „Starten mit“, auf dem iPad oder iPhone nach langem Druck auf die Taste. Ein Tipp oder Klick startet weiter den Agent oben, „Neu starten“ ebenso. Eine Zeile ohne Name oder Befehl wird nicht gesichert.",
+                        "Agent commands with a name, to start a space that is off with instead of the agent above: in the menu under “Start with”, on the iPad or iPhone after a long press on the button. A tap or click still starts the agent above, and so does “Restart”. A line without a name or a command is not saved."
+                    ) + (isDefaults
+                        ? l.pick(" Die Agents der Vorgabe hat jeder Space.", " Every space has the default's agents.")
+                        : inheritedAgents.isEmpty
+                            ? ""
+                            : l.pick(
+                                " Aus der Vorgabe kommen dazu: \(inheritedAgents.joined(separator: ", ")). Ein eigener Agent gleichen Namens ersetzt ihn.",
+                                " From the default come as well: \(inheritedAgents.joined(separator: ", ")). An own agent of the same name replaces it."
+                            ))
+                )
+                    .font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Section {
                 TextField(l.pick("Vor dem Start", "Before starting"), text: $up, prompt: Text(inheritedHook(.up)))

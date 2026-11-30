@@ -210,6 +210,8 @@ public final class DeckLink {
             answer(id, from: key, on: connection) { [store] in await store.restart(space, force: force) }
         case let .action(id, space, name):
             answer(id, from: key, on: connection) { [store] in await store.runAction(name, in: space) }
+        case let .start(id, space, name):
+            answer(id, from: key, on: connection) { [store] in await store.start(space, with: name) }
         case .status, .result:
             // Only the Mac sends these.
             break

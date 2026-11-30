@@ -29,9 +29,8 @@ Nothing is open here: the list of all agents of a space shipped in 0.6.0.
 
 Still only commands that are configured on the Mac; the iPad picks, it does not type.
 
-| Idea | What it gives you | Effort |
-|---|---|---|
-| Several agent commands per space | `"agents": {"Claude": "sandbox run claude", "Codex": "sandbox run codex"}`. A tap starts the first, a long press offers the others by name. | M |
+Nothing is open here: actions shipped in 0.5.0, several agent commands per space in
+0.9.0.
 
 ## 4. The Mac app on its own
 

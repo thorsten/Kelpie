@@ -27,6 +27,20 @@ import Testing
         #expect(try DeckCodec.decode(Data(toggle.utf8)) == .toggle(id: "x", space: "phpMyFAQ", force: false))
     }
 
+    @Test func aStartWithANamedAgentTravelsAsItsName() throws {
+        let start = DeckMessage.start(id: "7", space: "Voltopia", name: "Codex")
+        let line = DeckCodec.encode(start)
+        #expect(String(decoding: line, as: UTF8.self) == #"{"id":"7","name":"Codex","space":"Voltopia","type":"start"}"# + "\n")
+        #expect(try DeckCodec.decode(line.dropLast()) == start)
+        // A status from a Mac before 0.9.0 has no starters.
+        let old = #"{"type":"status","spaces":[{"space":"A","state":"off","terminals":1,"agents":[]}]}"#
+        guard case let .status(spaces, _)? = try DeckCodec.decode(Data(old.utf8)) else {
+            Issue.record("no status")
+            return
+        }
+        #expect(spaces[0].starters == nil)
+    }
+
     @Test func theDeviceSaysWhetherItIsAPhone() throws {
         let hello = DeckMessage.hello(version: 2, host: "iPhone", device: DeckProtocol.devicePhone)
         let line = DeckCodec.encode(hello)

@@ -201,6 +201,23 @@ public final class SpaceStore {
         return result
     }
 
+    /// Starts a space that is shown with one of the agents it lists (see
+    /// `SpaceController.start`).
+    public func start(_ space: String, with agent: String) async -> ToggleOutcome {
+        guard let shown = spaces.first(where: { $0.space == space }) else {
+            return ToggleOutcome(failure: SpaceError.unknownSpace(space))
+        }
+        guard shown.starters?.contains(agent) == true else {
+            return ToggleOutcome(failure: SpaceError.unknownAgent(space: space, agent: agent))
+        }
+        toggling.insert(space)
+        let outcome = await controller.start(space: space, with: agent)
+        toggling.remove(space)
+        noteHook(of: outcome, for: space)
+        await refresh()
+        return outcome
+    }
+
     /// Stops a space and starts it again (see `SpaceController.restart`).
     public func restart(_ space: String, force: Bool) async -> ToggleOutcome {
         toggling.insert(space)
