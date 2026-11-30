@@ -384,3 +384,13 @@ that pinning a space and giving it a place work. The agent had suggested these s
 pin a space that is off and see it at the front of the Mac menu and the iPad's grid,
 toggle it and see it stay there, give a second space the place 1, then pin that one
 too. Which of them were tried was not recorded.
+
+## The shortcut per space (0.5.3) on the real devices
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
+that the shortcut per space works. With that, several hot keys registered through
+Carbon's `RegisterEventHotKey` at once, told apart by their id, work on the real Mac.
+Which spaces, keys and states were tried was not recorded.
+
+Not part of this: the shortcut that opens the menu, whose line in the settings was
+rebuilt in 0.5.3 to share the recorder. The user did not say whether it was tried again.
