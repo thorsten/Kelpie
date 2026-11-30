@@ -20,9 +20,8 @@ Nothing is open here: the list of all agents of a space shipped in 0.6.0.
 
 ## 2. The iPad as a better status board
 
-| Idea | What it gives you | Effort |
-|---|---|---|
-| Live Activity or lock screen widget | The count of spaces that need you and that work, visible with the iPad locked. Needs the app to keep its listener alive in the background, which iPadOS limits; to be checked before anything is built. | L |
+Nothing is open here: the tone, dimming and the iPhone layout shipped. A larger tile
+for blocked spaces and a Live Activity or lock screen widget were dropped.
 
 ## 3. More than one switch per space
 
