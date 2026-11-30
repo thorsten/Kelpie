@@ -1,7 +1,8 @@
 # Instructions for coding agents
 
-Kelpie is two native apps (macOS menu bar, iPadOS) that start and stop the Herdr spaces
-of a Mac from an iPad over USB. Read `docs/SPEC.md` before changing behavior and
+Kelpie is two native apps (macOS menu bar; iPadOS and iOS) that start and stop the Herdr
+spaces of a Mac from an iPad or iPhone over USB. The second app is called the iPad app
+throughout (target `KelpiePad`); it runs on the iPhone as well. Read `docs/SPEC.md` before changing behavior and
 `docs/findings.md` before assuming anything about `hc` or usbmuxd.
 
 ## Rules that protect the user's machine

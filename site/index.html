@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kelpie – start and stop Herdr spaces from an iPad</title>
-<meta name="description" content="Kelpie turns an iPad into a control deck for the Herdr spaces of your Mac: one button per space, colored by state, connected over a USB cable.">
+<title>Kelpie – start and stop Herdr spaces from an iPad or iPhone</title>
+<meta name="description" content="Kelpie turns an iPad or iPhone into a control deck for the Herdr spaces of your Mac: one button per space, colored by state, connected over a USB cable.">
 <link rel="canonical" href="https://thorsten.github.io/Kelpie/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Kelpie – start and stop Herdr spaces from an iPad">
+<meta property="og:title" content="Kelpie – start and stop Herdr spaces from an iPad or iPhone">
 <meta property="og:description" content="One button per space, colored by state, connected over a USB cable.">
 <meta property="og:url" content="https://thorsten.github.io/Kelpie/">
 <meta property="og:image" content="https://thorsten.github.io/Kelpie/images/ipad.png">
@@ -35,12 +35,12 @@
 
 <div class="hero">
   <h1>Your agents,<br>one button each.</h1>
-  <p class="lead">Kelpie turns an iPad into a control deck for the Herdr spaces of your Mac. One button per space, the color is the state, and a USB cable is the only connection.</p>
+  <p class="lead">Kelpie turns an iPad or iPhone into a control deck for the Herdr spaces of your Mac. One button per space, the color is the state, and a USB cable is the only connection.</p>
   <div class="actions">
     <a class="button primary" href="https://github.com/thorsten/Kelpie/releases">Download the Mac app</a>
     <a class="button" href="https://github.com/thorsten/Kelpie">Source code on GitHub</a>
   </div>
-  <p class="fine">Open source under the MIT license. macOS 14 and iPadOS 17 or later.</p>
+  <p class="fine">Open source under the MIT license. macOS 14, and iPadOS or iOS 17 or later.</p>
   <figure class="shot">
     <img src="images/ipad.png" alt="The iPad app: twelve buttons, one per space, in red, orange, green and gray" width="1200" height="790">
     <figcaption>The iPad app with example spaces. What needs you comes first.</figcaption>
@@ -74,15 +74,25 @@
     </div>
     <div>
       <h3>Know when you are needed</h3>
-      <p>When a space starts to need you, the Mac shows a notification and the button on the iPad pulses.</p>
+      <p>When a space starts to need you, the Mac shows a notification and the button pulses.</p>
     </div>
+  </div>
+</section>
+
+<section id="iphone">
+  <div class="split">
+    <div>
+      <h2>On an iPhone, too</h2>
+      <p>The same app runs on an iPhone on the cable. Held upright it shows the spaces in one column of wide buttons; everything else works as on the iPad.</p>
+    </div>
+    <img class="phone" src="images/iphone.png" alt="The app on an iPhone: the same spaces in one column, red first, then orange and green" width="603" height="1311">
   </div>
 </section>
 
 <section id="mac">
   <div class="split">
     <div>
-      <h2>Works without an iPad, too</h2>
+      <h2>Works on the Mac alone, too</h2>
       <p>The Mac app sits in the menu bar and lists every space with its state. A click toggles a space.</p>
     </div>
     <img src="images/mac.png" alt="The Mac app's menu: every space with a colored dot and its state" width="1126" height="1202">
@@ -98,11 +108,11 @@
   <h2>Get started</h2>
   <ol class="steps">
     <li>Start Kelpie on the Mac. It lives in the menu bar and looks for <code>hc</code> in the <code>PATH</code> of your login shell.</li>
-    <li>Start Kelpie on the iPad and plug it into the Mac. Within a few seconds the iPad shows one button per space.</li>
+    <li>Start Kelpie on the iPad or iPhone and plug it into the Mac. Within a few seconds it shows one button per space.</li>
     <li>Tap a gray button to start the agent, a green one to stop it.</li>
   </ol>
   <div class="note">
-    <p><strong>The iPad app is one you build yourself.</strong> There is no download for it: an iPad app outside the App Store runs only on devices registered with the developer account that signed it. You build and install it with your own Apple developer account; <a href="https://github.com/thorsten/Kelpie#build">the README shows how</a>.</p>
+    <p><strong>The app for iPad and iPhone is one you build yourself.</strong> There is no download for it: an app outside the App Store runs only on devices registered with the developer account that signed it. You build and install it with your own Apple developer account; <a href="https://github.com/thorsten/Kelpie#build">the README shows how</a>.</p>
   </div>
 </section>
 
@@ -110,8 +120,8 @@
   <h2>What you need</h2>
   <ul class="plain">
     <li>macOS 14 or later with the Herdr app and its command line tool <code>hc</code></li>
-    <li>iPadOS 17 or later</li>
-    <li>To build the iPad app: Xcode with Swift 6, and XcodeGen</li>
+    <li>An iPad or iPhone with version 17 or later of its system</li>
+    <li>To build the app for iPad and iPhone: Xcode with Swift 6, and XcodeGen</li>
   </ul>
 </section>
 

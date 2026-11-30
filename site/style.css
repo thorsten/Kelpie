@@ -336,6 +336,15 @@ section p {
   width: 100%;
 }
 
+.split img.phone {
+  width: auto;
+  max-height: 34rem;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 2rem;
+  box-shadow: 0 1.5rem 3rem var(--shadow);
+}
+
 .steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

@@ -27,6 +27,7 @@ FILES = [
     "theme.js",
     ".nojekyll",
     "images/ipad.png",
+    "images/iphone.png",
     "images/mac.png",
     "images/icon.png",
     "images/favicon.png",

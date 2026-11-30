@@ -2,20 +2,20 @@
 
 [![CI](https://github.com/thorsten/Kelpie/actions/workflows/ci.yml/badge.svg)](https://github.com/thorsten/Kelpie/actions/workflows/ci.yml)
 
-Two native apps that let an iPad start and stop the Herdr spaces of a Mac over a USB
-cable.
+Two native apps that let an iPad or iPhone start and stop the Herdr spaces of a Mac over
+a USB cable.
 
 Website: <https://thorsten.github.io/Kelpie/>
 
-The iPad shows one button per space. The color is the state: gray for off, green for an
+The iPad or iPhone shows one button per space. The color is the state: gray for off, green for an
 idle agent, orange for a working one, red for one that waits for you (a permission, a
 question). A symbol of your choice per space helps to find it by shape. Under the name
 the agent says in a few words what it is doing, a bar shows
 its progress if it reports one, and next to the state stands for how long the space has
 been in it. When a space
-starts to need you, the Mac shows a notification and the button on the iPad pulses. A tap starts the agent in the space's first free
+starts to need you, the Mac shows a notification and the button pulses. A tap starts the agent in the space's first free
 shell tab, or shuts it down cleanly with `/exit`. The Mac app sits in the menu bar and
-does the same without an iPad.
+does the same on its own.
 
 The connection runs over the USB cable only (usbmux). Nothing listens on the network.
 The Mac app sends no request to the network either, unless you switch on its daily
@@ -26,12 +26,17 @@ check for a new version in the settings.
 *The iPad app with example spaces, what needs you first: red needs you, orange is working,
 green ready, gray off.*
 
+<img src="docs/images/iphone.png" alt="The same app on an iPhone: the spaces in one column" width="260">
+
+*The same app on an iPhone held upright: one column of wide buttons.*
+
 <img src="docs/images/mac.png" alt="The Mac app's menu: every space with its state" width="460">
 
 *The Mac app in the menu bar, with the same example spaces: a click toggles a space.*
 
 **Status:** working. The six acceptance checks of `docs/SPEC.md` section 8 passed on an
-iPad mini, and the notarized Mac app runs on a second Mac. All open points in section 9
+iPad mini, and the notarized Mac app runs on a second Mac. The iPhone was tried on one
+real device. All open points in section 9
 of the specification are answered.
 
 ## Download
@@ -39,7 +44,7 @@ of the specification are answered.
 The Mac app is on the [releases page](https://github.com/thorsten/Kelpie/releases) as a
 signed and notarized zip: unpack it, move `Kelpie.app` to `/Applications`, start it.
 
-There is no download for the iPad app. An iPad app outside the App Store runs only on
+There is no download for the app for iPad and iPhone. An app outside the App Store runs only on
 devices registered with the developer account that signed it, so you build and install
 it yourself with your own Apple developer account; see [Build](#build).
 
@@ -64,7 +69,8 @@ Without further setup the Mac app is signed to run locally. For a device build, 
 `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and enter your Apple team ID
 and a bundle ID prefix. That file is not checked in.
 
-Install on an iPad that has Developer Mode switched on (Settings, Privacy & Security):
+Install on an iPad or iPhone that has Developer Mode switched on (Settings, Privacy &
+Security; the entry appears once the device was attached to a Mac with Xcode):
 
 ```bash
 xcodebuild -scheme KelpiePad -destination 'platform=iOS,id=<UDID>' \
@@ -80,13 +86,14 @@ your developer account.
 1. Start Kelpie on the Mac. It lives in the menu bar; the menu lists every space, a click
    toggles it. On first launch it looks for `hc` in your login shell's `PATH`; the path
    can be changed in the settings, where "Bei der Anmeldung starten" is as well.
-2. Start Kelpie on the iPad and plug it into the Mac. Within a few seconds both sides
-   show the connection, and the iPad shows one button per space.
+2. Start Kelpie on the iPad or iPhone and plug it into the Mac. Within a few seconds
+   both sides show the connection, and the device shows one button per space. The Mac
+   serves one device at a time.
 3. Tap a gray button to start the agent, a green one to stop it. An orange or red one
    asks first, because the agent is interrupted before it is stopped.
 
 The apps are in German and English. The language is chosen in the Mac app's settings
-and applies to the iPad as well; without a choice Kelpie follows the system language.
+and applies to the iPad or iPhone as well; without a choice Kelpie follows the system language.
 
 Which build is running is shown at the bottom of the Mac app's settings and in the iPad
 app's menu, as version and git commit, for example `Kelpie 0.1.0 (998acc4)`.
@@ -115,7 +122,7 @@ To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switc
 | `KelpieKit/Sources/KelpieMacCore` | Mac: `HcClient`, `SpaceController`, status source, `DeckLink`, usbmux client |
 | `KelpieKit/Sources/KelpiePadCore` | iPad: loopback listener, `DeckModel` |
 | `KelpieMac/` | menu bar app (user interface only) |
-| `KelpiePad/` | iPad app (user interface only) |
+| `KelpiePad/` | the app for iPad and iPhone (user interface only) |
 | `Scripts/make-icons.swift` | draws the app icons |
 | `Scripts/stamp-commit.sh` | build phase: writes the git commit into each app |
 | `Scripts/release-mac.sh` | builds, signs and notarizes the Mac app for another Mac |
