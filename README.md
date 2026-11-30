@@ -238,6 +238,10 @@ the notarized Mac app runs on a second Mac. The features up to 0.13.0 were tried
 real devices; `docs/findings.md` says which, and names the few that were only covered
 by tests.
 
+## How it was built
+
+Kelpie was built with the help of [Claude Code](https://claude.com/claude-code).
+
 ## License
 
 Copyright © 2026 Thorsten Rinne.
