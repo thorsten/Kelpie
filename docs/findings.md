@@ -423,3 +423,13 @@ Observed by the agent on 2026-11-30:
 real iPhone, the user reported that the iPhone layout works. The agent had suggested
 unplugging the iPad, checking the single column, the Mac menu's "iPhone verbunden", the
 landscape, a tap and a long press. Which of them were tried was not recorded.
+
+## An iPad and an iPhone at the same time (0.8.0) on the real devices
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: with the iPad mini
+and the iPhone on the same Mac, the user reported that both at the same time work. With
+that, two usbmux tunnels to two devices, each opened with its own `Connect`, work side
+by side on the real Mac; until then only the fake usbmuxd and two TCP listeners in the
+tests had shown it. The agent had suggested checking the two lines in the Mac's menu
+and that a tap on one device shows on the other. Which of them were tried, and whether
+a device was unplugged meanwhile, was not recorded.
