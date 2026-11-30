@@ -22,6 +22,10 @@ struct DeckView: View {
     @AppStorage("soundNeedsYou") private var soundNeedsYou = false
     /// Minutes without news or a touch after which the screen is dimmed; 0 for never.
     @AppStorage("dimAfterMinutes") private var dimAfterMinutes = 0
+    /// The hour from which the screen stays dimmed every day; -1 for no such hours.
+    @AppStorage("dimFromHour") private var dimFromHour = -1
+    /// The hour at which that ends.
+    @AppStorage("dimUntilHour") private var dimUntilHour = 7
     @Environment(\.scenePhase) private var scenePhase
     /// The day (as a date's description) on which the expiry warning was closed; it
     /// comes back the next day.
@@ -97,6 +101,8 @@ struct DeckView: View {
         .onChange(of: dimAfterMinutes, initial: true) {
             deck.dimAfter = dimAfterMinutes > 0 ? .seconds(dimAfterMinutes * 60) : nil
         }
+        .onChange(of: dimFromHour, initial: true) { applyDimHours() }
+        .onChange(of: dimUntilHour) { applyDimHours() }
         .onChange(of: deck.isQuiet, initial: true) { applyDimming() }
         // The brightness belongs to the whole iPad: give it back when the app steps aside.
         .onChange(of: scenePhase) { applyDimming() }
@@ -150,6 +156,15 @@ struct DeckView: View {
         return "Kelpie \(version)\(commit) · \(copyright)"
     }
 
+    private func applyDimHours() {
+        deck.dimHours = dimFromHour >= 0 ? QuietHours(from: dimFromHour * 60, until: dimUntilHour * 60) : nil
+    }
+
+    /// A full hour as the clock shows it: "22:00".
+    private func hourLabel(_ hour: Int) -> String {
+        "\(hour):00"
+    }
+
     private func applyDimming() {
         ScreenDimmer.shared.set(dimmed: deck.isQuiet && scenePhase == .active)
     }
@@ -185,6 +200,21 @@ struct DeckView: View {
                     Text(l.pick("nach 1 Stunde", "after 1 hour")).tag(60)
                 }
                 .pickerStyle(.menu)
+                Picker(l.pick("Immer abdunkeln ab", "Always dim from"), selection: $dimFromHour) {
+                    Text(l.pick("nie", "never")).tag(-1)
+                    ForEach(0..<24, id: \.self) { hour in
+                        Text(l.pick("\(hourLabel(hour)) Uhr", hourLabel(hour))).tag(hour)
+                    }
+                }
+                .pickerStyle(.menu)
+                if dimFromHour >= 0 {
+                    Picker(l.pick("… bis", "… until"), selection: $dimUntilHour) {
+                        ForEach(0..<24, id: \.self) { hour in
+                            Text(l.pick("\(hourLabel(hour)) Uhr", hourLabel(hour))).tag(hour)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                }
                 if deck.macCanStopIdle {
                     Section {
                         Button(Wording.stopIdle(l) + " …", role: .destructive) {

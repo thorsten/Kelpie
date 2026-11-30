@@ -27,7 +27,6 @@ These need no new data source; the Mac already has the information.
 | Idea | What it gives you | Effort |
 |---|---|---|
 | Blocked spaces first and larger | When one space is red and nine are gray, the red one could take a double-width tile. | M |
-| Dimming between two set hours | 0.4.10 dims after a time without changes. A second rule could dim between two hours of the day, whatever happens. | S |
 | iPhone layout | The same app on an iPhone on the cable: a single column instead of a grid. The core does not care about the device. | M |
 | Live Activity or lock screen widget | The count of spaces that need you and that work, visible with the iPad locked. Needs the app to keep its listener alive in the background, which iPadOS limits; to be checked before anything is built. | L |
 
@@ -98,7 +97,6 @@ dimming the iPad in 0.4.10, a symbol per space in 0.4.11, the warning before the
 app expires in 0.4.12, quiet hours for the Mac's notifications in 0.4.13, the note
 about a newer version in 0.4.14. The first larger one followed in 0.5.0: actions, named
 commands per space that the iPad picks and the Mac runs. An order of one's own and
-pinning followed in 0.5.2, a shortcut per space in 0.5.3. Next in line, small and
-touching no line:
-
-1. Dimming the iPad between two set hours.
+pinning followed in 0.5.2, a shortcut per space in 0.5.3, dimming the iPad between two
+hours in 0.5.4. With that the small ones are done; what is left is of medium size or
+larger.

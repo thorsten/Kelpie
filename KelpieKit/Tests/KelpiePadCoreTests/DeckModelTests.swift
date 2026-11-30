@@ -585,6 +585,45 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         await eventually("not quiet") { !model.isQuiet }
     }
 
+    @Test func staysQuietWithinItsHoursWhateverHappensAndWakesOnlyForATouch() async {
+        // 23:30 on the device's clock.
+        var padNow = QuietHours.date(minuteOfDay: 23 * 60 + 30)
+        let model = DeckModel(
+            deviceName: "iPad mini", touchWake: .milliseconds(250), language: .de, wallClock: { padNow }
+        )
+        let mac = FakeMac()
+        model.accept(mac)
+        mac.say(.hello(version: DeckProtocol.version, host: "Mac mini"))
+        mac.say(.status(spaces: [space("A", .off), space("B", .busy)]))
+        await eventually("connected") { model.isConnected }
+        try? await Task.sleep(for: .milliseconds(400))
+        // No hours set: never.
+        #expect(model.isQuiet == false)
+
+        model.dimHours = QuietHours(from: 22 * 60, until: 7 * 60)
+        await eventually("quiet at night") { model.isQuiet }
+
+        // News does not light up the room.
+        mac.say(.status(spaces: [space("A", .off), space("B", .blocked)]))
+        await eventually("news arrived") { model.spaces.last?.state == .blocked }
+        #expect(model.isQuiet)
+
+        // A touch does, for a while.
+        model.userDidInteract()
+        #expect(model.isQuiet == false)
+        await eventually("quiet again") { model.isQuiet }
+
+        // In the morning the hours are over.
+        padNow = QuietHours.date(minuteOfDay: 7 * 60)
+        await eventually("bright by day") { !model.isQuiet }
+
+        // And without hours the night is like the day.
+        padNow = QuietHours.date(minuteOfDay: 2 * 60)
+        await eventually("quiet at two") { model.isQuiet }
+        model.dimHours = nil
+        #expect(model.isQuiet == false)
+    }
+
     @Test func unknownMessagesAreIgnored() async {
         await connect()
         mac.sayRaw(#"{"type":"future","x":1}"# + "\n")

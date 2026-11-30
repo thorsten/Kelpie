@@ -1,5 +1,5 @@
 import Foundation
-import KelpieMacCore
+import KelpieKit
 import Testing
 
 struct QuietHoursTests {

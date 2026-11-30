@@ -1,11 +1,12 @@
 import Foundation
 
-/// A span of the day in which the Mac posts no notifications, the same on every day.
+/// A span of the day, the same on every day: the Mac posts no notifications in its
+/// own, the iPad keeps its screen dimmed in its own.
 /// Both ends are minutes after midnight. A span whose start is later than its end
 /// runs over midnight; one whose ends are equal covers nothing.
 public struct QuietHours: Sendable, Equatable {
     public static let minutesPerDay = 24 * 60
-    /// 22:00 to 7:00, what the settings show before anything is chosen.
+    /// 22:00 to 7:00, what the Mac's settings show before anything is chosen.
     public static let standard = QuietHours(from: 22 * 60, until: 7 * 60)
 
     public let from: Int

@@ -38,8 +38,14 @@ public final class DeckModel {
     public var dimAfter: Duration? {
         didSet { updateQuiet() }
     }
-    /// True when nothing happened for `dimAfter` while connected: no space changed its
-    /// state and nobody touched the screen. The app dims the screen then.
+    /// Hours of the day in which the screen stays dimmed whatever the spaces do; nil
+    /// for none. Only a touch wakes it then, for `touchWake`. A setting of the app.
+    public var dimHours: QuietHours? {
+        didSet { updateQuiet() }
+    }
+    /// True while connected when the screen should be dimmed: nothing happened for
+    /// `dimAfter` (no space changed its state and nobody touched the screen), or it is
+    /// within `dimHours` and nobody touched the screen for `touchWake`.
     public private(set) var isQuiet = false
 
     public var activeCount: Int { spaces.filter { $0.state != .off }.count }
@@ -71,6 +77,10 @@ public final class DeckModel {
     @ObservationIgnored private var hasStatusOnThisConnection = false
     /// The last time a space changed its state, a connection began or the screen was touched.
     @ObservationIgnored private var lastActivity = ContinuousClock.now
+    /// The last time the screen was touched.
+    @ObservationIgnored private var lastTouch = ContinuousClock.now
+    /// How long a touch keeps the screen bright within `dimHours`.
+    @ObservationIgnored private let touchWake: Duration
     @ObservationIgnored private var noteDeadline: ContinuousClock.Instant?
     @ObservationIgnored private let noteDuration: Duration
     /// The actions asked for and not yet answered, by the id of the request.
@@ -90,6 +100,7 @@ public final class DeckModel {
         restartTimeout: Duration = DeckProtocol.restartTimeout,
         flashDuration: Duration = .seconds(6),
         noteDuration: Duration = .seconds(6),
+        touchWake: Duration = .seconds(60),
         language: Language = .system,
         rememberLanguage: @escaping @MainActor (Language) -> Void = { _ in },
         wallClock: @escaping @MainActor () -> Date = { Date() },
@@ -97,6 +108,7 @@ public final class DeckModel {
     ) {
         self.onEvents = onEvents
         self.noteDuration = noteDuration
+        self.touchWake = touchWake
         self.wallClock = wallClock
         self.language = language
         self.rememberLanguage = rememberLanguage
@@ -180,7 +192,7 @@ public final class DeckModel {
             func states(_ list: [SpaceStatus]) -> [String: SpaceState] {
                 Dictionary(list.map { ($0.space, $0.state) }, uniquingKeysWith: { first, _ in first })
             }
-            if states(newSpaces) != states(spaces) || !isConnected { noteActivity() }
+            if states(newSpaces) != states(spaces) || !isConnected { noteActivity(touch: false) }
             spaces = newSpaces
             lastStatus = .now
             isConnected = true
@@ -195,7 +207,7 @@ public final class DeckModel {
             }
         case let .result(id, ok, text, problem):
             if let request = actionRequests.removeValue(forKey: id) {
-                noteActivity()
+                noteActivity(touch: false)
                 if ok {
                     note = "\(request.space): " + (request.typed
                         ? Wording.actionTyped(request.name, language)
@@ -232,13 +244,19 @@ public final class DeckModel {
         noteActivity()
     }
 
-    private func noteActivity() {
+    /// Something happened. News from the Mac is no touch: within `dimHours` it leaves
+    /// the screen dark.
+    private func noteActivity(touch: Bool = true) {
         lastActivity = .now
+        if touch { lastTouch = .now }
         updateQuiet()
     }
 
     private func updateQuiet() {
-        let quiet = dimAfter.map { isConnected && ContinuousClock.now - lastActivity > $0 } ?? false
+        let now = ContinuousClock.now
+        let idle = dimAfter.map { now - lastActivity > $0 } ?? false
+        let night = dimHours.map { $0.contains(wallClock()) && now - lastTouch > touchWake } ?? false
+        let quiet = isConnected && (idle || night)
         if quiet != isQuiet { isQuiet = quiet }
     }
 

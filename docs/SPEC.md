@@ -689,6 +689,14 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   back. The first touch on the dimmed screen only wakes it and reaches no button. The
   brightness is also given back when the connection is lost and when the app leaves the
   foreground.
+- The screen can also stay dimmed between two hours of the day, every day: off by
+  default, in the menu "Immer abdunkeln ab" with a full hour and "… bis" with another
+  (7:00 until chosen otherwise); a span whose start is later than its end runs over
+  midnight, and equal hours mean no span. The iPad's own clock counts. Within the span
+  the screen is dimmed in the same way whatever the spaces do: a change of state does
+  not wake it, and the tone, if switched on, still plays. A touch wakes it as above,
+  and it dims again 60 seconds after the last touch. Outside the span the rule above
+  applies alone. This too only happens while connected and in the foreground.
 - Order: as delivered by the Mac. There the spaces are sorted alphabetically,
   case-insensitive, and with the setting "Aktive Spaces zuerst anzeigen" (on by default)
   grouped by state first: `blocked`, `busy`, `idle`, then `off`. From 0.5.2 a space can
@@ -704,7 +712,7 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   app has to be installed again from the Mac. Closing it hides it until the next day. A
   build without an embedded profile (the simulator) never warns. The "…" menu shows the
   date at all times ("Installiert bis …").
-- The "…" menu holds the three switches, the choice for dimming, "Alle bereiten Spaces beenden …" (see 5.3;
+- The "…" menu holds the three switches, the two choices for dimming, "Alle bereiten Spaces beenden …" (see 5.3;
   with a confirmation that names them, sends `stop_idle`, and every space meant shows
   "…" until its state changes; only when the Mac's `hello` said it can) and a line with version, git commit and copyright.
 - The language is the one the Mac sent in `hello`. The iPad remembers it; before its
@@ -783,7 +791,7 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   result, invalid input, a known and an
   unknown problem in the banner, flashing, the
   time in a state with a clock that differs from the Mac's, going quiet and waking for
-  the dimming, the dates in a provisioning profile and when the app warns, what is reported for the
+  the dimming (when nothing happens, and within set hours whatever happens), the dates in a provisioning profile and when the app warns, what is reported for the
   tone, the tone as a WAV file).
 - `KelpieIntegrationTests`: the Mac core and the iPad core connected over TCP on
   `127.0.0.1` with a fake `hc`: a toggle from the iPad to `hc` and the status back,
