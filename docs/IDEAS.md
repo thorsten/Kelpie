@@ -49,9 +49,7 @@ Nothing is open here: actions shipped in 0.5.0, several agent commands per space
 
 ## 6. History
 
-| Idea | What it gives you | Effort |
-|---|---|---|
-| Numbers per day | Hours worked per space, number of interruptions, average wait while blocked. A chart in the Mac's settings. | M |
+Nothing is open here. A log of the day, its export and numbers per day were dropped.
 
 ## 7. Under the hood
 
