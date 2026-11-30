@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.0 – 2026-11-30
+
+### Added
+
+- **Stop agents that are only ready for long.** In the Mac's settings under "Spaces" a
+  space, or the default for all, can get a limit ("Stop the agent when it is only
+  ready": after 1, 2, 4, 8, 12 or 24 hours). A space that has been ready for that long
+  without working is stopped as after a click, including its `down` hook, and the menu
+  notes it. An agent that works or waits for you is never stopped. Off unless set; in
+  `spaces.json` it is `"stopIdleAfterHours": 4`, and `0` exempts a space from the
+  default. Kelpie checks once a minute while the Mac app runs.
+
+Only the Mac app changed; the app for iPad and iPhone of 0.9.0 works with it unchanged.
+
 ## 0.9.0 – 2026-11-30
 
 ### Added
