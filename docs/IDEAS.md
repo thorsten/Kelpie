@@ -57,9 +57,7 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 
 | Idea | What it gives you | Effort |
 |---|---|---|
-| Today's log | A list of state changes with times: when a space started, when it needed you, how long you let it wait. Kept in memory or in a small file under `~/Library/Application Support`. | M |
 | Numbers per day | Hours worked per space, number of interruptions, average wait while blocked. A chart in the Mac's settings. | M |
-| Export | The log as CSV or JSON for your own evaluation. | S |
 
 ## 7. Under the hood
 
