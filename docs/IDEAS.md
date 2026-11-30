@@ -16,11 +16,7 @@ Effort: **S** up to a day, **M** a few days, **L** more than that or with open q
 
 ## 1. Show more of what is already known
 
-These need no new data source; the Mac already has the information.
-
-| Idea | What it gives you | Effort |
-|---|---|---|
-| Several agents per space | A space with two agents shows only its leading one. A long press could open a sheet listing every agent with its status and text. | M |
+Nothing is open here: the list of all agents of a space shipped in 0.6.0.
 
 ## 2. The iPad as a better status board
 
@@ -97,4 +93,5 @@ about a newer version in 0.4.14. The first larger one followed in 0.5.0: actions
 commands per space that the iPad picks and the Mac runs. An order of one's own and
 pinning followed in 0.5.2, a shortcut per space in 0.5.3, dimming the iPad between two
 hours in 0.5.4. With that the small ones are done; what is left is of medium size or
-larger.
+larger. The first of those followed in 0.6.0: the list of all agents of a space on the
+iPad.

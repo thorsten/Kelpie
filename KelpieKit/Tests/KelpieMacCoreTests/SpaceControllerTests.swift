@@ -437,7 +437,7 @@ struct Rig {
         #expect(first.state == .blocked)
         #expect(first.status.detail == "May I run rm?")
         #expect(first.status.agents == [
-            AgentStatus(address: "t1", agent: "claude-code", status: "blocked", msg: "May I run rm?", kind: "permission"),
+            AgentStatus(address: "t1", agent: "claude-code", status: "blocked", msg: "May I run rm?", kind: "permission", tab: 1),
         ])
         #expect(second.state == .busy)
         #expect(second.status.agents[0].progress == 40)

@@ -13,6 +13,27 @@ extension SpaceState {
     }
 }
 
+extension AgentStatus {
+    /// The agent's state in one word, as for a space.
+    public func stateLabel(_ language: Language) -> String {
+        hasError ? language.pick("Fehler", "Error") : state.label(language)
+    }
+
+    /// The line under the agent's name: its own text, or for a blocked agent without
+    /// text what it waits for.
+    public func hint(_ language: Language) -> String? {
+        if let detail { return detail }
+        guard state == .blocked else { return nil }
+        if hasError { return language.pick("meldet einen Fehler", "reports an error") }
+        return Wording.waiting(for: kind, language)
+    }
+
+    /// Where the agent runs: "Tab 2". Nil when the Mac did not say.
+    public func place(_ language: Language) -> String? {
+        tab.map { "Tab \($0)" }
+    }
+}
+
 extension SpaceStatus {
     /// The state in one word. `blocked` covers two cases with a word each.
     public func stateLabel(_ language: Language) -> String {
@@ -35,12 +56,7 @@ extension SpaceStatus {
         if let detail { return detail }
         guard state == .blocked else { return nil }
         if hasError { return language.pick("meldet einen Fehler", "reports an error") }
-        switch leadingAgent?.kind {
-        case "permission": return language.pick("wartet auf eine Erlaubnis", "waiting for permission")
-        case "question": return language.pick("wartet auf eine Antwort", "waiting for an answer")
-        case "auth": return language.pick("wartet auf eine Anmeldung", "waiting for sign-in")
-        default: return language.pick("wartet auf dich", "waiting for you")
-        }
+        return Wording.waiting(for: leadingAgent?.kind, language)
     }
 
     /// Title and text of the question asked before a space in this state is stopped.
@@ -96,6 +112,31 @@ extension SpaceStatus {
 public enum Wording {
     public static func activeCount(_ active: Int, of total: Int, _ language: Language) -> String {
         language.pick("\(active) von \(total) aktiv", "\(active) of \(total) active")
+    }
+
+    /// What a blocked agent waits for, by its `kind`.
+    public static func waiting(for kind: String?, _ language: Language) -> String {
+        switch kind {
+        case "permission": language.pick("wartet auf eine Erlaubnis", "waiting for permission")
+        case "question": language.pick("wartet auf eine Antwort", "waiting for an answer")
+        case "auth": language.pick("wartet auf eine Anmeldung", "waiting for sign-in")
+        default: language.pick("wartet auf dich", "waiting for you")
+        }
+    }
+
+    /// "3 Agents", the same word in both languages.
+    public static func agentCount(_ count: Int) -> String {
+        "\(count) Agents"
+    }
+
+    /// The entry that opens the list of a space's agents.
+    public static func showAgents(_ language: Language) -> String {
+        language.pick("Agents anzeigen", "Show agents")
+    }
+
+    /// A button that closes a sheet.
+    public static func done(_ language: Language) -> String {
+        language.pick("Fertig", "Done")
     }
 
     /// A time span in at most two units: "4 min", "1 h 5 min", "2 d 3 h". Nil below a

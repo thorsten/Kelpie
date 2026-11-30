@@ -33,17 +33,43 @@ public struct AgentStatus: Codable, Sendable, Equatable {
     public var kind: String?
     /// 0 to 100.
     public var progress: Int?
+    /// The number of the agent's tab in its space, as the Herdr app shows it. Nil from
+    /// a Mac app before 0.6.0.
+    public var tab: Int?
 
     public init(
         address: String, agent: String, status: String?,
-        msg: String? = nil, kind: String? = nil, progress: Int? = nil
+        msg: String? = nil, kind: String? = nil, progress: Int? = nil, tab: Int? = nil
     ) {
+        self.tab = tab
         self.address = address
         self.agent = agent
         self.status = status
         self.msg = msg
         self.kind = kind
         self.progress = progress
+    }
+}
+
+extension AgentStatus {
+    /// The state of this agent alone, by the rule that gives a space its state. Never
+    /// `off`: an agent that is listed runs.
+    public var state: SpaceState {
+        if status.map(HcTerminal.needsPersonStatuses.contains) ?? false { return .blocked }
+        return status.map(HcTerminal.restingStatuses.contains) ?? false ? .idle : .busy
+    }
+
+    public var hasError: Bool { status == HcTerminal.errorStatus }
+
+    /// The agent's own short text, if it gave one.
+    public var detail: String? {
+        guard let text = msg?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
+    }
+
+    /// How far the agent says it is, 0 to 100. Nil when it does not say.
+    public var shownProgress: Int? {
+        progress.map { min(max($0, 0), 100) }
     }
 }
 
@@ -138,15 +164,12 @@ public struct SpaceStatus: Codable, Sendable, Equatable, Identifiable {
 
     /// The short text to show under the space's name, if the leading agent gave one.
     public var detail: String? {
-        guard let text = leadingAgent?.msg?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !text.isEmpty
-        else { return nil }
-        return text
+        leadingAgent?.detail
     }
 
     /// How far the leading agent says it is, 0 to 100. Nil when it does not say.
     public var progress: Int? {
-        leadingAgent?.progress.map { min(max($0, 0), 100) }
+        leadingAgent?.shownProgress
     }
 
     public init(

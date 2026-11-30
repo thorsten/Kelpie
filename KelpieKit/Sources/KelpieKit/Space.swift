@@ -96,10 +96,11 @@ public struct Space: Sendable, Equatable {
             space: name,
             state: state,
             terminals: tabs.count,
-            agents: agents.map {
+            agents: tabs.filter(\.terminal.isAgent).map {
                 AgentStatus(
-                    address: $0.address, agent: $0.agent, status: $0.status,
-                    msg: $0.msg, kind: $0.kind, progress: $0.progress
+                    address: $0.terminal.address, agent: $0.terminal.agent, status: $0.terminal.status,
+                    msg: $0.terminal.msg, kind: $0.terminal.kind, progress: $0.terminal.progress,
+                    tab: $0.number
                 )
             },
             since: since

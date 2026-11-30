@@ -73,7 +73,7 @@ import Testing
         let status = try space("phpMyFAQ").status
         #expect(status == SpaceStatus(
             space: "phpMyFAQ", state: .idle, terminals: 3,
-            agents: [AgentStatus(address: "t1", agent: "claude-code", status: "idle")]
+            agents: [AgentStatus(address: "t1", agent: "claude-code", status: "idle", tab: 1)]
         ))
     }
 }

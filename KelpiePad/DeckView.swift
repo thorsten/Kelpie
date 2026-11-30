@@ -41,6 +41,8 @@ struct DeckView: View {
     @State private var confirmingStopIdle: [String]?
     /// The space whose restart needs a yes first.
     @State private var confirmingRestart: SpaceStatus?
+    /// The name of the space whose agents are listed in a sheet.
+    @State private var showingAgents: String?
     private var l: Language { deck.language }
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 12)]
@@ -65,7 +67,9 @@ struct DeckView: View {
                                     deck.restart(space)
                                 }
                             },
-                            onAction: { deck.runAction($0, in: space) }
+                            onAction: { deck.runAction($0, in: space) },
+                            // With one agent the button already says everything.
+                            onShowAgents: space.agents.count > 1 ? { showingAgents = space.space } : nil
                         ) {
                             if space.state.needsForce {
                                 confirming = space
@@ -139,6 +143,13 @@ struct DeckView: View {
             Button(Wording.cancel(l), role: .cancel) {}
         } message: { names in
             Text(Wording.stopIdleQuestion(names, l).text)
+        }
+        .sheet(
+            isPresented: Binding(get: { showingAgents != nil }, set: { if !$0 { showingAgents = nil } })
+        ) {
+            if let name = showingAgents {
+                AgentsSheet(deck: deck, name: name) { showingAgents = nil }
+            }
         }
         .onChange(of: deck.isConnected, initial: true) { applyIdleTimer() }
         .onChange(of: keepAwake) { applyIdleTimer() }
@@ -309,6 +320,8 @@ private struct SpaceButton: View {
     let onRestart: (() -> Void)?
     /// Runs the action of that name; the names come from the space.
     let onAction: (String) -> Void
+    /// Opens the list of the space's agents; nil where there is nothing to list.
+    let onShowAgents: (() -> Void)?
     let action: () -> Void
     @State private var pulse = false
 
@@ -323,6 +336,7 @@ private struct SpaceButton: View {
     private var spokenLabel: String {
         var parts = [space.space, isPending ? l.pick("wird geschaltet", "toggling") : space.stateLabel(l)]
         if let hint = space.hint(l) { parts.append(hint) }
+        if space.agents.count > 1 { parts.append(Wording.agentCount(space.agents.count)) }
         if let progress = space.progress { parts.append("\(progress) %") }
         if let running = space.running {
             parts.append(l.pick("„\(running)“ läuft", "'\(running)' is running"))
@@ -340,6 +354,17 @@ private struct SpaceButton: View {
                         .lineLimit(3)
                         .minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
+                    // More agents than the one the button speaks for.
+                    if space.agents.count > 1 {
+                        Label("\(space.agents.count)", systemImage: "person.2.fill")
+                            .labelStyle(.titleAndIcon)
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(.white.opacity(0.2), in: Capsule())
+                            .accessibilityHidden(true)
+                    }
                     // The space's own symbol, to find it by shape. A name this iPadOS
                     // has no symbol for shows nothing.
                     if let icon = space.icon, UIImage(systemName: icon) != nil {
@@ -399,6 +424,9 @@ private struct SpaceButton: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            if let onShowAgents {
+                Button(Wording.showAgents(l), systemImage: "person.2", action: onShowAgents)
+            }
             if let onRestart {
                 Button(Wording.restart(l), systemImage: "arrow.clockwise", action: onRestart)
             }

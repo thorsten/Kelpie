@@ -173,7 +173,7 @@ Mac → iPad:
 {"type":"status","now":1795963500,"spaces":[{"space":"phpMyFAQ","state":"busy",
   "terminals":3,"since":1795962780,
   "agents":[{"address":"t1","agent":"claude-code","status":"working",
-             "msg":"Running the test suite","progress":40}]}]}
+             "msg":"Running the test suite","progress":40,"tab":1}]}]}
 {"type":"result","id":"<uuid>","ok":true,"message":"started 'sandbox run claude' in t9"}
 {"type":"result","id":"<uuid>","ok":false,
   "message":"no free shell tab in 'phpMyFAQ': every shell runs a program",
@@ -206,7 +206,9 @@ Rules:
   cannot go on without a person; this wins over `busy`).
 - An agent may carry `msg` (its own short text about what it is doing, cut to 200
   characters by the Mac), `kind` (why it is blocked: `permission`, `question` or `auth`)
-  and `progress` (0 to 100). All three are optional.
+  and `progress` (0 to 100). All three are optional. From 0.6.0 an agent also carries
+  `tab`, the number of its tab in the space as the Herdr app shows it; the agents come
+  in the order of their tabs.
 - A space may carry `since`: when it entered its `state` (see 5.7), in seconds since
   1970 by the Mac's clock. `status` then carries `now`, the Mac's clock at the moment of sending.
   The iPad shows `now - since` plus the time that passed on its side since the message
@@ -654,6 +656,15 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
   as after a toggle. The choice is there only when the Mac's `hello` said it can.
 - A space's `icon`, if it has one and this iPadOS knows the symbol, is drawn in the top
   right corner of its button.
+- A space with more than one agent shows their number in the top right corner of its
+  button, left of the symbol. A long press on such a button offers "Agents anzeigen"
+  ("Show agents"): a sheet with the space's name as its title lists every agent in the
+  order of its tab, each with a dot in the colour of its own state (by the rule of
+  section 4, applied to the one agent), the agent's name, "Tab <n>" if the Mac sent
+  `tab`, its state in a word with its `progress`, and its `msg` or, for a blocked one
+  without `msg`, what it waits for. The list follows every `status` while it is open,
+  says so when the Mac is not connected, and toggles nothing. "Fertig" closes it. A
+  space with one agent has no such entry, since its button says the same.
 - A long press on the button of a space that has an agent opens a menu with "Neu
   starten" ("Restart", see 5.3), with a confirmation on `busy` and `blocked` that sends
   `force:true`. Only when the Mac's `hello` said it can.
@@ -763,7 +774,7 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   `spaces.json` (defaults, overrides, `agent: none`, `hidden`, `icon`, `actions`, `pinned`, `order`, `shortcut`, missing file), ordering
   (by state, pinned first, own order),
   `actions` and `running` in `status` and the message `action`,
-  the changes worth a notification, the wording in both languages, the language in
+  the changes worth a notification, the wording in both languages, an agent's own state, words and tab, the language in
   `hello`, `can` in `hello` and the messages `interrupt`, `stop_idle` and `restart`, `since` and `now`, the wording of a time span, `problem` in a `result` and
   the words for every kind of problem in both languages.
 - `KelpieMacCoreTests`: the update check (reading the answer, drafts and pre-releases,
