@@ -27,6 +27,8 @@ struct DeckView: View {
     /// The hour at which that ends.
     @AppStorage("dimUntilHour") private var dimUntilHour = 7
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     /// The day (as a date's description) on which the expiry warning was closed; it
     /// comes back the next day.
     @AppStorage("profileWarningClosedOn") private var profileWarningClosedOn = ""
@@ -45,7 +47,17 @@ struct DeckView: View {
     @State private var showingAgents: String?
     private var l: Language { deck.language }
 
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 12)]
+    /// An iPhone held upright is too narrow for buttons side by side: one column there,
+    /// as many as fit everywhere else.
+    private var isSingleColumn: Bool {
+        horizontalSizeClass == .compact && verticalSizeClass == .regular
+    }
+
+    private var columns: [GridItem] {
+        isSingleColumn
+            ? [GridItem(.flexible(), spacing: 12)]
+            : [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 12)]
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,7 +67,10 @@ struct DeckView: View {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(deck.spaces) { space in
                         SpaceButton(
-                            space: space, l: l, isPending: deck.pending[space.space] != nil,
+                            space: space, l: l,
+                            // A button as wide as the screen needs less height for its text.
+                            minHeight: isSingleColumn ? 84 : 110,
+                            isPending: deck.pending[space.space] != nil,
                             isFlashing: flashButtons && deck.flashing[space.space] != nil,
                             // A time that nobody keeps up to date would only mislead.
                             secondsInState: { deck.isConnected ? deck.secondsInState(space, at: $0) : nil },
@@ -167,6 +182,11 @@ struct DeckView: View {
         return "Kelpie \(version)\(commit) · \(copyright)"
     }
 
+    /// "iPad" or "iPhone".
+    private var thisDevice: String {
+        Wording.device(UIDevice.current.userInterfaceIdiom == .phone ? DeckProtocol.devicePhone : DeckProtocol.devicePad)
+    }
+
     private func applyDimHours() {
         deck.dimHours = dimFromHour >= 0 ? QuietHours(from: dimFromHour * 60, until: dimUntilHour * 60) : nil
     }
@@ -264,8 +284,8 @@ struct DeckView: View {
         if let theirs = deck.mismatchedVersion {
             Notice(
                 text: l.pick(
-                    "Versionen passen nicht zusammen: Mac spricht Protokoll \(theirs), dieses iPad \(DeckProtocol.version). Es wird nichts geschaltet.",
-                    "Versions do not match: the Mac speaks protocol \(theirs), this iPad \(DeckProtocol.version). Nothing is toggled."
+                    "Versionen passen nicht zusammen: Mac spricht Protokoll \(theirs), dieses \(thisDevice) \(DeckProtocol.version). Es wird nichts geschaltet.",
+                    "Versions do not match: the Mac speaks protocol \(theirs), this \(thisDevice) \(DeckProtocol.version). Nothing is toggled."
                 ),
                 l: l, onDismiss: nil
             )
@@ -312,6 +332,7 @@ private struct Notice: View {
 private struct SpaceButton: View {
     let space: SpaceStatus
     let l: Language
+    let minHeight: CGFloat
     let isPending: Bool
     let isFlashing: Bool
     /// For how long the space has been in its state at the given moment, if known.
@@ -396,7 +417,7 @@ private struct SpaceButton: View {
                 }
             }
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
             .background(space.state.color)
             // How far the agent says it is, as a thin bar along the bottom edge.
             .overlay(alignment: .bottom) {

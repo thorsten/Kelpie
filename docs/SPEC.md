@@ -155,7 +155,7 @@ package that holds all logic:
 | `KelpieMacCore` | package target, macOS | `HcClient` and its implementations, `SpaceController`, hooks, `SpaceStore`, `DeckLink`, usbmux client |
 | `KelpiePadCore` | package target, both platforms | `DeckListener`, `DeckModel` |
 | `KelpieMac` | macOS app, macOS 14 or later | menu bar menu, settings, notifications |
-| `KelpiePad` | iPadOS app, iPadOS 17 or later | button grid |
+| `KelpiePad` | iPadOS and iOS app, version 17 or later | button grid |
 
 Everything without a user interface lives in the package, so `swift test` covers it and
 the integration test can connect both cores in one process. Swift 6 language mode with
@@ -196,7 +196,9 @@ The iPad answers the Mac's `hello` with its own; otherwise the Mac could not kno
 iPad's version. The Mac's `hello` may carry `"lang":"de"` or `"lang":"en"`, the language
 the iPad should show; the Mac sends `hello` again when the language is changed while
 connected. The field is optional and an unknown value is ignored, so it did not need a
-new protocol version.
+new protocol version. From 0.7.0 the device's `hello` may carry `"device":"pad"` or
+`"device":"phone"`; the Mac's menu then names the device ("iPhone verbunden"), and
+without the field, or with another value, it says iPad.
 
 Rules:
 
@@ -636,6 +638,14 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 - `DeckListener`: `NWListener` on port 27042, **loopback only**. Exactly one connection;
   a new one replaces the old one.
 - Button grid with `LazyVGrid`, adaptive, for iPad mini in portrait and landscape.
+- From 0.7.0 the same app runs on an iPhone on the cable (device families iPhone and
+  iPad; on the iPhone portrait and both landscapes). Held upright (compact width,
+  regular height) it shows one column of buttons as wide as the screen and 84 points
+  high at least instead of 110; in landscape it shows the adaptive grid. Everything
+  else is the same app: the menu, the long press, the sheet of agents, dimming, the
+  tone. The Mac still serves one device at a time: it tries the attached USB devices
+  in the order of their usbmux device ids and keeps the first that answers. An iPad
+  and an iPhone showing the board together is not supported.
   Colors: gray `off`, green `idle`, orange `busy`, red `blocked`. The state is shown as
   text as well, not only as color. Above the state, in small type and at most two lines,
   the agent's `msg`; for a blocked agent without `msg` a sentence derived from `kind`

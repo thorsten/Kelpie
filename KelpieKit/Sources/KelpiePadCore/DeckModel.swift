@@ -61,6 +61,8 @@ public final class DeckModel {
     public var idleNames: [String] { SpaceStatus.idleNames(in: spaces) }
 
     @ObservationIgnored private let deviceName: String
+    /// What this device is, for the Mac's menu: `DeckProtocol.devicePhone` or `devicePad`.
+    @ObservationIgnored private let deviceKind: String?
     @ObservationIgnored private let rememberLanguage: @MainActor (Language) -> Void
     @ObservationIgnored private let statusTimeout: Duration
     @ObservationIgnored private let toggleTimeout: Duration
@@ -95,6 +97,7 @@ public final class DeckModel {
 
     public init(
         deviceName: String,
+        deviceKind: String? = nil,
         statusTimeout: Duration = DeckProtocol.statusTimeout,
         toggleTimeout: Duration = DeckProtocol.toggleTimeout,
         restartTimeout: Duration = DeckProtocol.restartTimeout,
@@ -114,6 +117,7 @@ public final class DeckModel {
         self.rememberLanguage = rememberLanguage
         self.flashDuration = flashDuration
         self.deviceName = deviceName
+        self.deviceKind = deviceKind
         self.statusTimeout = statusTimeout
         self.toggleTimeout = toggleTimeout
         self.restartTimeout = restartTimeout
@@ -165,7 +169,7 @@ public final class DeckModel {
     private func handle(_ message: DeckMessage, connectionID id: Int) {
         guard id == connectionID else { return }
         switch message {
-        case let .hello(version, host, wanted, can):
+        case let .hello(version, host, wanted, can, _):
             macCanInterrupt = can.contains(DeckProtocol.canInterrupt)
             macCanStopIdle = can.contains(DeckProtocol.canStopIdle)
             macCanRestart = can.contains(DeckProtocol.canRestart)
@@ -175,7 +179,7 @@ public final class DeckModel {
             }
             macName = host
             mismatchedVersion = version == DeckProtocol.version ? nil : version
-            send(.hello(version: DeckProtocol.version, host: deviceName))
+            send(.hello(version: DeckProtocol.version, host: deviceName, device: deviceKind))
         case let .status(newSpaces, macNow):
             macClockAhead = macNow.map { TimeInterval($0) - wallClock().timeIntervalSince1970 }
             if hasStatusOnThisConnection {

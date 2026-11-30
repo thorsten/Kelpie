@@ -16,6 +16,9 @@ public final class DeckLink {
     }
 
     public private(set) var state: State = .stopped
+    /// What the connected device said it is (`DeckProtocol.devicePhone` or `devicePad`);
+    /// nil without a connection and from an app before 0.7.0.
+    public private(set) var peerDevice: String?
 
     public var isConnected: Bool {
         switch state {
@@ -89,8 +92,12 @@ public final class DeckLink {
     /// Runs one connection until it ends.
     private func serve(_ connection: any DeckConnection) async {
         state = .connected(peer: nil)
+        peerDevice = nil
         current = connection
-        defer { current = nil }
+        defer {
+            current = nil
+            peerDevice = nil
+        }
         // Every `status` carries the Mac's time, which the spaces' `since` refer to.
         let now = now
         let status: @Sendable ([SpaceStatus]) -> Data = { spaces in
@@ -133,7 +140,8 @@ public final class DeckLink {
 
     private func handle(_ message: DeckMessage, on connection: any DeckConnection) {
         switch message {
-        case let .hello(version, host, _, _):
+        case let .hello(version, host, _, _, device):
+            peerDevice = device
             state = version == DeckProtocol.version ? .connected(peer: host) : .versionMismatch(theirs: version)
         case let .toggle(id, space, force):
             answer(id, on: connection) { [store] in await store.toggle(space, force: force) }

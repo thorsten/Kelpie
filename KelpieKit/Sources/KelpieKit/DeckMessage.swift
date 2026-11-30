@@ -19,6 +19,9 @@ public enum DeckProtocol {
     public static let canRestart = "restart"
     /// How long a button waits for a restart, which is a stop, a wait and a start.
     public static let restartTimeout: Duration = .seconds(90)
+    /// What the device with the buttons may say it is, in `device` of its `hello`.
+    public static let devicePad = "pad"
+    public static let devicePhone = "phone"
     /// How long a button waits for its toggle to show an effect.
     public static let toggleTimeout: Duration = .seconds(30)
 }
@@ -194,7 +197,7 @@ public enum DeckMessage: Sendable, Equatable {
     // Mac → iPad
     /// `language` is set by the Mac only: the language the iPad should show.
     /// `can` too: what it understands beyond the plain protocol (see `DeckProtocol`).
-    case hello(version: Int, host: String, language: Language? = nil, can: [String] = [])
+    case hello(version: Int, host: String, language: Language? = nil, can: [String] = [], device: String? = nil)
     /// `now` is the Mac's clock when it sent the message, in seconds since 1970. The
     /// iPad measures every `since` against it, so its own clock does not matter.
     case status(spaces: [SpaceStatus], now: Int? = nil)
@@ -237,6 +240,8 @@ public enum DeckCodec {
         var lang: String?
         /// Optional: an older app sends none and ignores it.
         var can: [String]?
+        /// Optional, from the device with the buttons: `pad` or `phone`.
+        var device: String?
     }
 
     private struct Status: Codable {
@@ -293,9 +298,10 @@ public enum DeckCodec {
         let body: Data
         do {
             switch message {
-            case let .hello(version, host, language, can):
+            case let .hello(version, host, language, can, device):
                 body = try encoder.encode(Hello(
-                    v: version, host: host, lang: language?.rawValue, can: can.isEmpty ? nil : can
+                    v: version, host: host, lang: language?.rawValue, can: can.isEmpty ? nil : can,
+                    device: device
                 ))
             case let .status(spaces, now):
                 body = try encoder.encode(Status(spaces: spaces, now: now))
@@ -328,7 +334,8 @@ public enum DeckCodec {
                 let hello = try decoder.decode(Hello.self, from: line)
                 return .hello(
                     version: hello.v, host: hello.host,
-                    language: hello.lang.flatMap(Language.init(rawValue:)), can: hello.can ?? []
+                    language: hello.lang.flatMap(Language.init(rawValue:)), can: hello.can ?? [],
+                    device: hello.device
                 )
             case "status":
                 let status = try decoder.decode(Status.self, from: line)

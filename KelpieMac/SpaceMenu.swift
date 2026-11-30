@@ -45,16 +45,18 @@ struct SpaceMenu: View {
 
     var body: some View {
         let store = model.store
+        // "iPad" or "iPhone", as the device said itself.
+        let device = Wording.device(model.link.peerDevice)
         switch model.link.state {
         case let .connected(peer):
-            Text(l.pick("iPad verbunden", "iPad connected") + (peer.map { " (\($0))" } ?? ""))
+            Text(l.pick("\(device) verbunden", "\(device) connected") + (peer.map { " (\($0))" } ?? ""))
         case let .versionMismatch(theirs):
             Text(l.pick(
-                "iPad verbunden, aber Versionen passen nicht: Mac \(DeckProtocol.version), iPad \(theirs). Vom iPad wird nichts geschaltet.",
-                "iPad connected, but the versions do not match: Mac \(DeckProtocol.version), iPad \(theirs). Nothing is toggled from the iPad."
+                "\(device) verbunden, aber Versionen passen nicht: Mac \(DeckProtocol.version), \(device) \(theirs). Vom \(device) wird nichts geschaltet.",
+                "\(device) connected, but the versions do not match: Mac \(DeckProtocol.version), \(device) \(theirs). Nothing is toggled from the \(device)."
             ))
         case .searching, .stopped:
-            Text(l.pick("iPad nicht verbunden", "iPad not connected"))
+            Text(l.pick("Kein iPad oder iPhone verbunden", "No iPad or iPhone connected"))
         }
         Divider()
         if model.hcNotFound {

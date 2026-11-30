@@ -255,6 +255,29 @@ final class Deck {
         deck.listener.stop()
     }
 
+    @Test func theMacLearnsThatAnIPhoneIsOnTheCable() async throws {
+        let deck = try await Deck()
+        let phone = DeckModel(deviceName: "iPhone", deviceKind: DeckProtocol.devicePhone, language: .de)
+        let listener = try DeckListener(port: 0)
+        try await listener.start { connection in
+            Task { @MainActor in phone.accept(connection) }
+        }
+        let link = DeckLink(
+            store: deck.store, transport: TCPDeckTransport(port: try #require(listener.port)), hostName: "Mac mini",
+            retryInterval: .milliseconds(100), heartbeatInterval: .milliseconds(150)
+        )
+        #expect(link.peerDevice == nil)
+        link.start()
+        await eventually("connected") { phone.isConnected && link.state == .connected(peer: "iPhone") }
+        #expect(link.peerDevice == DeckProtocol.devicePhone)
+        // The same list as an iPad gets.
+        #expect(phone.spaces.map(\.space) == deck.store.spaces.map(\.space))
+        link.stop()
+        await eventually("forgotten") { link.peerDevice == nil }
+        listener.stop()
+        deck.listener.stop()
+    }
+
     @Test func theMacKeepsSearchingWhileNobodyListens() async throws {
         let deck = try await Deck()
         let port = try #require(deck.listener.port)

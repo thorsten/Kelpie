@@ -23,7 +23,6 @@ Nothing is open here: the list of all agents of a space shipped in 0.6.0.
 | Idea | What it gives you | Effort |
 |---|---|---|
 | Blocked spaces first and larger | When one space is red and nine are gray, the red one could take a double-width tile. | M |
-| iPhone layout | The same app on an iPhone on the cable: a single column instead of a grid. The core does not care about the device. | M |
 | Live Activity or lock screen widget | The count of spaces that need you and that work, visible with the iPad locked. Needs the app to keep its listener alive in the background, which iPadOS limits; to be checked before anything is built. | L |
 
 ## 3. More than one switch per space
@@ -94,4 +93,4 @@ commands per space that the iPad picks and the Mac runs. An order of one's own a
 pinning followed in 0.5.2, a shortcut per space in 0.5.3, dimming the iPad between two
 hours in 0.5.4. With that the small ones are done; what is left is of medium size or
 larger. The first of those followed in 0.6.0: the list of all agents of a space on the
-iPad.
+iPad. The iPhone layout followed in 0.7.0.

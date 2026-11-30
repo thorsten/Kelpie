@@ -9,6 +9,7 @@ final class PadApp {
     /// The language the Mac asked for last time; before the first connection the system's.
     let deck = DeckModel(
         deviceName: UIDevice.current.name,
+        deviceKind: UIDevice.current.userInterfaceIdiom == .phone ? DeckProtocol.devicePhone : DeckProtocol.devicePad,
         language: Language(setting: UserDefaults.standard.string(forKey: "language")),
         rememberLanguage: { UserDefaults.standard.set($0.rawValue, forKey: "language") },
         // One tone per status, also when several spaces start to need you at once.

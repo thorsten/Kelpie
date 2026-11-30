@@ -46,7 +46,8 @@ it yourself with your own Apple developer account; see [Build](#build).
 ## Requirements
 
 - macOS 14 or later with the Herdr app and its command line tool `hc`
-- iPadOS 17 or later
+- iPadOS 17 or later, or an iPhone with iOS 17 or later (one column of buttons when
+  held upright; one device on the cable at a time)
 - For building: Xcode with Swift 6, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate
   the project file (a build-time tool; the apps have no third-party dependencies)
 

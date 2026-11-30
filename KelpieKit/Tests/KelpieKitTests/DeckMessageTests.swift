@@ -27,6 +27,20 @@ import Testing
         #expect(try DeckCodec.decode(Data(toggle.utf8)) == .toggle(id: "x", space: "phpMyFAQ", force: false))
     }
 
+    @Test func theDeviceSaysWhetherItIsAPhone() throws {
+        let hello = DeckMessage.hello(version: 2, host: "iPhone", device: DeckProtocol.devicePhone)
+        let line = DeckCodec.encode(hello)
+        #expect(String(decoding: line, as: UTF8.self).contains(#""device":"phone""#))
+        #expect(try DeckCodec.decode(line.dropLast()) == hello)
+        // An app before 0.7.0 says nothing, and then it is an iPad.
+        let old = #"{"type":"hello","v":2,"host":"iPad mini"}"#
+        #expect(try DeckCodec.decode(Data(old.utf8)) == .hello(version: 2, host: "iPad mini"))
+        #expect(Wording.device(nil) == "iPad")
+        #expect(Wording.device(DeckProtocol.devicePad) == "iPad")
+        #expect(Wording.device(DeckProtocol.devicePhone) == "iPhone")
+        #expect(Wording.device("watch") == "iPad")
+    }
+
     @Test func carriesTheBlockedStateAndTheAgentsText() throws {
         let line = #"{"type":"status","spaces":[{"space":"A","state":"blocked","terminals":2,"agents":[{"address":"t1","agent":"claude-code","status":"working","msg":"Running tests","progress":40},{"address":"t2","agent":"claude-code","status":"blocked","msg":"May I run rm?","kind":"permission"}]}]}"#
         guard case let .status(spaces, _)? = try DeckCodec.decode(Data(line.utf8)) else {

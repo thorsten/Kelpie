@@ -114,6 +114,12 @@ public enum Wording {
         language.pick("\(active) von \(total) aktiv", "\(active) of \(total) active")
     }
 
+    /// The name of the kind of device with the buttons, from `device` in its `hello`.
+    /// Without one it is an iPad: older apps ran on nothing else.
+    public static func device(_ kind: String?) -> String {
+        kind == DeckProtocol.devicePhone ? "iPhone" : "iPad"
+    }
+
     /// What a blocked agent waits for, by its `kind`.
     public static func waiting(for kind: String?, _ language: Language) -> String {
         switch kind {
