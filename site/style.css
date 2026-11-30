@@ -128,10 +128,12 @@ code {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1.1rem;
+  gap: 0.6rem;
   font-size: 0.95rem;
 }
 
+/* The link to GitHub and the theme switch: two round buttons of one size. */
+.tools .icon,
 #theme-toggle {
   display: grid;
   place-items: center;
