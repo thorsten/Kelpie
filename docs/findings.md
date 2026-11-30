@@ -448,3 +448,13 @@ that stopping idle agents works. Until then it had run against the fakes only; t
 shortest limit in the settings is one hour. Which limit and space were used, whether
 the limit came from the settings or from `spaces.json`, and whether the note in the
 menu was looked at was not recorded.
+
+## Actions for the Shortcuts app (0.11.0) on the real Mac
+
+Observed by the agent on 2026-11-30: the built app carries the three actions, the
+entity, the enum and the three app shortcuts in `Metadata.appintents`, and the German
+names in `de.lproj`. No action was run by the agent.
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
+that the actions for the Shortcuts app work. Which of the three were run, in which
+states of a space, and in which system language was not recorded.
