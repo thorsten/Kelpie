@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.0 – 2026-11-30
+
+### Added
+
+- **Actions for the Shortcuts app.** The Mac app offers "Start Space", "Stop Space" and
+  "Find Spaces" to the Shortcuts app, and with that to automations and Spotlight.
+  "Start Space" never stops a space, and "Stop Space" only stops one that is ready: a
+  space that works or waits for you is refused, since nobody is there to confirm.
+  "Find Spaces" returns the spaces in a state, by default those that need you, and
+  changes nothing. The actions' names follow the system's language.
+
+Only the Mac app changed; the app for iPad and iPhone of 0.9.0 or 0.10.0 works with it
+unchanged.
+
 ## 0.10.0 – 2026-11-30
 
 ### Added
