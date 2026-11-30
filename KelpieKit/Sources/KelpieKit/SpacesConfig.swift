@@ -84,13 +84,17 @@ public struct SpacesConfig: Sendable, Equatable {
         public var shortcut: KeyShortcut?
         /// Further agent commands by name, to start the space with instead of `agent`.
         public var agents: [NamedAgent]?
+        /// After this many hours of being idle the space's agents are stopped. 0 means
+        /// never, also against `defaults`; unset means what `defaults` says.
+        public var stopIdleAfterHours: Int?
 
         public init(
             agent: String? = nil, up: String? = nil, down: String? = nil, hidden: Bool? = nil,
             notifyFinished: Bool? = nil, icon: String? = nil, actions: [SpaceAction]? = nil,
             pinned: Bool? = nil, order: Int? = nil, shortcut: KeyShortcut? = nil,
-            agents: [NamedAgent]? = nil
+            agents: [NamedAgent]? = nil, stopIdleAfterHours: Int? = nil
         ) {
+            self.stopIdleAfterHours = stopIdleAfterHours
             self.agents = agents
             self.shortcut = shortcut
             self.pinned = pinned
@@ -135,13 +139,15 @@ public struct SpacesConfig: Sendable, Equatable {
                 pinned: pinned == true ? true : nil, order: order,
                 // One without ⌃, ⌥ or ⌘ would take a key away from typing.
                 shortcut: shortcut?.isUsable == true ? shortcut : nil,
-                agents: keptAgents.isEmpty ? nil : keptAgents
+                agents: keptAgents.isEmpty ? nil : keptAgents,
+                stopIdleAfterHours: stopIdleAfterHours.map { max($0, 0) }
             )
         }
 
         public var isEmpty: Bool {
             agent == nil && up == nil && down == nil && hidden == nil && notifyFinished == nil
                 && icon == nil && actions == nil && pinned == nil && order == nil && shortcut == nil && agents == nil
+                && stopIdleAfterHours == nil
         }
     }
 
@@ -276,6 +282,15 @@ public struct SpacesConfig: Sendable, Equatable {
             }
         }
         return Array(result.prefix(SpaceAction.maxCount))
+    }
+
+    /// After how many hours of being idle a space's agents are stopped: the space's own
+    /// entry decides, then `defaults`. Nil for never, which is also what 0 says.
+    public func stopIdleAfterHours(for space: String) -> Int? {
+        let own = entries[space]?.stopIdleAfterHours
+        let general = space == Self.defaultsKey ? nil : entries[Self.defaultsKey]?.stopIdleAfterHours
+        guard let hours = own ?? general, hours > 0 else { return nil }
+        return hours
     }
 
     /// The named agents of a space: those of `defaults`, which every space has, then

@@ -143,6 +143,22 @@ struct SpaceMenu: View {
             }
         }
         if !store.hookFailures.isEmpty { Divider() }
+        ForEach(model.idleStopper.notes) { note in
+            Menu(l.pick(
+                "💤 \(note.space): nach \(note.hours) h ohne Arbeit beendet (\(Self.time(note.date)))",
+                "💤 \(note.space): stopped after \(note.hours) h without work (\(Self.time(note.date)))"
+            )) {
+                Text(l.pick(
+                    "Die Grenze steht in den Einstellungen unter „Spaces“.",
+                    "The limit is set in the settings under “Spaces”."
+                ))
+                Divider()
+                Button(l.pick("Hinweis entfernen", "Remove this note")) {
+                    model.idleStopper.dismiss(note.space)
+                }
+            }
+        }
+        if !model.idleStopper.notes.isEmpty { Divider() }
         if store.spaces.isEmpty {
             Text(store.hasLoaded
                 ? l.pick("Keine Spaces in hc ls", "No spaces in hc ls")

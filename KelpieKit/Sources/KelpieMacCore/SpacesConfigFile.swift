@@ -38,7 +38,7 @@ public final class SpacesConfigFile: @unchecked Sendable {
     }
 
     /// Writes one entry (a space, or `defaults`) into the file, for the settings window.
-    /// Only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon`, `actions`, `pinned`, `order`, `shortcut` and `agents` of that entry change: other entries and
+    /// Only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon`, `actions`, `pinned`, `order`, `shortcut`, `agents` and `stopIdleAfterHours` of that entry change: other entries and
     /// keys the app does not know stay as they are. An entry without values is removed.
     /// An invalid file is never overwritten; fix it by hand first.
     public func setEntry(_ entry: SpacesConfig.Entry, for name: String) throws {
@@ -68,6 +68,7 @@ public final class SpacesConfigFile: @unchecked Sendable {
             raw["shortcut"] = entry.shortcut.map { shortcut -> [String: Any] in
                 ["key": shortcut.key, "keyCode": shortcut.keyCode, "modifiers": shortcut.modifiers.rawValue]
             }
+            raw["stopIdleAfterHours"] = entry.stopIdleAfterHours
             raw["agents"] = entry.agents.map { agents in
                 agents.map { ["name": $0.name, "run": $0.run] }
             }

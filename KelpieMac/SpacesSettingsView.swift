@@ -149,6 +149,9 @@ private struct SpaceEntryEditor: View {
     @State private var order: String
     @State private var shortcut: KeyShortcut?
     @State private var agents: [AgentRow]
+    /// Hours of being idle after which the agents are stopped: -1 for what the default
+    /// says, 0 for never.
+    @State private var idleStop: Int
     @State private var problem: String?
 
     private let saved: SpacesConfig.Entry
@@ -184,6 +187,8 @@ private struct SpaceEntryEditor: View {
         _order = State(initialValue: entry.order.map(String.init) ?? "")
         _shortcut = State(initialValue: name == SpacesConfig.defaultsKey ? nil : entry.shortcut)
         _agents = State(initialValue: (entry.agents ?? []).map { AgentRow(name: $0.name, run: $0.run) })
+        // The defaults have nothing to inherit from: unset is never there.
+        _idleStop = State(initialValue: entry.stopIdleAfterHours ?? (name == SpacesConfig.defaultsKey ? 0 : -1))
         _actions = State(initialValue: (entry.actions ?? []).map { ActionRow(name: $0.name, run: $0.run, tab: $0.isTyped) })
     }
 
@@ -232,8 +237,25 @@ private struct SpaceEntryEditor: View {
             actions: actions.map { SpaceAction(name: $0.name, run: $0.run, tab: $0.tab ? true : nil) },
             pinned: isDefaults ? nil : pinned, order: isDefaults ? nil : Int(orderText),
             shortcut: isDefaults ? nil : shortcut,
-            agents: agents.map { NamedAgent(name: $0.name, run: $0.run) }
+            agents: agents.map { NamedAgent(name: $0.name, run: $0.run) },
+            stopIdleAfterHours: idleStop < 0 || (isDefaults && idleStop == 0) ? nil : idleStop
         ).normalized
+    }
+
+    /// The limits on offer, with the saved one if it was written by hand.
+    private var idleStopChoices: [Int] {
+        var hours = [1, 2, 4, 8, 12, 24]
+        if let own = saved.stopIdleAfterHours, own > 0, !hours.contains(own) { hours.append(own) }
+        return hours.sorted()
+    }
+
+    private func hoursLabel(_ hours: Int) -> String {
+        hours == 1 ? l.pick("nach 1 Stunde", "after 1 hour") : l.pick("nach \(hours) Stunden", "after \(hours) hours")
+    }
+
+    /// What the defaults say about stopping idle agents, in words.
+    private var inheritedIdleStop: String {
+        config.stopIdleAfterHours(for: SpacesConfig.defaultsKey).map(hoursLabel) ?? l.pick("nie", "never")
     }
 
     /// The command a space gets when it has none of its own.
@@ -395,6 +417,24 @@ private struct SpaceEntryEditor: View {
                     Text(l.pick("Ja", "Yes")).tag("yes")
                     Text(l.pick("Nein", "No")).tag("no")
                 }
+            }
+            Section {
+                Picker(l.pick("Agent beenden, wenn er nur bereit ist", "Stop the agent when it is only ready"), selection: $idleStop) {
+                    if !isDefaults {
+                        Text(l.pick("Vorgabe verwenden (zurzeit \(inheritedIdleStop))", "Use the default (currently \(inheritedIdleStop))")).tag(-1)
+                    }
+                    Text(l.pick("nie", "never")).tag(0)
+                    ForEach(idleStopChoices, id: \.self) { hours in
+                        Text(hoursLabel(hours)).tag(hours)
+                    }
+                }
+            } footer: {
+                Text(l.pick(
+                    "Ist der Space so lange bereit, ohne zu arbeiten, beendet Kelpie seine Agents wie nach einem Klick, samt dem Befehl „Nach dem Beenden“. Ein Agent, der arbeitet oder auf dich wartet, wird nie beendet. Kelpie prüft einmal pro Minute, solange die App läuft, und vermerkt das Beenden im Menü. Ausgeblendete Spaces bleiben unberührt.",
+                    "When the space has been ready for that long without working, Kelpie stops its agents as after a click, including the command “After stopping”. An agent that works or waits for you is never stopped. Kelpie checks once a minute while the app runs, and notes the stop in the menu. Hidden spaces are left alone."
+                ))
+                    .font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !isDefaults {
                 Section {

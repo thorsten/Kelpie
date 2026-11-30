@@ -43,7 +43,6 @@ Nothing is open here: actions shipped in 0.5.0, several agent commands per space
 
 | Idea | What it gives you | Effort |
 |---|---|---|
-| Stop agents that have been idle for long | "Shut down an agent that has been ready for more than n hours", per space or as a default. Frees the Box. Off by default, and never applied to a working or blocked agent. | M |
 | Start at a time | "Start these spaces on weekdays at 8:00." A small schedule in `spaces.json`. | M |
 | Conditions for hooks | Run the `down` hook only when no other space of the same group still runs, for projects that share containers. | M |
 
@@ -90,4 +89,5 @@ pinning followed in 0.5.2, a shortcut per space in 0.5.3, dimming the iPad betwe
 hours in 0.5.4. With that the small ones are done; what is left is of medium size or
 larger. The first of those followed in 0.6.0: the list of all agents of a space on the
 iPad. The iPhone layout followed in 0.7.0, an iPad and an iPhone at the same time in
-0.8.0.
+0.8.0, several agent commands per space in 0.9.0, and stopping agents that are only
+ready for long in 0.10.0.

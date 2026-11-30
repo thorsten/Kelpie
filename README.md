@@ -159,6 +159,9 @@ Per space you can set the agent command and two hooks. The easiest way is the ta
 - `shortcut`: a key press that toggles the space from any app on the Mac, like a click
   on it in the menu. Record it in the settings under "Spaces"; the file then holds
   something like `"shortcut": {"key": "K", "keyCode": 40, "modifiers": 3}`.
+- `stopIdleAfterHours`: after this many hours of being only ready, a space's agents
+  are stopped, for example `"stopIdleAfterHours": 4` in `defaults`. An agent that works
+  or waits for you is never stopped; `0` in a space's entry exempts it. Off unless set.
 - `agents`: further agent commands with a name, for example
   `"agents": [ { "name": "Codex", "run": "sandbox run codex" } ]`. A tap still starts
   `agent`; a space that is off can be started with one of these instead, from the Mac

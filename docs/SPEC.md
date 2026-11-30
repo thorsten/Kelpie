@@ -412,6 +412,20 @@ takes a few seconds: Kelpie reports that the command was typed, not how it ends,
 no output of it and sets no time limit. A command that keeps running occupies that
 shell; while every shell of a space is occupied, its agent cannot be started.
 
+**Stopping spaces that are only idle (from 0.10.0).** With `stopIdleAfterHours` (see
+5.4) the Mac stops a space by itself once it has been `idle` for that many hours: the
+same stop as a click on an idle space, `/exit` to every agent and then the `down`
+hook. Off unless configured. Once a minute, while the app runs, it looks at the shown
+spaces (hidden ones are left alone) and stops those whose state is `idle` and whose
+`since` (see 5.7) is at least the limit ago; a space without `since` counts from the
+first time this check saw it idle. It never interrupts: the stop is the one that
+refuses a space that works or waits for someone, so an agent that starts to work in
+the moment of the stop stays. A space that is being toggled or runs an action is
+passed over. A stop that failed is not tried again for the same idle time; a failing
+`down` hook leaves its note as always. The Mac was asleep or the app not running: the
+check catches up when it runs again. Each stop leaves a note in the menu (see 5.6)
+until the space runs again or the note is removed; no notification is posted.
+
 ### 5.4 Configuration
 
 File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
@@ -455,6 +469,10 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   for ⌥, 4 for ⇧ and 8 for ⌘, and `key` what the settings show for the key. A shortcut
   without ⌃, ⌥ or ⌘ is ignored, and so is `shortcut` in `defaults`. It is meant to be
   recorded in the settings; an entry of another shape makes the file invalid.
+- `"stopIdleAfterHours"` is a whole number of hours after which a space that is only
+  idle is stopped (see 5.3). A space's own entry wins over `defaults`; `0` in a space's
+  entry means never, also against `defaults`; without either nothing is stopped. A
+  negative number counts as 0, anything but a whole number makes the file invalid.
 - `"agents"` is a list of further agent commands, each with `name` and `run`, in the
   order to show them (see 5.2): `"agents": [{"name": "Codex", "run": "sandbox run
   codex"}]`. A space has those of `defaults` and then its own; an own one replaces the
@@ -477,7 +495,7 @@ File `~/.config/kelpie/spaces.json`, optional. Without it, every space uses
   each line cut to 200 characters) and shows them in its menu (see 5.6).
 - The file is read again whenever it changed on disk.
 - The file is the only place the configuration lives; the settings window writes to it.
-  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon`, `actions`, `pinned`, `order`, `shortcut` and `agents` of the one entry being
+  A save changes only the keys `agent`, `up`, `down`, `hidden`, `notifyFinished`, `icon`, `actions`, `pinned`, `order`, `shortcut`, `agents` and `stopIdleAfterHours` of the one entry being
   edited: other entries and keys the app does not know are kept, an entry without values
   is removed. The file is rewritten with sorted keys, so hand-made formatting is lost.
   The app never overwrites a file it cannot read.
@@ -552,6 +570,9 @@ settings; from 0.8.0 it is then served next to the devices on the cable.
   the hook's command and the lines it printed last, cut to 100 characters, with "Ausgabe
   kopieren" for the uncut text and "Hinweis entfernen". One note per space; it goes when
   the space is toggled with success, and it is not kept across a restart of the app.
+  A space stopped for being idle too long (see 5.3) leaves the note "💤 <space>: nach
+  <n> h ohne Arbeit beendet (<time>)" with "Hinweis entfernen"; it goes when the space
+  runs again, and it is not kept across a restart of the app.
   A failed action leaves the same kind of note, "⚠️ <space>: „<name>“ fehlgeschlagen
   (<time>)", one per action; it goes when that action runs with success. An action
   started from the menu that fails is also reported in an alert.
@@ -625,7 +646,8 @@ settings; from 0.8.0 it is then served next to the devices on the cable.
   alle" (the entry `defaults`), every space of the current `hc ls`, and under "Nicht
   aktiv" the entries whose space is not in `hc ls` right now. Per entry: the agent
   (use the default, own command, or no agent), the `up` hook, the `down` hook, whether
-  to notify when the agent finishes (default, yes, no), its actions (name, command and
+  to notify when the agent finishes (default, yes, no), after how many hours of being
+  only ready it is stopped (default, never, 1 to 24 hours), its named agents, its actions (name, command and
   "im Tab" per line), and for a space its symbol
   (with a preview, and a hint when this Mac knows no symbol of that name), "Vorn
   anpinnen" with the field "Platz" for its `order`, "Schalten mit" for its shortcut, and the switch
@@ -832,7 +854,9 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   the changes worth a notification, the wording in both languages, an agent's own state, words and tab, the language in
   `hello`, `can` in `hello` and the messages `interrupt`, `stop_idle` and `restart`, `since` and `now`, the wording of a time span, `problem` in a `result` and
   the words for every kind of problem in both languages.
-- `KelpieMacCoreTests`: the update check (reading the answer, drafts and pre-releases,
+- `KelpieMacCoreTests`: stopping idle spaces (the limit from the space and from
+  `defaults`, only at the limit, never a working or blocked space, not twice for the
+  same idle time, counting from the first look without a time), the update check (reading the answer, drafts and pre-releases,
   comparing versions, once a day, the release page's address), the quiet hours (within a day, over midnight, equal ends, time
   zone), the space logic against `FakeHcClient` (`up` picks the lowest
   free shell at its prompt and sends exactly the agent command; `down` on `idle` sends

@@ -46,6 +46,8 @@ final class AppModel {
     let store: SpaceStore
     let link: DeckLink
     let notifier = Notifier()
+    /// Stops spaces that have been idle for longer than spaces.json allows.
+    let idleStopper: IdleStopper
     let configFile = SpacesConfigFile()
     /// True while `hc` has not been found; the menu says so.
     private(set) var hcNotFound = false
@@ -289,6 +291,10 @@ final class AppModel {
                 )
             }
         )
+        // An unreadable spaces.json stops nothing.
+        idleStopper = IdleStopper(store: store, hours: { space in
+            isDemo ? nil : (try? configFile.current())?.stopIdleAfterHours(for: space)
+        })
         link = DeckLink(
             store: store, transport: transport,
             hostName: Host.current().localizedName ?? "Mac",
@@ -348,6 +354,7 @@ final class AppModel {
         watchHcVersion()
         watchUpdates()
         watchSpaceShortcuts()
+        idleStopper.start()
         store.start()
         link.start()
         #if DEBUG
