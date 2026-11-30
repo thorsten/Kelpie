@@ -57,7 +57,8 @@ final class BoardUITests: XCTestCase {
         app.launch()
         mac = try await FakeMac(port: port, language: language, spaces: spaces)
         await mac.start()
-        try require(button("billing").waitForExistence(timeout: 10), "the board did not appear")
+        // Generous: the first launch in a fresh simulator takes its time.
+        try require(button("billing").waitForExistence(timeout: 30), "the board did not appear")
     }
 
     private func require(_ condition: Bool, _ what: String) throws {

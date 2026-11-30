@@ -41,7 +41,8 @@ With `--env KELPIE_DEMO_HOOK=1` as well, the menu shows the note of a failed hoo
 with `--env KELPIE_DEMO_UPDATE=9.0.0` the note that a newer Kelpie was released.
 When Kelpie has been checked against a new `hc`, add the version to `HcVersion.tested`.
 
-GitHub Actions runs the same on every push to `main` and on pull requests
+GitHub Actions runs the same on every push to `main` and on pull requests, the UI tests
+in a second job
 (`.github/workflows/ci.yml`, runner image `xcode-27`). It builds without signing and
 publishes nothing; releases of the Mac app are made locally with
 `Scripts/release-mac.sh`.

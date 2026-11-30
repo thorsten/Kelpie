@@ -34,7 +34,7 @@ actor FakeMac {
         self.spaces = spaces
         let transport = TCPDeckTransport(port: port)
         var found: (any DeckConnection)?
-        for _ in 0..<100 {
+        for _ in 0..<300 {
             if let connection = try? await transport.connect() {
                 found = connection
                 break

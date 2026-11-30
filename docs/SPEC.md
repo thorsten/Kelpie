@@ -923,7 +923,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   unterbrechen", a refusal shown in the user's language, the long press with the other
   agents and the actions (`start` and `action` by name, the note of a finished action),
   the list of agents with tab, state and text, and the notice when the Mac is gone.
-  They are not part of `swift test` and not run by CI. The Mac app's menu and settings
+  They are not part of `swift test`; CI runs them in a job of its own, in whatever
+  iPhone simulator its image has. The Mac app's menu and settings
   have no such tests, on purpose: XCUITest on the Mac needs Automation Mode, takes over
   the pointer while it runs and quits a running Kelpie with the same bundle id.
 
