@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.4 – 2026-11-30
+
+### Added
+
+- **Dim the iPad between two hours.** The "…" menu on the iPad has "Always dim from"
+  with an hour and "… until" with another, for example 22:00 until 7:00. In that time
+  the screen stays dimmed every day, whatever the spaces do; a touch wakes it, and it
+  dims again a minute after the last touch. This works next to "Dim when nothing
+  happens" of 0.4.10, which a change of state still wakes outside these hours.
+
+Only the iPad app changed. The Mac app of 0.5.3 is the same apart from its version.
+
 ## 0.5.3 – 2026-11-30
 
 ### Added
