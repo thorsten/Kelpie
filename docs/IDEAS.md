@@ -49,7 +49,7 @@ Nothing is open here. A log of the day, its export and numbers per day were drop
 | Idea | What it gives you | Effort |
 |---|---|---|
 | Compatibility across protocol versions | Today a version mismatch stops everything. The Mac could speak the older version to an iPad that was not updated yet, which matters because the iPad app has to be rebuilt and reinstalled by hand. | M |
-| Release of the iPad app through TestFlight | No more expiring development profile and no build per device. Needs App Review for external testers, and an answer to what a reviewer sees without a Mac on the cable (the demo mode could serve). | L |
+| Release of the iPad app through TestFlight | No more expiring development profile and no build per device. Needs App Review for external testers, and an answer to what a reviewer sees without a Mac on the cable (the demo mode could serve). **On hold** (2026-11-30): for one user a TestFlight build, which expires after 90 days, is worse than the development profile; it only pays off once other people want the app. | L |
 
 ## 8. Ideas that would move a line
 
