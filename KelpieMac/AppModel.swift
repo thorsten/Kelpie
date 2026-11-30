@@ -43,6 +43,10 @@ enum AppLanguage {
 @MainActor
 @Observable
 final class AppModel {
+    /// The one model of the app: the menu's, and the one the Shortcuts actions use
+    /// when the system starts the app for them.
+    static let shared = AppModel()
+
     let store: SpaceStore
     let link: DeckLink
     let notifier = Notifier()
@@ -491,6 +495,13 @@ final class AppModel {
                 alert.runModal()
             }
         }
+    }
+
+    /// The shown spaces for a Shortcuts action, read anew: the app may just have been
+    /// started for it, or the list may be a few seconds old.
+    func spacesForIntents() async -> [SpaceStatus] {
+        await store.refresh()
+        return store.spaces
     }
 
     /// "Start with" in the menu: starts a space that is off with a named agent.

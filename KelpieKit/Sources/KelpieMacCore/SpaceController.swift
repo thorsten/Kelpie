@@ -342,6 +342,21 @@ public actor SpaceController {
         }
     }
 
+    /// Starts the space's usual agent and never stops one: a space where an agent runs
+    /// is left as it is and counts as done. For an automation that says "start" and
+    /// may run in any state. Never throws.
+    public func start(space name: String) async -> ToggleOutcome {
+        guard inProgress.insert(name).inserted else {
+            return ToggleOutcome(failure: SpaceError.inProgress(name))
+        }
+        defer { inProgress.remove(name) }
+        do {
+            return ToggleOutcome(ok: true, message: try await up(try await space(named: name)))
+        } catch {
+            return ToggleOutcome(failure: error)
+        }
+    }
+
     public func up(space name: String) async throws -> String {
         try await up(try await space(named: name))
     }

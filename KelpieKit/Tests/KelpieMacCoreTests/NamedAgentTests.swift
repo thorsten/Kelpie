@@ -89,6 +89,42 @@ import Testing
         #expect(await rig.hc.actions.isEmpty)
     }
 
+    @Test func startAndStopForAnAutomationNeverDoTheOpposite() async throws {
+        let rig = try Rig()
+        let store = SpaceStore(
+            controller: rig.controller,
+            arrange: { SpaceStatus.arranged($0, hidden: { $0 == "www.phpmyfaq.de" }, activeFirst: false) }
+        )
+        await store.refresh()
+        // phpMyFAQ has an idle agent: "start" leaves it, and sends nothing.
+        let already = await store.start("phpMyFAQ")
+        #expect(already.ok)
+        #expect(await rig.hc.actions.isEmpty)
+        // Voltopia is off: "stop" leaves it, "start" starts the usual agent.
+        #expect(await store.stopIfIdle("Voltopia").ok)
+        #expect(await rig.hc.actions.isEmpty)
+        #expect(await store.start("Voltopia").ok)
+        #expect(await rig.hc.actions == [.send("t9", "sandbox run claude")])
+        #expect(store.spaces.first { $0.space == "Voltopia" }?.state != .off)
+
+        // A space that works is not stopped without someone to confirm.
+        await rig.hc.setStatus("working", of: "t1")
+        await store.refresh()
+        let busy = await store.stopIfIdle("phpMyFAQ")
+        #expect(busy.ok == false)
+        #expect(busy.problem?.code == SpaceProblem.Code.busy.rawValue)
+        await rig.hc.setStatus("idle", of: "t1")
+        await store.refresh()
+        #expect(await store.stopIfIdle("phpMyFAQ").ok)
+        #expect(await rig.hc.actions.last == .send("t1", "/exit"))
+
+        // Hidden and unknown spaces are not touched.
+        let count = await rig.hc.actions.count
+        #expect(await store.start("www.phpmyfaq.de").problem?.code == SpaceProblem.Code.unknownSpace.rawValue)
+        #expect(await store.stopIfIdle("Nowhere").problem?.code == SpaceProblem.Code.unknownSpace.rawValue)
+        #expect(await rig.hc.actions.count == count)
+    }
+
     @Test func theStoreListsTheNamesAndStartsOnlyWhatItLists() async throws {
         let rig = try Rig(config: Self.config)
         let config = Self.config

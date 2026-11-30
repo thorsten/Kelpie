@@ -65,7 +65,10 @@ Pages (`.github/workflows/pages.yml`).
   which drives the app in a simulator and needs XCTest for that. There a step that must
   not fail throws; `continueAfterFailure = false` deadlocks an async test.
 - User-visible text exists in German and English, side by side at the place of use:
-  `language.pick("Deutsch", "English")`. Never add a text in one language only. Words
+  `language.pick("Deutsch", "English")`. Never add a text in one language only.
+  The one exception to "at the place of use" are the names of the Shortcuts actions
+  (`KelpieMac/SpaceIntents.swift`): the system reads them at build time, so their
+  German lives in `KelpieMac/de.lproj/`, with the English text as the key. Words
   shared by both apps live in `KelpieKit` (`SpaceWording.swift`). Code, comments,
   messages on the wire and documentation are English.
 - Personal signing values go in `Config/Local.xcconfig`, which stays out of git.

@@ -201,6 +201,30 @@ public final class SpaceStore {
         return result
     }
 
+    /// Starts a shown space with its usual agent and never stops one (see
+    /// `SpaceController.start`). For the Shortcuts app.
+    public func start(_ space: String) async -> ToggleOutcome {
+        guard spaces.contains(where: { $0.space == space }) else {
+            return ToggleOutcome(failure: SpaceError.unknownSpace(space))
+        }
+        toggling.insert(space)
+        let outcome = await controller.start(space: space)
+        toggling.remove(space)
+        noteHook(of: outcome, for: space)
+        await refresh()
+        return outcome
+    }
+
+    /// Stops a shown space that is idle and never starts one; a space that works or
+    /// waits for someone is refused, since nobody is there to confirm. For the
+    /// Shortcuts app.
+    public func stopIfIdle(_ space: String) async -> ToggleOutcome {
+        guard spaces.contains(where: { $0.space == space }) else {
+            return ToggleOutcome(failure: SpaceError.unknownSpace(space))
+        }
+        return await stop(space, interrupting: [])
+    }
+
     /// Starts a space that is shown with one of the agents it lists (see
     /// `SpaceController.start`).
     public func start(_ space: String, with agent: String) async -> ToggleOutcome {

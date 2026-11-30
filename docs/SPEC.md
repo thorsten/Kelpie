@@ -696,6 +696,31 @@ Instead:
 Before the list is shown or sent, hidden spaces are removed and, with "Aktive Spaces
 zuerst anzeigen", the rest is grouped by state (see section 6).
 
+### 5.8 Actions for the Shortcuts app
+
+From 0.11.0 the Mac app offers three actions (App Intents) to the Shortcuts app, and
+with that to automations, Focus filters' shortcuts and Spotlight. The system starts
+the app for them when it does not run. All three act on the spaces Kelpie shows; a
+hidden space and one that is not in `hc ls` are unknown to them.
+
+- "Space starten" ("Start Space"), with a space: starts the space's usual agent like a
+  click on a space that is off, `up` hook included. A space where an agent runs is left
+  as it is and the action succeeds; it never stops anything.
+- "Space stoppen" ("Stop Space"), with a space: stops a space that is `idle`, `down`
+  hook included. A space that is off is left as it is and the action succeeds. A space
+  that is `busy` or `blocked` is refused with the same reason a tap without
+  confirmation gets: nobody is there to confirm, and the action has no way to force it.
+- "Spaces suchen" ("Find Spaces"), with a state ("mich brauchen", "arbeiten", "bereit
+  sind", "aus sind", "es gibt"; the first is the default): returns the matching spaces,
+  each with its name and its state as a word. It changes nothing.
+
+A failure ends the shortcut with the reason in the app's language (section 4's
+problems). The list of spaces is read anew for every action. The three are also
+registered as app shortcuts, with one spoken phrase each. The names and descriptions
+of the actions are read by the system at build time and follow the system's language,
+not the app's setting; they live in `KelpieMac/<language>.lproj/Localizable.strings`
+and `AppShortcuts.strings`.
+
 ## 6. iPad app
 
 - `DeckListener`: `NWListener` on port 27042, **loopback only**. Exactly one connection;

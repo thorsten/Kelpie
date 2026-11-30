@@ -5,7 +5,7 @@ import SwiftUI
 
 @main
 struct KelpieMacApp: App {
-    @State private var model = AppModel()
+    @State private var model = AppModel.shared
 
     var body: some Scene {
         MenuBarExtra {

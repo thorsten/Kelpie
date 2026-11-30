@@ -176,6 +176,10 @@ Per space you can set the agent command and two hooks. The easiest way is the ta
   for every space. With `"tab": true` the command is typed into a free shell tab of the
   space instead, where you see it run; Kelpie then does not learn how it ends.
 
+The Mac app offers three actions to the Shortcuts app: "Start Space", "Stop Space" and
+"Find Spaces" (for example those that need you). "Stop Space" only stops a space that is
+ready, never one that works or waits for you.
+
 The Mac's notifications can be silenced between two times of the day ("Quiet hours" in
 the settings); the menu bar icon and the iPad keep showing the state.
 

@@ -1,0 +1,18 @@
+/* Names and descriptions of the actions for the Shortcuts app (SpaceIntents.swift). */
+"Space" = "Space";
+"State" = "State";
+"Start Space" = "Start Space";
+"Stop Space" = "Stop Space";
+"Find Spaces" = "Find Spaces";
+"Start ${space}" = "Start ${space}";
+"Stop ${space}" = "Stop ${space}";
+"Spaces that ${state}" = "Spaces that ${state}";
+"need me" = "need me";
+"are working" = "are working";
+"are ready" = "are ready";
+"are off" = "are off";
+"exist" = "exist";
+"Spaces that need me" = "Spaces that need me";
+"Starts the agent of a space that is off. A space where an agent already runs is left as it is." = "Starts the agent of a space that is off. A space where an agent already runs is left as it is.";
+"Stops the agents of a space that is ready. A space that works or waits for you is not stopped; a space that is off is left as it is." = "Stops the agents of a space that is ready. A space that works or waits for you is not stopped; a space that is off is left as it is.";
+"Returns the spaces in a state, for example those that need you. Changes nothing." = "Returns the spaces in a state, for example those that need you. Changes nothing.";
