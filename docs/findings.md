@@ -392,8 +392,9 @@ that the shortcut per space works. With that, several hot keys registered throug
 Carbon's `RegisterEventHotKey` at once, told apart by their id, work on the real Mac.
 Which spaces, keys and states were tried was not recorded.
 
-Not part of this: the shortcut that opens the menu, whose line in the settings was
-rebuilt in 0.5.3 to share the recorder. The user did not say whether it was tried again.
+The shortcut that opens the menu, whose line in the settings was rebuilt in 0.5.3 to
+share the recorder, was confirmed by the user separately on 2026-11-30 ("works"), again
+not observed by the agent. Whether it was recorded anew or only pressed was not said.
 
 ## The list of a space's agents (0.6.0) on the real devices
 
