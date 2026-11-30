@@ -394,3 +394,11 @@ Which spaces, keys and states were tried was not recorded.
 
 Not part of this: the shortcut that opens the menu, whose line in the settings was
 rebuilt in 0.5.3 to share the recorder. The user did not say whether it was tried again.
+
+## The list of a space's agents (0.6.0) on the real devices
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
+that the list of agents works. When the agent looked shortly before, no space on the
+Mac had more than one agent, so the user must have started a second one for the test.
+How many agents, in which states and whether the tab numbers were looked at was not
+recorded.
