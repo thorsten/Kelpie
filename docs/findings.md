@@ -344,9 +344,10 @@ recorded.
 - The global shortcut: recording it in the settings and opening the menu with it (0.4.9).
 - Dimming the iPad's screen and getting the brightness back (0.4.10).
 
-Not part of this: the symbol per space (0.4.11), the note for an unchecked `hc` version
-with a real other version (0.4.7), and the submenu with a real failed hook's output
-(0.4.4). Those were seen in the demo mode or covered by tests only.
+Not part of this: the note for an unchecked `hc` version with a real other version
+(0.4.7), and the submenu with a real failed hook's output (0.4.4). Those were seen in
+the demo mode or covered by tests only. The symbol per space (0.4.11) was not part of
+it either; the user confirmed it on 2026-11-30 (see below).
 
 ## Features of 0.4.12 to 0.4.14 on the real devices
 
@@ -370,3 +371,8 @@ actions on the Mac and the iPad mini, the user reported that they work, and on a
 that this includes an action with `"tab": true`, which is typed into a shell tab with
 the real `hc send`. Until then both kinds had run against the fakes only. Which
 commands and spaces were used was not recorded.
+
+## The symbol per space (0.4.11) on the real devices
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
+that the symbol per space works. Which symbols and spaces were tried was not recorded.
