@@ -466,3 +466,23 @@ that dimming works. The agent had asked about the dimming between two hours of 0
 which was the last feature without a check on a device. Which hours were set, on the
 iPad or the iPhone, and whether the wake by a touch and the dimming again after a
 minute were tried was not recorded.
+
+## The desktop widget (0.12.0) on the real Mac
+
+Observed by the agent on 2026-11-30:
+
+- The notarized app with the widget extension starts, although it now carries the
+  entitlement `com.apple.security.application-groups` with the group
+  `<team id>.<bundle prefix>.kelpie`, signed with a Developer ID and without a
+  provisioning profile. `pluginkit -m -p com.apple.widgetkit-extension` lists the
+  widget.
+- The group container exists under `~/Library/Group Containers/`, but a shell that
+  does not belong to the group may not read it ("Operation not permitted"). So the
+  agent could not look at `board.json`.
+- The widget's views were only seen as images drawn outside of WidgetKit, in all three
+  sizes, light and dark, with invented spaces.
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
+that the widget works. With that the app does write into the shared container and the
+sandboxed widget reads it. Which sizes were placed, and how quickly the widget followed
+a change, was not recorded.
