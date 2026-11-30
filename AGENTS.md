@@ -27,6 +27,8 @@ swift test --package-path KelpieKit    # fast, covers all logic
 xcodebuild -scheme KelpieMac -destination 'platform=macOS' -derivedDataPath .build/DerivedData build test
 xcodebuild -scheme KelpiePad -destination 'generic/platform=iOS' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
 python3 Scripts/check-site.py site     # after changing site/
+# The iPad and iPhone app's user interface, in a simulator; after changing KelpiePad/ (about 2 minutes):
+xcodebuild -scheme KelpiePad -destination 'platform=iOS Simulator,name=<an iPhone or iPad>' -derivedDataPath .build/DerivedData test
 ```
 
 Run them after every step. `Kelpie.xcodeproj` is generated and not checked in.
@@ -59,7 +61,9 @@ Pages (`.github/workflows/pages.yml`).
 - External programs are started with `Process` and an argument array, never a shell
   line. The only exception is the hooks from `spaces.json`, which are shell commands by
   definition.
-- Tests use Swift Testing (`import Testing`).
+- Tests use Swift Testing (`import Testing`). The one exception is `KelpiePadUITests`,
+  which drives the app in a simulator and needs XCTest for that. There a step that must
+  not fail throws; `continueAfterFailure = false` deadlocks an async test.
 - User-visible text exists in German and English, side by side at the place of use:
   `language.pick("Deutsch", "English")`. Never add a text in one language only. Words
   shared by both apps live in `KelpieKit` (`SpaceWording.swift`). Code, comments,

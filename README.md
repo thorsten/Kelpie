@@ -123,6 +123,7 @@ switch on "Auch den Simulator verbinden" in the Mac app's settings.
 | `KelpieKit/Sources/KelpiePadCore` | iPad: loopback listener, `DeckModel` |
 | `KelpieMac/` | menu bar app (user interface only) |
 | `KelpiePad/` | the app for iPad and iPhone (user interface only) |
+| `KelpiePadUITests/` | UI tests of that app, run in a simulator |
 | `Scripts/make-icons.swift` | draws the app icons |
 | `Scripts/stamp-commit.sh` | build phase: writes the git commit into each app |
 | `Scripts/release-mac.sh` | builds, signs and notarizes the Mac app for another Mac |

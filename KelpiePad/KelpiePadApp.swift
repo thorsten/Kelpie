@@ -29,9 +29,20 @@ final class PadApp {
         Task { await self.listen() }
     }
 
+    /// The port to listen on. A Debug build takes another one from `KELPIE_PORT`, so the
+    /// UI tests can play the Mac without meeting a real one on the usual port.
+    private static var port: UInt16 {
+        #if DEBUG
+        if let text = ProcessInfo.processInfo.environment["KELPIE_PORT"], let port = UInt16(text) {
+            return port
+        }
+        #endif
+        return DeckProtocol.port
+    }
+
     private func listen() async {
         do {
-            let listener = try DeckListener()
+            let listener = try DeckListener(port: Self.port)
             let deck = deck
             try await listener.start { connection in
                 Task { @MainActor in deck.accept(connection) }

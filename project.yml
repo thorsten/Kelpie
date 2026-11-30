@@ -79,6 +79,22 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UIRequiresFullScreen: YES
+  # Drives the app in a simulator and plays the Mac to it over loopback.
+  KelpiePadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - KelpiePadUITests
+    dependencies:
+      - target: KelpiePad
+      - package: KelpieKit
+        product: KelpieKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).KelpiePadUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        TEST_TARGET_NAME: KelpiePad
 schemes:
   KelpiePad:
     build:
@@ -86,6 +102,10 @@ schemes:
         KelpiePad: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - KelpiePadUITests
   KelpieMac:
     build:
       targets:

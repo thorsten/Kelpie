@@ -48,7 +48,25 @@ final class AppModel {
     let notifier = Notifier()
     /// Stops spaces that have been idle for longer than spaces.json allows.
     let idleStopper: IdleStopper
-    let configFile = SpacesConfigFile()
+    let configFile = AppModel.makeConfigFile()
+
+    /// The user's spaces.json; in the demo a file of its own with the demo's entries,
+    /// so the demo neither shows nor changes what the user configured.
+    private nonisolated static func makeConfigFile() -> SpacesConfigFile {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["KELPIE_DEMO"] == "1" {
+            let url = FileManager.default.temporaryDirectory.appending(
+                path: "kelpie-demo-\(ProcessInfo.processInfo.processIdentifier)/spaces.json", directoryHint: .notDirectory
+            )
+            let file = SpacesConfigFile(url: url)
+            for (name, entry) in Demo.config.entries {
+                try? file.setEntry(entry, for: name)
+            }
+            return file
+        }
+        #endif
+        return SpacesConfigFile()
+    }
     /// True while `hc` has not been found; the menu says so.
     private(set) var hcNotFound = false
     /// What `hc --version` said last; nil while unknown.

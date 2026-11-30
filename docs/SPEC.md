@@ -889,6 +889,17 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   `force`, an interrupt that leaves the agent running, stop all and a restart from the
   iPad, disconnect detection and
   reconnecting.
+- `KelpiePadUITests` (from 2026-11-30): the board through the app's real user interface
+  in an iPhone or iPad simulator (XCUITest). The test plays the Mac over loopback, on a
+  port of its own that a Debug build takes from `KELPIE_PORT`: every space with its
+  state and text in German and in English, the device's own `hello`, one column on an
+  upright iPhone and a grid elsewhere, a tap that sends `toggle` and the button
+  following the new state, the question before stopping a working space and "Nur
+  unterbrechen", a refusal shown in the user's language, the long press with the other
+  agents and the actions (`start` and `action` by name, the note of a finished action),
+  the list of agents with tab, state and text, and the notice when the Mac is gone.
+  They are not part of `swift test` and not run by CI. The Mac app's menu and settings
+  have no such tests yet.
 
 Build:
 
