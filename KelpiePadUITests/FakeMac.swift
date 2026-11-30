@@ -91,7 +91,7 @@ actor FakeMac {
     }
 
     /// What the app sent besides its hello, waiting until there is something.
-    func requests(within seconds: Double = 5) async -> [DeckMessage] {
+    func requests(within seconds: Double = 30) async -> [DeckMessage] {
         let deadline = Date().addingTimeInterval(seconds)
         while Date() < deadline {
             let found = heard.filter { if case .hello = $0 { false } else { true } }
@@ -102,7 +102,7 @@ actor FakeMac {
     }
 
     /// The device's own hello, once it arrived.
-    func hello(within seconds: Double = 5) async -> DeckMessage? {
+    func hello(within seconds: Double = 30) async -> DeckMessage? {
         let deadline = Date().addingTimeInterval(seconds)
         while Date() < deadline {
             if let hello = heard.first(where: { if case .hello = $0 { true } else { false } }) { return hello }

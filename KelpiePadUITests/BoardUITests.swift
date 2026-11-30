@@ -32,6 +32,11 @@ final class BoardUITests: XCTestCase {
         SpaceStatus(space: "sandbox", state: .off, terminals: 1, agents: []),
     ]
 
+    /// How long to wait for something to show. Long, because a simulator on a shared
+    /// machine can take seconds for a single look at the screen; a wait ends as soon
+    /// as the thing is there.
+    static let patience: TimeInterval = 30
+
     /// A step without which the rest of a test says nothing.
     private struct Missing: Error, CustomStringConvertible {
         let description: String
@@ -47,6 +52,8 @@ final class BoardUITests: XCTestCase {
     override func tearDown() async throws {
         await mac?.disconnect()
         app?.terminate()
+        // The next test launches the app anew; let this one be gone first.
+        _ = app?.wait(for: .notRunning, timeout: Self.patience)
     }
 
     /// Starts the app on a port of its own and connects the fake Mac to it.
@@ -70,7 +77,7 @@ final class BoardUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", space + ", ")).firstMatch
     }
 
-    private func waitForLabel(_ space: String, toContain text: String, timeout: TimeInterval = 5) {
+    private func waitForLabel(_ space: String, toContain text: String, timeout: TimeInterval = BoardUITests.patience) {
         let predicate = NSPredicate(format: "label CONTAINS %@", text)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: button(space))
         XCTAssertEqual(
@@ -144,14 +151,14 @@ final class BoardUITests: XCTestCase {
         spaces[4].agents = [Self.agent("idle")]
         await mac.show(spaces)
         waitForLabel("blog", toContain: "bereit")
-        XCTAssertTrue(app.staticTexts["5 von 6 aktiv"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["5 von 6 aktiv"].waitForExistence(timeout: Self.patience))
     }
 
     func testAWorkingSpaceAsksBeforeItStopsAndCanOnlyBeInterrupted() async throws {
         try await start(.de)
         button("website").tap()
         let alert = app.alerts.firstMatch
-        try require(alert.waitForExistence(timeout: 5), "no question before stopping a working space")
+        try require(alert.waitForExistence(timeout: Self.patience), "no question before stopping a working space")
         XCTAssertTrue(alert.buttons[Wording.stopAnyway(.de)].exists)
         XCTAssertTrue(alert.buttons[Wording.cancel(.de)].exists)
         // Nothing was sent by the tap alone.
@@ -175,14 +182,14 @@ final class BoardUITests: XCTestCase {
         await mac.answer(id, ok: false, message: problem.message, problem: problem)
         // The banner names the space the problem is about.
         let banner = app.staticTexts["sandbox: " + problem.text(.de)]
-        XCTAssertTrue(banner.waitForExistence(timeout: 5), "the reason was not shown")
+        XCTAssertTrue(banner.waitForExistence(timeout: Self.patience), "the reason was not shown")
         waitForLabel("sandbox", toContain: "aus")
     }
 
     func testALongPressOffersTheOtherAgentsAndTheActions() async throws {
         try await start(.de)
         button("blog").press(forDuration: 1.2)
-        try require(app.buttons["Codex"].waitForExistence(timeout: 5), "the menu did not open")
+        try require(app.buttons["Codex"].waitForExistence(timeout: Self.patience), "the menu did not open")
         XCTAssertTrue(app.buttons["Gemini"].exists)
         XCTAssertTrue(app.buttons["Tests"].exists)
         XCTAssertTrue(app.buttons["Dev server"].exists)
@@ -200,7 +207,7 @@ final class BoardUITests: XCTestCase {
     func testAnActionIsSentByItsName() async throws {
         try await start(.de)
         button("blog").press(forDuration: 1.2)
-        try require(app.buttons["Tests"].waitForExistence(timeout: 5), "the menu did not open")
+        try require(app.buttons["Tests"].waitForExistence(timeout: Self.patience), "the menu did not open")
         app.buttons["Tests"].tap()
         guard case let .action(id, space, name)? = await mac.requests().first else {
             return XCTFail("no action arrived")
@@ -209,7 +216,7 @@ final class BoardUITests: XCTestCase {
         XCTAssertEqual(name, "Tests")
         await mac.answer(id, ok: true, message: "ran 'Tests' for 'blog'")
         XCTAssertTrue(
-            app.staticTexts["blog: " + Wording.actionDone("Tests", .de)].waitForExistence(timeout: 5),
+            app.staticTexts["blog: " + Wording.actionDone("Tests", .de)].waitForExistence(timeout: Self.patience),
             "the note about the finished action did not appear"
         )
     }
@@ -219,11 +226,11 @@ final class BoardUITests: XCTestCase {
         // Only a space with more than one agent offers the list.
         button("billing").press(forDuration: 1.2)
         let entry = app.buttons[Wording.showAgents(.de)]
-        try require(entry.waitForExistence(timeout: 5), "the menu did not offer the agents")
+        try require(entry.waitForExistence(timeout: Self.patience), "the menu did not offer the agents")
         XCTAssertTrue(app.buttons[Wording.restart(.de)].exists)
         entry.tap()
 
-        try require(app.staticTexts["codex"].waitForExistence(timeout: 5), "the list did not open")
+        try require(app.staticTexts["codex"].waitForExistence(timeout: Self.patience), "the list did not open")
         XCTAssertTrue(app.staticTexts["claude-code"].exists)
         XCTAssertTrue(app.staticTexts["Tab 1"].exists)
         XCTAssertTrue(app.staticTexts["Tab 2"].exists)
@@ -235,17 +242,17 @@ final class BoardUITests: XCTestCase {
         var spaces = Self.spaces
         spaces[0].agents[1] = Self.agent("idle", name: "codex", tab: 2)
         await mac.show(spaces)
-        XCTAssertTrue(app.staticTexts["bereit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["bereit"].waitForExistence(timeout: Self.patience))
 
         app.buttons[Wording.done(.de)].tap()
-        XCTAssertTrue(button("billing").waitForExistence(timeout: 5))
+        XCTAssertTrue(button("billing").waitForExistence(timeout: Self.patience))
         XCTAssertFalse(app.staticTexts["codex"].exists)
     }
 
     func testSaysSoWhenTheMacIsGone() async throws {
         try await start(.de)
         await mac.disconnect()
-        XCTAssertTrue(app.staticTexts["Mac nicht verbunden"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Mac nicht verbunden"].waitForExistence(timeout: Self.patience))
         // The last state stays visible.
         XCTAssertTrue(button("billing").exists)
     }

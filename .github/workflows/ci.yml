@@ -87,10 +87,18 @@ jobs:
           test -n "$udid" || { echo "no iPhone simulator on this image"; exit 1; }
           echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
 
+      # Booted before the tests start, so the first launch does not wait for it.
+      - name: Boot the simulator
+        run: |
+          xcrun simctl boot "$SIMULATOR"
+          xcrun simctl bootstatus "$SIMULATOR" -b
+
       # A simulator on a shared machine is slow now and then: a test that fails is
-      # tried again before it counts.
+      # tried again before it counts, and one that hangs is ended instead of the job.
       - name: Test the board's user interface
         run: >
           xcodebuild -scheme KelpiePad -destination "id=$SIMULATOR"
           -derivedDataPath .build/DerivedData
-          -retry-tests-on-failure -test-iterations 3 test
+          -retry-tests-on-failure -test-iterations 3
+          -test-timeouts-enabled YES -default-test-execution-time-allowance 180
+          -maximum-test-execution-time-allowance 300 test
