@@ -43,7 +43,6 @@ Nothing is open here: actions shipped in 0.5.0, several agent commands per space
 
 | Idea | What it gives you | Effort |
 |---|---|---|
-| Start at a time | "Start these spaces on weekdays at 8:00." A small schedule in `spaces.json`. | M |
 | Conditions for hooks | Run the `down` hook only when no other space of the same group still runs, for projects that share containers. | M |
 
 ## 6. History
