@@ -41,9 +41,8 @@ Nothing is open here: actions shipped in 0.5.0, several agent commands per space
 
 ## 5. Automation
 
-| Idea | What it gives you | Effort |
-|---|---|---|
-| Conditions for hooks | Run the `down` hook only when no other space of the same group still runs, for projects that share containers. | M |
+Nothing is open here: stopping agents that are only ready for long shipped in 0.10.0.
+Starting on a schedule and conditions for hooks were dropped.
 
 ## 6. History
 
