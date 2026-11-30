@@ -34,6 +34,10 @@ green ready, gray off.*
 
 *The Mac app in the menu bar, with the same example spaces: a click toggles a space.*
 
+<img src="docs/images/widget.png" alt="The Mac app's widget in three sizes" width="620">
+
+*The Mac app's widget for the desktop, in its three sizes.*
+
 **Status:** working. The six acceptance checks of `docs/SPEC.md` section 8 passed on an
 iPad mini, and the notarized Mac app runs on a second Mac. The iPhone was tried on one
 real device. All open points in section 9

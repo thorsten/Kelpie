@@ -336,6 +336,16 @@ section p {
   width: 100%;
 }
 
+.widgets {
+  margin: 2rem 0 0;
+}
+
+.widgets img {
+  display: block;
+  width: 100%;
+  max-width: 46rem;
+}
+
 .split img.phone {
   width: auto;
   max-height: 34rem;

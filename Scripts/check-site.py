@@ -28,6 +28,7 @@ FILES = [
     ".nojekyll",
     "images/ipad.png",
     "images/iphone.png",
+    "images/widget.png",
     "images/mac.png",
     "images/icon.png",
     "images/favicon.png",
