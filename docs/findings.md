@@ -376,3 +376,11 @@ commands and spaces were used was not recorded.
 
 **Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
 that the symbol per space works. Which symbols and spaces were tried was not recorded.
+
+## Pinning and an own order (0.5.2) on the real devices
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
+that pinning a space and giving it a place work. The agent had suggested these steps:
+pin a space that is off and see it at the front of the Mac menu and the iPad's grid,
+toggle it and see it stay there, give a second space the place 1, then pin that one
+too. Which of them were tried was not recorded.
