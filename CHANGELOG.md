@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.0 – 2026-11-30
+
+### Added
+
+- **A widget for the Mac's desktop.** The Mac app brings the widget "Kelpie" in three
+  sizes. The small one counts the spaces that need you, work and are ready; the medium
+  one adds the first spaces of the menu's list, the large one shows up to twelve with
+  their state. It says when its list is from and when Kelpie is not running. The
+  widget shows and toggles nothing; macOS decides how quickly it follows a change.
+
+Only the Mac app changed; the app for iPad and iPhone of 0.9.0 or later works with it
+unchanged. The Mac app now has one entitlement, the app group it shares with its
+widget; the widget itself runs in the sandbox and reads one file.
+
 ## 0.11.0 – 2026-11-30
 
 ### Added
