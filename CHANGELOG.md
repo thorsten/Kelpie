@@ -9,8 +9,7 @@
   grid; everything else is the same as on the iPad. The Mac's menu says which kind of
   device is connected. The Mac still serves one device at a time.
 
-Both apps changed, and the protocol version is still 2. The iPhone layout was looked at
-in the simulator only; no real iPhone was on the cable.
+Both apps changed, and the protocol version is still 2.
 
 ## 0.6.0 – 2026-11-30
 

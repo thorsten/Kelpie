@@ -403,3 +403,23 @@ that the list of agents works. When the agent looked shortly before, no space on
 Mac had more than one agent, so the user must have started a second one for the test.
 How many agents, in which states and whether the tab numbers were looked at was not
 recorded.
+
+## The board on an iPhone (0.7.0)
+
+Observed by the agent on 2026-11-30:
+
+- In the iPhone simulator (iPhone 18 Pro), fed with invented spaces over
+  127.0.0.1:27042: held upright the app shows one column of buttons, six of them
+  without scrolling, with the number of agents, the symbol and the progress bar. The
+  landscape was not looked at.
+- A real iPhone (iPhone18,1, iOS 27.2.1) on the cable is listed by usbmux next to the
+  iPad. Building for it needed Developer Mode switched on on the iPhone (the entry in
+  Settings → Privacy & Security only showed up after the Mac had tried to use the
+  device for development; the user did not see it at first) and
+  `-allowProvisioningDeviceRegistration`, which registers the device in the developer
+  account.
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: with the app on the
+real iPhone, the user reported that the iPhone layout works. The agent had suggested
+unplugging the iPad, checking the single column, the Mac menu's "iPhone verbunden", the
+landscape, a tap and a long press. Which of them were tried was not recorded.
