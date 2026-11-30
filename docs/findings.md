@@ -486,3 +486,14 @@ Observed by the agent on 2026-11-30:
 that the widget works. With that the app does write into the shared container and the
 sandboxed widget reads it. Which sizes were placed, and how quickly the widget followed
 a change, was not recorded.
+
+## The widget's buttons (0.13.0) on the real Mac
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
+that the widget toggles. With that the whole chain works on the real Mac: a button in
+the sandboxed widget runs its intent in the widget's process, the intent may write a
+file into the folder `requests` of the shared group container, and the app picks it up
+and toggles the space. Until then only the request's reading and writing had been
+tested, and the buttons had been seen as an image drawn outside of WidgetKit. Whether a
+start or a stop was tried, on which size, and whether the question before stopping a
+working space was seen was not recorded.
