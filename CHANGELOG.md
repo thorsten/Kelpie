@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0 – 2026-11-30
+
+### Added
+
+- **The board on an iPhone.** The iPad app now also runs on an iPhone on the cable.
+  Held upright it shows the spaces in one column of wide buttons, in landscape the
+  grid; everything else is the same as on the iPad. The Mac's menu says which kind of
+  device is connected. The Mac still serves one device at a time.
+
+Both apps changed, and the protocol version is still 2. The iPhone layout was looked at
+in the simulator only; no real iPhone was on the cable.
+
 ## 0.6.0 – 2026-11-30
 
 ### Added
