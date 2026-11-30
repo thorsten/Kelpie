@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13.0 – 2026-11-30
+
+### Added
+
+- **The widget toggles.** In the medium and the large size of the Mac's widget every
+  space has a small button: a triangle starts a space that is off, a square stops one
+  that runs. It does what a click in the menu does, including the question before a
+  space that works or waits for you is stopped. The buttons are there only while
+  Kelpie runs, and a press that the app does not pick up within 20 seconds is dropped.
+
+Only the Mac app and its widget changed; the app for iPad and iPhone of 0.9.0 or later
+works with it unchanged.
+
 ## 0.12.0 – 2026-11-30
 
 ### Added
