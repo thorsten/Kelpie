@@ -479,10 +479,21 @@ Behavior: for every attached USB device the Mac tries port 27042 and retries eve
 When the connection drops, it goes back to waiting. A device whose `ConnectionType` is
 not `"USB"` (Wi-Fi sync) is ignored. Result 2 drops the device until it is attached again.
 
+From 0.8.0 the Mac keeps a connection to every device that answers, not only to the
+first: an iPad and an iPhone on the same Mac show the same board. Every 2 s it tries
+the attached devices that have no connection yet, also while others are connected, so
+a device that is plugged in later, or whose app is started later, joins. Each
+connection is served on its own: it gets `hello`, every `status` and the heartbeat,
+its own check of the protocol version, and the `result` of what it asked for; a device
+that leaves does not disturb the others. What one device toggles, the others see with
+the next `status`; the "…" of a pending toggle shows only on the device that was
+tapped. A connection is told apart by its device's usbmux device id for as long as it
+lasts. The Mac's menu has one line per connected device.
+
 The transport sits behind the protocol `DeckTransport`. A second implementation speaks
 plain TCP on `127.0.0.1` for the tests and the iPad simulator, which shares the Mac's
 loopback interface. In the app the simulator is only tried when switched on in the
-settings; a device on the cable comes first.
+settings; from 0.8.0 it is then served next to the devices on the cable.
 
 ### 5.6 User interface
 
@@ -637,15 +648,14 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 
 - `DeckListener`: `NWListener` on port 27042, **loopback only**. Exactly one connection;
   a new one replaces the old one.
-- Button grid with `LazyVGrid`, adaptive, for iPad mini in portrait and landscape.
 - From 0.7.0 the same app runs on an iPhone on the cable (device families iPhone and
   iPad; on the iPhone portrait and both landscapes). Held upright (compact width,
   regular height) it shows one column of buttons as wide as the screen and 84 points
   high at least instead of 110; in landscape it shows the adaptive grid. Everything
   else is the same app: the menu, the long press, the sheet of agents, dimming, the
-  tone. The Mac still serves one device at a time: it tries the attached USB devices
-  in the order of their usbmux device ids and keeps the first that answers. An iPad
-  and an iPhone showing the board together is not supported.
+  tone. From 0.8.0 the Mac serves an iPad and an iPhone side by side (see 5.5); the app
+  itself knows nothing of the other device.
+- Button grid with `LazyVGrid`, adaptive, for iPad mini in portrait and landscape.
   Colors: gray `off`, green `idle`, orange `busy`, red `blocked`. The state is shown as
   text as well, not only as color. Above the state, in small type and at most two lines,
   the agent's `msg`; for a blocked agent without `msg` a sentence derived from `kind`
@@ -805,7 +815,8 @@ All tests are in the package and use Swift Testing. None calls the real `hc` or 
   it is stored), the version in the output of `hc --version`, the event line
   parser, since when a space has its state (from
   `status_ms` and from the Mac's own stamps), and
-  the usbmux client against a fake usbmuxd on a temporary socket.
+  the usbmux client against a fake usbmuxd on a temporary socket (also several devices
+  at once: only those without a connection are tried).
 - `KelpiePadCoreTests`: `DeckModel` against an in-memory connection (pending toggles,
   both deadlines, version mismatch, replaced connection, an interrupt only for a Mac
   that can, stop all with one request for several spaces, a restart that waits for the

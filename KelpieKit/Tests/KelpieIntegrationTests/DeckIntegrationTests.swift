@@ -72,6 +72,20 @@ final class Deck {
     }
 }
 
+/// Holds a device's end of its connection, to pull the cable in a test.
+private final class Line: @unchecked Sendable {
+    private let lock = NSLock()
+    private var connection: (any DeckConnection)?
+
+    func set(_ new: any DeckConnection) {
+        lock.withLock { connection = new }
+    }
+
+    func cut() {
+        lock.withLock { connection }?.close()
+    }
+}
+
 @Suite(.serialized) @MainActor struct DeckIntegrationTests {
     @Test func toggleTravelsFromTheIPadToHcAndTheStatusComesBack() async throws {
         let deck = try await Deck()
@@ -275,6 +289,58 @@ final class Deck {
         link.stop()
         await eventually("forgotten") { link.peerDevice == nil }
         listener.stop()
+        deck.listener.stop()
+    }
+
+    @Test func twoDevicesShowTheSameBoardAndEitherCanToggle() async throws {
+        let deck = try await Deck()
+        let phone = DeckModel(
+            deviceName: "iPhone", deviceKind: DeckProtocol.devicePhone, statusTimeout: .milliseconds(600),
+            toggleTimeout: .seconds(5), language: .de
+        )
+        let phoneListener = try DeckListener(port: 0)
+        let phoneLine = Line()
+        try await phoneListener.start { connection in
+            phoneLine.set(connection)
+            Task { @MainActor in phone.accept(connection) }
+        }
+        let link = DeckLink(
+            store: deck.store,
+            transport: CombinedTransport(
+                primary: TCPDeckTransport(port: try #require(deck.listener.port)),
+                secondary: TCPDeckTransport(port: try #require(phoneListener.port)),
+                useSecondary: { true }
+            ),
+            hostName: "Mac mini", retryInterval: .milliseconds(100), heartbeatInterval: .milliseconds(150)
+        )
+        link.start()
+        await eventually("both connected") {
+            deck.pad.isConnected && phone.isConnected && link.peers.compactMap(\.name).count == 2
+        }
+        #expect(link.peers.map(\.name) == ["iPad mini", "iPhone"])
+        #expect(link.peers.map(\.device) == [nil, DeckProtocol.devicePhone])
+        #expect(link.state == .connected(peer: "iPad mini"))
+        #expect(phone.spaces == deck.pad.spaces)
+
+        // A tap on the phone: the Mac starts the agent, and both devices see it.
+        let voltopia = try #require(phone.spaces.first { $0.space == "Voltopia" })
+        phone.toggle(voltopia)
+        await eventually("both show it running") {
+            deck.state("Voltopia") == .idle && phone.spaces.first { $0.space == "Voltopia" }?.state == .idle
+        }
+        // The answer went to the device that asked.
+        await eventually("phone no longer waits") { phone.pending["Voltopia"] == nil }
+        #expect(deck.pad.banner == nil && phone.banner == nil)
+
+        // One device goes; the other is still served.
+        phoneListener.stop()
+        phoneLine.cut()
+        await eventually("phone gone") { link.peers.map(\.name) == ["iPad mini"] }
+        deck.pad.toggle(try #require(deck.pad.spaces.first { $0.space == "Voltopia" }))
+        await eventually("stopped from the iPad") { deck.state("Voltopia") == .off }
+
+        link.stop()
+        #expect(link.peers.isEmpty && link.state == .stopped)
         deck.listener.stop()
     }
 

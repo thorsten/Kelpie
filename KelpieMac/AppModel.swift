@@ -244,8 +244,8 @@ final class AppModel {
         let path: @Sendable () -> String = { UserDefaults.standard.string(forKey: SettingsKey.hcPath) ?? "" }
         var hc: any HcClient = ProcessHcClient(path: path)
         var events: (any HcEventSource)? = ProcessHcEventSource(path: path)
-        var transport: any DeckTransport = FallbackTransport(
-            // USB first; the iPad simulator on this Mac only when switched on in the settings.
+        var transport: any DeckTransport = CombinedTransport(
+            // Every device on USB; the simulator on this Mac as well when switched on in the settings.
             primary: UsbmuxTransport(), secondary: TCPDeckTransport(),
             useSecondary: { UserDefaults.standard.bool(forKey: SettingsKey.useSimulator) }
         )

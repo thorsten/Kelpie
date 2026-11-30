@@ -154,6 +154,31 @@ public final class UsbmuxTransport: DeckTransport, @unchecked Sendable {
         }
     }
 
+    /// A device's key: its usbmux device id.
+    static func key(_ device: UsbmuxDevice) -> String { "USB:\(device.id)" }
+
+    /// Tries every attached device that has no connection yet.
+    public func connectAll(except connected: Set<String>) async -> [DeckEndpoint] {
+        startListening()
+        let candidates = attachedDevices.filter { !connected.contains(Self.key($0)) }
+        guard !candidates.isEmpty else { return [] }
+        return await withCheckedContinuation { (waiter: CheckedContinuation<[DeckEndpoint], Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                var found: [DeckEndpoint] = []
+                for device in candidates {
+                    do {
+                        found.append(DeckEndpoint(key: Self.key(device), connection: try self.openTunnel(to: device)))
+                    } catch {
+                        if error as? UsbmuxError == .refused(2) {
+                            self.lock.withLock { self.devices[device.id] = nil }
+                        }
+                    }
+                }
+                waiter.resume(returning: found)
+            }
+        }
+    }
+
     /// `Connect` on a new socket; with result 0 that socket is the stream to the iPad.
     private func openTunnel(to device: UsbmuxDevice) throws -> UsbmuxTunnel {
         let socket = try UnixSocket(path: socketPath)
@@ -175,8 +200,8 @@ public final class UsbmuxTransport: DeckTransport, @unchecked Sendable {
     }
 }
 
-/// Tries USB first and, when enabled, the iPad simulator on this Mac.
-public struct FallbackTransport: DeckTransport {
+/// USB and, when enabled, the simulator on this Mac, side by side.
+public struct CombinedTransport: DeckTransport {
     private let primary: any DeckTransport
     private let secondary: any DeckTransport
     private let useSecondary: @Sendable () -> Bool
@@ -189,6 +214,7 @@ public struct FallbackTransport: DeckTransport {
 
     public var name: String { primary.name }
 
+    /// One connection: the primary's, else the secondary's when enabled.
     public func connect() async throws -> any DeckConnection {
         do {
             return try await primary.connect()
@@ -196,5 +222,13 @@ public struct FallbackTransport: DeckTransport {
             guard useSecondary() else { throw error }
             return try await secondary.connect()
         }
+    }
+
+    public func connectAll(except connected: Set<String>) async -> [DeckEndpoint] {
+        var found = await primary.connectAll(except: connected)
+        if useSecondary() {
+            found += await secondary.connectAll(except: connected)
+        }
+        return found
     }
 }

@@ -60,7 +60,6 @@ Still only commands that are configured on the Mac; the iPad picks, it does not 
 |---|---|---|
 | Talk to herdr-core through `hc connect` | One long-lived process speaking the API instead of a new `hc` process per call. Fewer processes, and `msg` without the extra `hc get` per agent. The API shape differs from the command line's (see SPEC 2.2), so the parser would get a second input. | L |
 | Compatibility across protocol versions | Today a version mismatch stops everything. The Mac could speak the older version to an iPad that was not updated yet, which matters because the iPad app has to be rebuilt and reinstalled by hand. | M |
-| Several devices at once | The Mac already tries every attached USB device; make it official that an iPad and an iPhone show the same board together, and test it. | M |
 | UI tests | The logic is covered, the two user interfaces are not. Snapshot tests of the button grid in all states and both languages, driven by the demo mode. | M |
 | Release of the iPad app through TestFlight | No more expiring development profile and no build per device. Needs App Review for external testers, and an answer to what a reviewer sees without a Mac on the cable (the demo mode could serve). | L |
 
@@ -93,4 +92,5 @@ commands per space that the iPad picks and the Mac runs. An order of one's own a
 pinning followed in 0.5.2, a shortcut per space in 0.5.3, dimming the iPad between two
 hours in 0.5.4. With that the small ones are done; what is left is of medium size or
 larger. The first of those followed in 0.6.0: the list of all agents of a space on the
-iPad. The iPhone layout followed in 0.7.0.
+iPad. The iPhone layout followed in 0.7.0, an iPad and an iPhone at the same time in
+0.8.0.

@@ -10,12 +10,37 @@ public protocol DeckConnection: Sendable {
     func close()
 }
 
-/// How the Mac reaches the iPad: usbmux on a device, plain TCP for tests and the simulator.
+/// A connection the Mac opened, with a key that tells the devices apart for as long as
+/// the connection lasts.
+public struct DeckEndpoint: Sendable {
+    public let key: String
+    public let connection: any DeckConnection
+
+    public init(key: String, connection: any DeckConnection) {
+        self.key = key
+        self.connection = connection
+    }
+}
+
+/// How the Mac reaches the iPad or iPhone: usbmux on a device, plain TCP for tests and
+/// the simulator.
 public protocol DeckTransport: Sendable {
-    /// One attempt. Throws when the iPad app cannot be reached right now.
+    /// One attempt. Throws when the app on the device cannot be reached right now.
     func connect() async throws -> any DeckConnection
     /// A short name for the menu ("USB", "127.0.0.1:27042").
     var name: String { get }
+    /// One attempt at every device that is not connected yet: `connected` holds the
+    /// keys of the connections that are open. Returns the new connections, none when
+    /// nothing new answered. A transport to a single place need not implement it.
+    func connectAll(except connected: Set<String>) async -> [DeckEndpoint]
+}
+
+extension DeckTransport {
+    /// A single place: connected or not, under the transport's name.
+    public func connectAll(except connected: Set<String>) async -> [DeckEndpoint] {
+        guard !connected.contains(name), let connection = try? await connect() else { return [] }
+        return [DeckEndpoint(key: name, connection: connection)]
+    }
 }
 
 public enum DeckTransportError: Error, Equatable, Sendable, LocalizedError {

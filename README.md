@@ -52,7 +52,7 @@ it yourself with your own Apple developer account; see [Build](#build).
 
 - macOS 14 or later with the Herdr app and its command line tool `hc`
 - iPadOS 17 or later, or an iPhone with iOS 17 or later (one column of buttons when
-  held upright; one device on the cable at a time)
+  held upright; both can be on the cable at the same time)
 - For building: Xcode with Swift 6, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate
   the project file (a build-time tool; the apps have no third-party dependencies)
 
@@ -87,8 +87,8 @@ your developer account.
    toggles it. On first launch it looks for `hc` in your login shell's `PATH`; the path
    can be changed in the settings, where "Bei der Anmeldung starten" is as well.
 2. Start Kelpie on the iPad or iPhone and plug it into the Mac. Within a few seconds
-   both sides show the connection, and the device shows one button per space. The Mac
-   serves one device at a time.
+   both sides show the connection, and the device shows one button per space. An iPad
+   and an iPhone on the same Mac show the same board side by side.
 3. Tap a gray button to start the agent, a green one to stop it. An orange or red one
    asks first, because the agent is interrupted before it is stopped.
 

@@ -228,6 +228,28 @@ func waitUntil(_ what: String, within seconds: Double = 3, _ condition: () -> Bo
         await waitUntil("detached") { transport.attachedDevices.map(\.id) == [8] }
     }
 
+    @Test func connectsToEveryDeviceThatIsNotConnectedYet() async throws {
+        // 7 has no app listening, 8 and 9 have.
+        let (daemon, transport) = try rig(devices: [(7, "USB"), (8, "USB"), (9, "USB")], results: [7: 3, 8: 0, 9: 0])
+        defer { transport.stop(); daemon.stop() }
+        transport.startListening()
+        await waitUntil("devices seen") { transport.attachedDevices.count == 3 }
+
+        let first = await transport.connectAll(except: [])
+        #expect(first.map(\.key) == ["USB:8", "USB:9"])
+        #expect(daemon.connects.map { $0["DeviceID"] } == [7, 8, 9])
+
+        // The connected ones are left alone; the one without an app is tried again.
+        let second = await transport.connectAll(except: ["USB:8", "USB:9"])
+        #expect(second.isEmpty)
+        #expect(daemon.connects.map { $0["DeviceID"] } == [7, 8, 9, 7])
+
+        // One connection ended: only that device is reached anew.
+        let third = await transport.connectAll(except: ["USB:9"])
+        #expect(third.map(\.key) == ["USB:8"])
+        for endpoint in first + third { endpoint.connection.close() }
+    }
+
     @Test func survivesARestartOfUsbmuxd() async throws {
         let transport = UsbmuxTransport(socketPath: NSTemporaryDirectory() + "kmux-missing.sock", retrySeconds: 0.05)
         defer { transport.stop() }

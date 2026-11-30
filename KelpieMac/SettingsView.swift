@@ -245,8 +245,8 @@ struct GeneralSettingsView: View {
                     "Also connect to the simulator (127.0.0.1:\(String(DeckProtocol.port)))"
                 ), isOn: $useSimulator)
                 Text(l.pick(
-                    "Für die Entwicklung. Ein iPad oder iPhone am USB-Kabel hat Vorrang.",
-                    "For development. An iPad or iPhone on the USB cable takes precedence."
+                    "Für die Entwicklung. Der Simulator wird neben den Geräten am USB-Kabel bedient.",
+                    "For development. The simulator is served next to the devices on the USB cable."
                 ))
                     .font(.callout)
                     .foregroundStyle(.secondary)

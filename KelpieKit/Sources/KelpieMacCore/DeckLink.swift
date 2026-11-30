@@ -2,8 +2,9 @@ import Foundation
 import KelpieKit
 import Observation
 
-/// The Mac's end of the connection (SPEC.md 4): connects to the iPad, says hello,
-/// sends `status` on every change and as a heartbeat, and answers `toggle`.
+/// The Mac's end of the connections (SPEC.md 4): connects to every iPad and iPhone it
+/// can reach, says hello, sends `status` on every change and as a heartbeat, and
+/// answers `toggle`. Every device gets the same list and may ask for the same things.
 @MainActor
 @Observable
 public final class DeckLink {
@@ -11,21 +12,42 @@ public final class DeckLink {
         case stopped
         case searching
         case connected(peer: String?)
-        /// Connected, but the iPad app speaks another protocol version; nothing is toggled.
+        /// Connected, but the app on the device speaks another protocol version;
+        /// nothing is toggled.
         case versionMismatch(theirs: Int)
     }
 
-    public private(set) var state: State = .stopped
-    /// What the connected device said it is (`DeckProtocol.devicePhone` or `devicePad`);
-    /// nil without a connection and from an app before 0.7.0.
-    public private(set) var peerDevice: String?
+    /// One connected device.
+    public struct Peer: Sendable, Equatable, Identifiable {
+        /// Tells the devices apart for as long as they are connected.
+        public let id: String
+        /// The device's name from its `hello`; nil until that arrived.
+        public var name: String?
+        /// What the device said it is (`DeckProtocol.devicePhone` or `devicePad`); nil
+        /// from an app before 0.7.0.
+        public var device: String?
+        /// The device's protocol version when it differs from the Mac's.
+        public var mismatchedVersion: Int?
 
-    public var isConnected: Bool {
-        switch state {
-        case .connected, .versionMismatch: true
-        case .stopped, .searching: false
+        var state: State {
+            mismatchedVersion.map { .versionMismatch(theirs: $0) } ?? .connected(peer: name)
         }
     }
+
+    /// The connected devices, in the order in which they were reached.
+    public private(set) var peers: [Peer] = []
+    private var isRunning = false
+
+    /// The state of the device reached first, for where one line has to say it all.
+    public var state: State {
+        guard isRunning else { return .stopped }
+        return peers.first?.state ?? .searching
+    }
+
+    /// What the device reached first said it is.
+    public var peerDevice: String? { peers.first?.device }
+
+    public var isConnected: Bool { !peers.isEmpty }
 
     @ObservationIgnored private let store: SpaceStore
     @ObservationIgnored private let transport: any DeckTransport
@@ -34,7 +56,11 @@ public final class DeckLink {
     @ObservationIgnored private let heartbeatInterval: Duration
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private let language: @MainActor () -> Language?
-    @ObservationIgnored private var current: (any DeckConnection)?
+    /// The open connections by their key.
+    @ObservationIgnored private var connections: [String: any DeckConnection] = [:]
+    /// Which run of a key is the current one; a key can come back after a stop.
+    @ObservationIgnored private var runs: [String: Int] = [:]
+    @ObservationIgnored private var nextRun = 0
     @ObservationIgnored private let now: @Sendable () -> Date
 
     public init(
@@ -55,14 +81,18 @@ public final class DeckLink {
 
     public func start() {
         guard task == nil else { return }
-        state = .searching
+        isRunning = true
         task = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                if let connection = try? await self.transport.connect() {
-                    await self.serve(connection)
-                    connection.close()
-                    if !Task.isCancelled { self.state = .searching }
+                // Also while a device is connected: another one may have been plugged in.
+                let found = await self.transport.connectAll(except: Set(self.connections.keys))
+                for endpoint in found {
+                    if Task.isCancelled || self.connections[endpoint.key] != nil {
+                        endpoint.connection.close()
+                    } else {
+                        self.run(endpoint)
+                    }
                 }
                 try? await Task.sleep(for: self.retryInterval)
             }
@@ -72,7 +102,36 @@ public final class DeckLink {
     public func stop() {
         task?.cancel()
         task = nil
-        state = .stopped
+        isRunning = false
+        // Closing ends each connection's read loop, which then cleans up after itself.
+        for connection in connections.values {
+            connection.close()
+        }
+        connections = [:]
+        runs = [:]
+        peers = []
+    }
+
+    /// Serves one device until its connection ends, next to the others.
+    private func run(_ endpoint: DeckEndpoint) {
+        let key = endpoint.key
+        let connection = endpoint.connection
+        connections[key] = connection
+        nextRun += 1
+        let run = nextRun
+        runs[key] = run
+        peers.append(Peer(id: key))
+        Task { [weak self] in
+            await self?.serve(connection, key: key)
+            connection.close()
+            guard let self else { return }
+            // Unless a new connection took the key meanwhile, after a stop and a start.
+            if self.runs[key] == run {
+                self.runs[key] = nil
+                self.connections[key] = nil
+                self.peers.removeAll { $0.id == key }
+            }
+        }
     }
 
     private var hello: DeckMessage {
@@ -82,22 +141,17 @@ public final class DeckLink {
         )
     }
 
-    /// Tells a connected iPad the language again, after it was changed in the settings.
+    /// Tells the connected devices the language again, after it was changed in the
+    /// settings.
     public func languageChanged() {
-        guard let current else { return }
-        let hello = hello
-        Task { try? await current.send(DeckCodec.encode(hello)) }
+        let hello = DeckCodec.encode(hello)
+        for connection in connections.values {
+            Task { try? await connection.send(hello) }
+        }
     }
 
     /// Runs one connection until it ends.
-    private func serve(_ connection: any DeckConnection) async {
-        state = .connected(peer: nil)
-        peerDevice = nil
-        current = connection
-        defer {
-            current = nil
-            peerDevice = nil
-        }
+    private func serve(_ connection: any DeckConnection, key: String) async {
         // Every `status` carries the Mac's time, which the spaces' `since` refer to.
         let now = now
         let status: @Sendable ([SpaceStatus]) -> Data = { spaces in
@@ -130,44 +184,47 @@ public final class DeckLink {
             for try await chunk in connection.incoming {
                 // Oversized lines and invalid JSON throw and thereby close the connection.
                 for message in try framer.messages(from: chunk) {
-                    handle(message, on: connection)
+                    handle(message, from: key, on: connection)
                 }
             }
         } catch {
-            // Falls through to closing; the caller goes back to searching.
+            // Falls through to closing; the device is looked for again.
         }
     }
 
-    private func handle(_ message: DeckMessage, on connection: any DeckConnection) {
+    private func handle(_ message: DeckMessage, from key: String, on connection: any DeckConnection) {
         switch message {
         case let .hello(version, host, _, _, device):
-            peerDevice = device
-            state = version == DeckProtocol.version ? .connected(peer: host) : .versionMismatch(theirs: version)
+            if let index = peers.firstIndex(where: { $0.id == key }) {
+                peers[index].name = host
+                peers[index].device = device
+                peers[index].mismatchedVersion = version == DeckProtocol.version ? nil : version
+            }
         case let .toggle(id, space, force):
-            answer(id, on: connection) { [store] in await store.toggle(space, force: force) }
+            answer(id, from: key, on: connection) { [store] in await store.toggle(space, force: force) }
         case let .interrupt(id, space):
-            answer(id, on: connection) { [store] in await store.interrupt(space) }
+            answer(id, from: key, on: connection) { [store] in await store.interrupt(space) }
         case let .stopIdle(id, spaces):
-            answer(id, on: connection) { [store] in await store.stopIdle(spaces) }
+            answer(id, from: key, on: connection) { [store] in await store.stopIdle(spaces) }
         case let .restart(id, space, force):
-            answer(id, on: connection) { [store] in await store.restart(space, force: force) }
+            answer(id, from: key, on: connection) { [store] in await store.restart(space, force: force) }
         case let .action(id, space, name):
-            answer(id, on: connection) { [store] in await store.runAction(name, in: space) }
+            answer(id, from: key, on: connection) { [store] in await store.runAction(name, in: space) }
         case .status, .result:
             // Only the Mac sends these.
             break
         }
     }
 
-    /// Does what the iPad asked for, if the two have said hello in the same protocol
-    /// version, and sends the `result`.
+    /// Does what the device asked for, if the two have said hello in the same protocol
+    /// version, and sends the `result` to that device.
     private func answer(
-        _ id: String, on connection: any DeckConnection,
+        _ id: String, from key: String, on connection: any DeckConnection,
         with action: @escaping @MainActor () async -> ToggleOutcome
     ) {
         Task {
             let outcome: ToggleOutcome
-            switch self.state {
+            switch self.peers.first(where: { $0.id == key })?.state {
             case .connected(peer: .some):
                 outcome = await action()
             case let .versionMismatch(theirs):

@@ -45,18 +45,20 @@ struct SpaceMenu: View {
 
     var body: some View {
         let store = model.store
-        // "iPad" or "iPhone", as the device said itself.
-        let device = Wording.device(model.link.peerDevice)
-        switch model.link.state {
-        case let .connected(peer):
-            Text(l.pick("\(device) verbunden", "\(device) connected") + (peer.map { " (\($0))" } ?? ""))
-        case let .versionMismatch(theirs):
-            Text(l.pick(
-                "\(device) verbunden, aber Versionen passen nicht: Mac \(DeckProtocol.version), \(device) \(theirs). Vom \(device) wird nichts geschaltet.",
-                "\(device) connected, but the versions do not match: Mac \(DeckProtocol.version), \(device) \(theirs). Nothing is toggled from the \(device)."
-            ))
-        case .searching, .stopped:
+        // One line per connected device: "iPad" or "iPhone", as the device said itself.
+        if model.link.peers.isEmpty {
             Text(l.pick("Kein iPad oder iPhone verbunden", "No iPad or iPhone connected"))
+        }
+        ForEach(model.link.peers) { peer in
+            let device = Wording.device(peer.device)
+            if let theirs = peer.mismatchedVersion {
+                Text(l.pick(
+                    "\(device) verbunden, aber Versionen passen nicht: Mac \(DeckProtocol.version), \(device) \(theirs). Vom \(device) wird nichts geschaltet.",
+                    "\(device) connected, but the versions do not match: Mac \(DeckProtocol.version), \(device) \(theirs). Nothing is toggled from the \(device)."
+                ))
+            } else {
+                Text(l.pick("\(device) verbunden", "\(device) connected") + (peer.name.map { " (\($0))" } ?? ""))
+            }
         }
         Divider()
         if model.hcNotFound {
