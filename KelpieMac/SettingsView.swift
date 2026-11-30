@@ -127,8 +127,8 @@ struct GeneralSettingsView: View {
                     Text("English").tag("en")
                 }
                 Text(l.pick(
-                    "Gilt auch für das iPad, sobald es verbunden ist.",
-                    "Also applies to the iPad once it is connected."
+                    "Gilt auch für das iPad oder iPhone, sobald es verbunden ist.",
+                    "Also applies to the iPad or iPhone once it is connected."
                 ))
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -195,8 +195,8 @@ struct GeneralSettingsView: View {
             Section {
                 Toggle(l.pick("Aktive Spaces zuerst anzeigen", "Show active spaces first"), isOn: $activeFirst)
                 Text(l.pick(
-                    "Im Menü und auf dem iPad: erst was dich braucht, dann was arbeitet, dann was bereit ist. Ausgeschaltete Spaces stehen darunter. Einzelne Spaces lassen sich unter „Spaces“ ausblenden.",
-                    "In the menu and on the iPad: first what needs you, then what is working, then what is ready. Spaces that are off come below. Individual spaces can be hidden under “Spaces”."
+                    "Im Menü und auf dem iPad oder iPhone: erst was dich braucht, dann was arbeitet, dann was bereit ist. Ausgeschaltete Spaces stehen darunter. Einzelne Spaces lassen sich unter „Spaces“ ausblenden.",
+                    "In the menu and on the iPad or iPhone: first what needs you, then what is working, then what is ready. Spaces that are off come below. Individual spaces can be hidden under “Spaces”."
                 ))
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -227,8 +227,8 @@ struct GeneralSettingsView: View {
                             "Start and end are the same: there are no quiet hours."
                         )
                         : l.pick(
-                            "Jeden Tag in dieser Zeit zeigt der Mac keine Mitteilungen, und sie werden nicht nachgeholt. Das Symbol in der Menüleiste und das iPad zeigen den Stand weiter.",
-                            "Every day during this time the Mac shows no notifications, and they are not shown later. The menu bar icon and the iPad keep showing how things stand."
+                            "Jeden Tag in dieser Zeit zeigt der Mac keine Mitteilungen, und sie werden nicht nachgeholt. Das Symbol in der Menüleiste und das iPad oder iPhone zeigen den Stand weiter.",
+                            "Every day during this time the Mac shows no notifications, and they are not shown later. The menu bar icon and the iPad or iPhone keep showing how things stand."
                         ))
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -241,12 +241,12 @@ struct GeneralSettingsView: View {
             .onChange(of: notifyFinished) { model.notifier.settingsChanged() }
             Section {
                 Toggle(l.pick(
-                    "Auch den iPad-Simulator verbinden (127.0.0.1:\(String(DeckProtocol.port)))",
-                    "Also connect to the iPad simulator (127.0.0.1:\(String(DeckProtocol.port)))"
+                    "Auch den Simulator verbinden (127.0.0.1:\(String(DeckProtocol.port)))",
+                    "Also connect to the simulator (127.0.0.1:\(String(DeckProtocol.port)))"
                 ), isOn: $useSimulator)
                 Text(l.pick(
-                    "Für die Entwicklung. Ein iPad am USB-Kabel hat Vorrang.",
-                    "For development. An iPad on the USB cable takes precedence."
+                    "Für die Entwicklung. Ein iPad oder iPhone am USB-Kabel hat Vorrang.",
+                    "For development. An iPad or iPhone on the USB cable takes precedence."
                 ))
                     .font(.callout)
                     .foregroundStyle(.secondary)

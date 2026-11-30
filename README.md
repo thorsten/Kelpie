@@ -110,8 +110,8 @@ xcrun notarytool store-credentials kelpie-notary --apple-id <apple id> --team-id
 Scripts/release-mac.sh        # writes .build/dist/Kelpie-<version>.zip
 ```
 
-To try both apps without an iPad, run `KelpiePad` in an iPad simulator and switch on
-"Auch den iPad-Simulator verbinden" in the Mac app's settings.
+To try both apps without a device, run `KelpiePad` in an iPad or iPhone simulator and
+switch on "Auch den Simulator verbinden" in the Mac app's settings.
 
 ## Layout
 

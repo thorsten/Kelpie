@@ -318,8 +318,8 @@ private struct SpaceEntryEditor: View {
             } footer: {
                 Text(
                     l.pick(
-                        "Benannte Shell-Befehle wie „Tests“ oder „Container neu starten“, ausgeführt wie die Befehle oben im Ordner des ersten Tabs. Sie stehen im Menü unter „Aktionen“ und auf dem iPad nach langem Druck auf die Taste. Das iPad kennt und sendet nur den Namen. Eine Zeile ohne Name oder Befehl wird nicht gesichert. Mit „im Tab“ wird der Befehl stattdessen sichtbar in einen freien Shell-Tab des Space getippt; Kelpie erfährt dann nicht, wie er ausgeht.",
-                        "Named shell commands such as “Tests” or “Restart containers”, run like the commands above in the folder of the first tab. They appear in the menu under “Actions” and on the iPad after a long press on the button. The iPad knows and sends only the name. A line without a name or a command is not saved. With “in a tab” the command is typed visibly into a free shell tab of the space instead; Kelpie then does not learn how it ends."
+                        "Benannte Shell-Befehle wie „Tests“ oder „Container neu starten“, ausgeführt wie die Befehle oben im Ordner des ersten Tabs. Sie stehen im Menü unter „Aktionen“ und auf dem iPad oder iPhone nach langem Druck auf die Taste. Das Gerät kennt und sendet nur den Namen. Eine Zeile ohne Name oder Befehl wird nicht gesichert. Mit „im Tab“ wird der Befehl stattdessen sichtbar in einen freien Shell-Tab des Space getippt; Kelpie erfährt dann nicht, wie er ausgeht.",
+                        "Named shell commands such as “Tests” or “Restart containers”, run like the commands above in the folder of the first tab. They appear in the menu under “Actions” and on the iPad or iPhone after a long press on the button. The device knows and sends only the name. A line without a name or a command is not saved. With “in a tab” the command is typed visibly into a free shell tab of the space instead; Kelpie then does not learn how it ends."
                     ) + (isDefaults
                         ? l.pick(" Die Aktionen der Vorgabe hat jeder Space.", " Every space has the default's actions.")
                         : inheritedActions.isEmpty
@@ -360,8 +360,8 @@ private struct SpaceEntryEditor: View {
                     }
                 } footer: {
                     Text(l.pick(
-                        "Der Name eines SF Symbols, etwa globe, book oder shippingbox. Es erscheint auf der Taste des iPads, damit der Space auch an der Form zu erkennen ist.",
-                        "The name of an SF Symbol, such as globe, book or shippingbox. It appears on the iPad's button, so the space can be told by its shape too."
+                        "Der Name eines SF Symbols, etwa globe, book oder shippingbox. Es erscheint auf der Taste auf dem iPad oder iPhone, damit der Space auch an der Form zu erkennen ist.",
+                        "The name of an SF Symbol, such as globe, book or shippingbox. It appears on the button on the iPad or iPhone, so the space can be told by its shape too."
                     ))
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -378,8 +378,8 @@ private struct SpaceEntryEditor: View {
                     Text(l.pick("Reihenfolge", "Order"))
                 } footer: {
                     Text(l.pick(
-                        "Angepinnte Spaces stehen im Menü und auf dem iPad immer vorn und wandern nicht mit ihrem Zustand. Der Platz ist eine Zahl: kleinere zuerst, Spaces ohne Zahl folgen nach Name. Mit „Aktive Spaces zuerst“ gilt der Platz innerhalb eines Zustands.",
-                        "Pinned spaces always come first in the menu and on the iPad and do not move with their state. The place is a number: lower ones first, spaces without a number follow by name. With “Show active spaces first” the place counts within a state."
+                        "Angepinnte Spaces stehen im Menü und auf dem iPad oder iPhone immer vorn und wandern nicht mit ihrem Zustand. Der Platz ist eine Zahl: kleinere zuerst, Spaces ohne Zahl folgen nach Name. Mit „Aktive Spaces zuerst“ gilt der Platz innerhalb eines Zustands.",
+                        "Pinned spaces always come first in the menu and on the iPad or iPhone and do not move with their state. The place is a number: lower ones first, spaces without a number follow by name. With “Show active spaces first” the place counts within a state."
                     ))
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -411,8 +411,8 @@ private struct SpaceEntryEditor: View {
                     Toggle(l.pick("In Kelpie ausblenden", "Hide in Kelpie"), isOn: $hidden)
                 } footer: {
                     Text(l.pick(
-                        "Der Space erscheint dann weder im Menü noch auf dem iPad und löst keine Mitteilungen aus. In Herdr ändert sich nichts.",
-                        "The space then appears neither in the menu nor on the iPad and triggers no notifications. Nothing changes in Herdr."
+                        "Der Space erscheint dann weder im Menü noch auf dem iPad oder iPhone und löst keine Mitteilungen aus. In Herdr ändert sich nichts.",
+                        "The space then appears neither in the menu nor on the iPad or iPhone and triggers no notifications. Nothing changes in Herdr."
                     ))
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)

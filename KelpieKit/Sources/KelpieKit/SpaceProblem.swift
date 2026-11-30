@@ -183,11 +183,11 @@ public struct SpaceProblem: Codable, Sendable, Equatable {
             return l.pick("spaces.json ist nicht gültig: \(detail)", "spaces.json is not valid: \(detail)")
         case .versionMismatch:
             return l.pick(
-                "Die Protokollversionen von Mac und iPad passen nicht zusammen.",
-                "The protocol versions of Mac and iPad do not match."
+                "Die Protokollversionen der beiden Apps passen nicht zusammen.",
+                "The protocol versions of the two apps do not match."
             )
         case .noHello:
-            return l.pick("Das iPad hat sich noch nicht gemeldet.", "The iPad has not said hello yet.")
+            return l.pick("Das Gerät am Kabel hat sich noch nicht gemeldet.", "The device on the cable has not said hello yet.")
         }
     }
 }
