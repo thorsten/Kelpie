@@ -53,7 +53,6 @@ Nothing is open here. A log of the day, its export and numbers per day were drop
 |---|---|---|
 | Talk to herdr-core through `hc connect` | One long-lived process speaking the API instead of a new `hc` process per call. Fewer processes, and `msg` without the extra `hc get` per agent. The API shape differs from the command line's (see SPEC 2.2), so the parser would get a second input. | L |
 | Compatibility across protocol versions | Today a version mismatch stops everything. The Mac could speak the older version to an iPad that was not updated yet, which matters because the iPad app has to be rebuilt and reinstalled by hand. | M |
-| UI tests for the Mac app | The board on iPad and iPhone has UI tests since 2026-11-30 (`KelpiePadUITests`). The Mac's menu and settings have none: XCUITest on the Mac needs Automation Mode, takes over the pointer while it runs, and quits a running Kelpie with the same bundle id. | M |
 | Release of the iPad app through TestFlight | No more expiring development profile and no build per device. Needs App Review for external testers, and an answer to what a reviewer sees without a Mac on the cable (the demo mode could serve). | L |
 
 ## 8. Ideas that would move a line
