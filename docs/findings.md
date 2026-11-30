@@ -458,3 +458,11 @@ names in `de.lproj`. No action was run by the agent.
 **Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
 that the actions for the Shortcuts app work. Which of the three were run, in which
 states of a space, and in which system language was not recorded.
+
+## Dimming between two hours (0.5.4) on the real devices
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
+that dimming works. The agent had asked about the dimming between two hours of 0.5.4,
+which was the last feature without a check on a device. Which hours were set, on the
+iPad or the iPhone, and whether the wake by a touch and the dimming again after a
+minute were tried was not recorded.
