@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.0 – 2026-11-30
+
+### Added
+
+- **iPad and iPhone at the same time.** The Mac now serves every device on the cable
+  that runs the app, not only the first: an iPad and an iPhone show the same board
+  side by side, and either can toggle. A device that is plugged in later joins within
+  a few seconds; one that leaves does not disturb the other. The Mac's menu has a line
+  per connected device.
+
+### Changed
+
+- With "Also connect to the simulator" switched on, the simulator is served next to
+  the devices on the cable; until now a device on the cable came first.
+
+Only the Mac app changed; the app for iPad and iPhone of 0.7.0 or 0.7.1 works with it
+unchanged.
+
 ## 0.7.1 – 2026-11-30
 
 ### Changed
