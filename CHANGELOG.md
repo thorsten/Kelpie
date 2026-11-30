@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.1 – 2026-11-30
+
+### Changed
+
+- **The Mac app's texts speak of iPad or iPhone.** The explanations in the settings
+  said "iPad" where the iPhone is meant as well since 0.7.0. The switch for development
+  is now called "Also connect to the simulator". Two notices that both apps share no
+  longer name the iPad either: the one about protocol versions that do not match, and
+  the one about a device that has not said hello yet.
+
+Nothing else changed; the app for iPad and iPhone of 0.7.0 works with it unchanged.
+
 ## 0.7.0 – 2026-11-30
 
 ### Added
