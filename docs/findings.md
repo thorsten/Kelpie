@@ -440,3 +440,11 @@ a device was unplugged meanwhile, was not recorded.
 that several agent commands per space work. Until then a start with a named agent had
 run against the fakes only. Which agents and spaces were used, and whether the start
 came from the Mac menu, the iPad or the iPhone, was not recorded.
+
+## Stopping agents that are only idle for long (0.10.0) on the real Mac
+
+**Confirmed by the user** on 2026-11-30, not observed by the agent: the user reported
+that stopping idle agents works. Until then it had run against the fakes only; the
+shortest limit in the settings is one hour. Which limit and space were used, whether
+the limit came from the settings or from `spaces.json`, and whether the note in the
+menu was looked at was not recorded.
