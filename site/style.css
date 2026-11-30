@@ -336,8 +336,54 @@ section p {
   width: 100%;
 }
 
+/* The board's features next to the phone that shows them: text gets the wider part. */
+.split.board {
+  grid-template-columns: 1.7fr 1fr;
+  align-items: start;
+}
+
+.split.board .features {
+  gap: 2rem 2.5rem;
+}
+
+figure {
+  margin: 0;
+}
+
+.phone img {
+  width: 100%;
+  max-width: 19rem;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 2rem;
+  box-shadow: 0 1.5rem 3rem var(--shadow);
+}
+
+.phone figcaption {
+  max-width: 19rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* The menu is a picture of a dark menu; a panel keeps it from floating in the page. */
+.split.mac {
+  grid-template-columns: 1fr 1.1fr;
+}
+
+.frame {
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+}
+
+.features.stack {
+  grid-template-columns: 1fr;
+  gap: 1.75rem;
+}
+
 .widgets {
-  margin: 2rem 0 0;
+  margin: 3.5rem 0 0;
 }
 
 .widgets img {
@@ -346,13 +392,30 @@ section p {
   max-width: 46rem;
 }
 
-.split img.phone {
-  width: auto;
-  max-height: 34rem;
-  margin: 0 auto;
-  border: 1px solid var(--border);
-  border-radius: 2rem;
-  box-shadow: 0 1.5rem 3rem var(--shadow);
+/* The promises: each one a line of its own, the firm sentence first and larger. */
+.nevers {
+  margin: 0;
+  padding: 0;
+  max-width: 46rem;
+  list-style: none;
+  color: var(--muted);
+}
+
+.nevers li {
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.nevers li:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.nevers strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--text);
+  font-size: clamp(1.15rem, 2.2vw, 1.4rem);
+  letter-spacing: -0.01em;
 }
 
 .steps {
@@ -443,6 +506,8 @@ section p {
   }
 
   .split,
+  .split.board,
+  .split.mac,
   .steps {
     grid-template-columns: 1fr;
   }
