@@ -183,7 +183,7 @@ Per space you can set the agent command and two hooks. The easiest way is the ta
 
 The Mac app brings a widget for the desktop and the notification center, "Kelpie", in
 three sizes: how many spaces need you, work and are ready, and from the medium size on
-the list of the menu. It shows and does not toggle.
+the list of the menu, each space with a button that starts or stops it.
 
 The Mac app offers three actions to the Shortcuts app: "Start Space", "Stop Space" and
 "Find Spaces" (for example those that need you). "Stop Space" only stops a space that is

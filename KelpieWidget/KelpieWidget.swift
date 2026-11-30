@@ -1,6 +1,53 @@
+import AppIntents
 import KelpieKit
 import SwiftUI
 import WidgetKit
+
+/// The button at the end of a space's line. It runs here, in the widget's sandbox,
+/// where `hc` is out of reach: it only leaves a request for the Mac app (see
+/// `BoardRequest`), which does what a click in its menu does.
+struct WidgetToggleIntent: AppIntent {
+    static let title: LocalizedStringResource = "Toggle Space from the Widget"
+    /// Not an action for the Shortcuts app; those are the Mac app's.
+    static let isDiscoverable = false
+
+    @Parameter(title: "Space")
+    var space: String
+    /// True to start the space, false to stop it.
+    @Parameter(title: "Start")
+    var start: Bool
+
+    init() {}
+
+    init(space: String, start: Bool) {
+        self.space = space
+        self.start = start
+    }
+
+    func perform() async throws -> some IntentResult {
+        if let snapshot = BoardSnapshot.sharedURL() {
+            try BoardRequest(space: space, action: start ? .start : .stop, date: Date())
+                .write(into: BoardRequest.folder(nextTo: snapshot))
+        }
+        return .result()
+    }
+}
+
+extension BoardView {
+    /// A space that is off gets a button to start it, every other one to stop it.
+    static func toggleButton(_ space: BoardSnapshot.Entry, _ l: Language) -> AnyView {
+        let start = space.state == .off
+        return AnyView(
+            Button(intent: WidgetToggleIntent(space: space.name, start: start)) {
+                BoardView.controlLabel(start: start)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(start
+                ? l.pick("\(space.name) starten", "Start \(space.name)")
+                : l.pick("\(space.name) stoppen", "Stop \(space.name)"))
+        )
+    }
+}
 
 /// One moment of the widget: the list as the app wrote it last.
 struct BoardEntry: TimelineEntry {
@@ -48,7 +95,7 @@ struct BoardWidgetView: View {
     let entry: BoardEntry
 
     var body: some View {
-        BoardView(snapshot: entry.snapshot, size: size)
+        BoardView(snapshot: entry.snapshot, size: size, control: BoardView.toggleButton)
             .containerBackground(.fill.tertiary, for: .widget)
     }
 

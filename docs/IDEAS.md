@@ -82,4 +82,5 @@ hours in 0.5.4. With that the small ones are done; what is left is of medium siz
 larger. The first of those followed in 0.6.0: the list of all agents of a space on the
 iPad. The iPhone layout followed in 0.7.0, an iPad and an iPhone at the same time in
 0.8.0, several agent commands per space in 0.9.0, stopping agents that are only
-ready for long in 0.10.0, actions for the Shortcuts app in 0.11.0, and a desktop widget in 0.12.0.
+ready for long in 0.10.0, actions for the Shortcuts app in 0.11.0, a desktop widget in 0.12.0, and buttons in
+that widget in 0.13.0.

@@ -35,6 +35,9 @@ struct BoardView: View {
     /// Nil while the app has never written a list.
     let snapshot: BoardSnapshot?
     let size: BoardSize
+    /// Builds the button at the end of a space's line; nil for a widget that only
+    /// shows. Handed in, so this file needs neither WidgetKit nor an intent.
+    var control: ((BoardSnapshot.Entry, Language) -> AnyView)?
 
     private var l: Language { snapshot?.language ?? .system }
 
@@ -67,6 +70,15 @@ struct BoardView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+    }
+
+    /// What a line's button looks like: small enough not to make the line taller.
+    static func controlLabel(start: Bool) -> some View {
+        Image(systemName: start ? "play.fill" : "stop.fill")
+            .font(.system(size: 8, weight: .bold))
+            .frame(width: 22, height: 16)
+            .background(Color.primary.opacity(0.14), in: RoundedRectangle(cornerRadius: 5))
+            .contentShape(Rectangle())
     }
 
     private func dot(_ state: SpaceState) -> some View {
@@ -137,6 +149,12 @@ struct BoardView: View {
                     if withState {
                         Spacer(minLength: 6)
                         Text(space.stateLabel(l)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    } else if control != nil {
+                        Spacer(minLength: 4)
+                    }
+                    // Only while the app runs is there someone to do it.
+                    if let control, snapshot.isRunning {
+                        control(space, l)
                     }
                 }
             }

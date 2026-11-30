@@ -726,7 +726,8 @@ and `AppShortcuts.strings`.
 ### 5.9 Desktop widget
 
 From 0.12.0 the Mac app carries a WidgetKit extension (`KelpieWidget`) with one widget,
-"Kelpie", in three sizes. It shows what the menu shows and toggles nothing.
+"Kelpie", in three sizes. It shows what the menu shows; from 0.13.0 the medium and the
+large size can also toggle a space.
 
 - Small: one line per state that occurs among the running spaces, what needs you
   first ("3 brauchen dich", "2 arbeiten", "3 bereit"), or "Alle Spaces sind aus".
@@ -747,7 +748,23 @@ The app writes it on such a change and when it quits, and then asks the system t
 the widget anew; the widget also reads the file again every 15 minutes. The system
 decides when it really redraws, so the widget can lag behind the menu. A build without
 a development team has no such container: it writes nothing and its widget stays
-empty. The demo mode writes nothing either. The widget's name and description in the
+empty.
+
+From 0.13.0 every space listed in the medium and the large size has a small button at
+the end of its line: a triangle to start a space that is off, a square to stop any
+other. The buttons are there only while the app runs. A press runs in the widget's
+sandbox, where `hc` is out of reach, so it only leaves a request: a file in the folder
+`requests` next to `board.json`, with the space's name, "start" or "stop" and the
+time. The app looks into that folder twice a second, takes every request out and does
+what a click on the space in its menu does, with the same question before a space that
+works or waits for you is stopped and the same alert when the toggle fails. Because
+the widget may show an older list than the menu, the request says what was meant: a
+"start" for a space that already runs and a "stop" for one that is off do nothing. A
+request older than 20 seconds is dropped, and so is every request found when the app
+starts, so a press from a time when the app did not run never acts later. A request
+for a space that is hidden, gone or being toggled, or one that arrives while a
+question of the app is open, is dropped as well. The widget gets no answer; it shows
+the new state when the app writes it. The demo mode writes nothing either. The widget's name and description in the
 gallery follow the system's language (`KelpieWidget/<language>.lproj`); what it shows
 follows the app's.
 

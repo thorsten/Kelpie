@@ -73,3 +73,37 @@ import Testing
         #expect(BoardSnapshot.read(from: url) == nil)
     }
 }
+
+@Suite struct BoardRequestTests {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "kelpie-\(UUID().uuidString)/requests")
+    static let now = Date(timeIntervalSince1970: 1_796_040_000)
+
+    @Test func aRequestIsTakenOnceAndInTheOrderOfThePresses() throws {
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        // Nothing there, not even the folder.
+        #expect(BoardRequest.take(from: folder, now: Self.now).isEmpty)
+
+        let stop = BoardRequest(space: "api", action: .stop, date: Self.now - 1)
+        let start = BoardRequest(space: "blog", action: .start, date: Self.now - 3)
+        try stop.write(into: folder)
+        try start.write(into: folder)
+        #expect(BoardRequest.take(from: folder, now: Self.now) == [start, stop])
+        // Taken means gone.
+        #expect(BoardRequest.take(from: folder, now: Self.now).isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
+    @Test func anOldPressAndAForeignFileAreDroppedNotKept() throws {
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        try BoardRequest(space: "blog", action: .start, date: Self.now - BoardRequest.maxAge - 1).write(into: folder)
+        try BoardRequest(space: "api", action: .stop, date: Self.now - BoardRequest.maxAge).write(into: folder)
+        try Data("not a request".utf8).write(to: folder.appending(path: "x.json"))
+        #expect(BoardRequest.take(from: folder, now: Self.now).map(\.space) == ["api"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
+    @Test func theFolderLiesNextToTheSnapshot() {
+        let snapshot = URL(fileURLWithPath: "/tmp/group/board.json")
+        #expect(BoardRequest.folder(nextTo: snapshot).path == "/tmp/group/requests")
+    }
+}

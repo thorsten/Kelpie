@@ -399,6 +399,19 @@ final class AppModel {
         notifier.settingsChanged()
     }
 
+    /// A button of the widget was pressed. The widget may show an older list than the
+    /// menu, so the request says what was meant: "start" never stops a space, and
+    /// "stop" never starts one. Apart from that it is a click in the menu, with the
+    /// same question before a space that works or waits for you is stopped.
+    private func handle(_ request: BoardRequest) {
+        guard NSApp.modalWindow == nil,
+              let space = store.spaces.first(where: { $0.space == request.space }),
+              !store.toggling.contains(space.space),
+              (request.action == .start) == (space.state == .off)
+        else { return }
+        toggle(space)
+    }
+
     private var isDemo: Bool {
         #if DEBUG
         return demoClient != nil
@@ -411,6 +424,7 @@ final class AppModel {
     private func feedWidget() {
         let feed = boardFeed
         store.observe { spaces in feed.update(spaces) }
+        feed.watchRequests { [weak self] request in self?.handle(request) }
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { [weak self] _ in
