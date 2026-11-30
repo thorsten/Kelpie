@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 – 2026-11-30
+
+### Added
+
+- **All agents of a space on the iPad.** A space with more than one agent shows their
+  number on its button. A long press offers "Show agents": a sheet lists every agent
+  with its tab, its state, its progress and its own short text, or what it waits for.
+  Until now the button spoke only for the one agent the space's state comes from. The
+  list follows the Mac while it is open and toggles nothing.
+
+Both apps changed, and the protocol version is still 2: the Mac now sends each agent's
+tab number. With a Mac app before 0.6.0 the list works too, without the tab numbers.
+
 ## 0.5.4 – 2026-11-30
 
 ### Added
