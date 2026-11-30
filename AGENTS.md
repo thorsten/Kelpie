@@ -46,6 +46,8 @@ in a second job
 (`.github/workflows/ci.yml`, runner image `xcode-27`). It builds without signing and
 publishes nothing; releases of the Mac app are made locally with
 `Scripts/release-mac.sh`.
+Dependabot proposes newer versions of the actions the workflows use, once a month in one
+pull request (`.github/dependabot.yml`).
 
 The website in `site/` is handwritten HTML with one stylesheet and one script. Unlike the
 apps it is in English only. A push to `main` that touches `site/` publishes it on GitHub

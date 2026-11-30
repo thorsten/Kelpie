@@ -1,0 +1,11 @@
+# Kelpie has no third-party packages. The only things that age are the actions the
+# workflows use; they are pinned to commits, so nothing tells us about a new version.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
