@@ -4,3 +4,5 @@ Local.xcconfig
 .build/
 DerivedData/
 xcuserdata/
+# Written by XcodeGen from project.yml
+Config/Generated/

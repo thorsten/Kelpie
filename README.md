@@ -122,6 +122,7 @@ switch on "Auch den Simulator verbinden" in the Mac app's settings.
 | `KelpieKit/Sources/KelpieMacCore` | Mac: `HcClient`, `SpaceController`, status source, `DeckLink`, usbmux client |
 | `KelpieKit/Sources/KelpiePadCore` | iPad: loopback listener, `DeckModel` |
 | `KelpieMac/` | menu bar app (user interface only) |
+| `KelpieWidget/` | the Mac app's desktop widget |
 | `KelpiePad/` | the app for iPad and iPhone (user interface only) |
 | `KelpiePadUITests/` | UI tests of that app, run in a simulator |
 | `Scripts/make-icons.swift` | draws the app icons |
@@ -175,6 +176,10 @@ Per space you can set the agent command and two hooks. The easiest way is the ta
   ever sends the name; the command stays on the Mac. Actions in `defaults` are offered
   for every space. With `"tab": true` the command is typed into a free shell tab of the
   space instead, where you see it run; Kelpie then does not learn how it ends.
+
+The Mac app brings a widget for the desktop and the notification center, "Kelpie", in
+three sizes: how many spaces need you, work and are ready, and from the medium size on
+the list of the menu. It shows and does not toggle.
 
 The Mac app offers three actions to the Shortcuts app: "Start Space", "Stop Space" and
 "Find Spaces" (for example those that need you). "Stop Space" only stops a space that is

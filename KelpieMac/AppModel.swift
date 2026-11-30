@@ -50,6 +50,8 @@ final class AppModel {
     let store: SpaceStore
     let link: DeckLink
     let notifier = Notifier()
+    /// Tells the desktop widget what the menu shows.
+    private let boardFeed = BoardFeed()
     /// Stops spaces that have been idle for longer than spaces.json allows.
     let idleStopper: IdleStopper
     let configFile = AppModel.makeConfigFile()
@@ -377,6 +379,7 @@ final class AppModel {
         watchUpdates()
         watchSpaceShortcuts()
         idleStopper.start()
+        feedWidget()
         store.start()
         link.start()
         #if DEBUG
@@ -396,8 +399,32 @@ final class AppModel {
         notifier.settingsChanged()
     }
 
+    private var isDemo: Bool {
+        #if DEBUG
+        return demoClient != nil
+        #else
+        return false
+        #endif
+    }
+
+    /// The widget follows every change of the list, and learns when the app quits.
+    private func feedWidget() {
+        let feed = boardFeed
+        store.observe { spaces in feed.update(spaces) }
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.boardFeed.update(self.store.spaces, isRunning: false)
+            }
+        }
+    }
+
     /// After the language was changed: a connected iPad follows.
     func languageChanged() {
+        // Not in the demo: its invented spaces do not belong on the desktop.
+        if store.hasLoaded, !isDemo { boardFeed.update(store.spaces) }
         link.languageChanged()
         notifier.languageChanged()
     }

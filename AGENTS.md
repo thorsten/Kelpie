@@ -73,6 +73,10 @@ Pages (`.github/workflows/pages.yml`).
   shared by both apps live in `KelpieKit` (`SpaceWording.swift`). Code, comments,
   messages on the wire and documentation are English.
 - Personal signing values go in `Config/Local.xcconfig`, which stays out of git.
+- XcodeGen writes the Info.plists and entitlements of the Mac app and its widget into
+  `Config/Generated/` from `project.yml`; they are not checked in either.
+- The widget (`KelpieWidget/`) only reads `BoardSnapshot` from the shared container.
+  Its views in `BoardView.swift` use no WidgetKit, so they can be drawn outside of it.
 - Every build is stamped with its git commit (`Scripts/stamp-commit.sh`, key
   `KelpieCommit` in the built Info.plist). Both apps show it next to the version; a `+`
   means the build came from uncommitted changes. Commit before building a release.

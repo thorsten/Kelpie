@@ -32,9 +32,8 @@ Nothing is open here: actions shipped in 0.5.0, several agent commands per space
 
 ## 4. The Mac app on its own
 
-| Idea | What it gives you | Effort |
-|---|---|---|
-| Desktop widget | A WidgetKit widget with the same list as the menu. Needs an app group and a shared snapshot file; the app has no sandbox today, so the widget extension would be the first sandboxed part. | M |
+Nothing is open here: the shortcuts, the actions for the Shortcuts app and the desktop
+widget shipped.
 
 ## 5. Automation
 
@@ -84,4 +83,4 @@ hours in 0.5.4. With that the small ones are done; what is left is of medium siz
 larger. The first of those followed in 0.6.0: the list of all agents of a space on the
 iPad. The iPhone layout followed in 0.7.0, an iPad and an iPhone at the same time in
 0.8.0, several agent commands per space in 0.9.0, stopping agents that are only
-ready for long in 0.10.0, and actions for the Shortcuts app in 0.11.0.
+ready for long in 0.10.0, actions for the Shortcuts app in 0.11.0, and a desktop widget in 0.12.0.

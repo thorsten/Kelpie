@@ -155,6 +155,7 @@ package that holds all logic:
 | `KelpieMacCore` | package target, macOS | `HcClient` and its implementations, `SpaceController`, hooks, `SpaceStore`, `DeckLink`, usbmux client |
 | `KelpiePadCore` | package target, both platforms | `DeckListener`, `DeckModel` |
 | `KelpieMac` | macOS app, macOS 14 or later | menu bar menu, settings, notifications |
+| `KelpieWidget` | widget extension inside `KelpieMac` | the desktop widget |
 | `KelpiePad` | iPadOS and iOS app, version 17 or later | button grid |
 
 Everything without a user interface lives in the package, so `swift test` covers it and
@@ -655,6 +656,7 @@ settings; from 0.8.0 it is then served next to the devices on the cable.
   items do not appear (see above). "Konfigurationsdatei öffnen" stays for
   editing by hand.
 - No App Sandbox (the app runs `hc` and opens `/var/run/usbmuxd`), Hardened Runtime on.
+  The app's one entitlement is the app group it shares with its widget (see 5.9).
 
 ### 5.7 Status source
 
@@ -720,6 +722,34 @@ registered as app shortcuts, with one spoken phrase each. The names and descript
 of the actions are read by the system at build time and follow the system's language,
 not the app's setting; they live in `KelpieMac/<language>.lproj/Localizable.strings`
 and `AppShortcuts.strings`.
+
+### 5.9 Desktop widget
+
+From 0.12.0 the Mac app carries a WidgetKit extension (`KelpieWidget`) with one widget,
+"Kelpie", in three sizes. It shows what the menu shows and toggles nothing.
+
+- Small: one line per state that occurs among the running spaces, what needs you
+  first ("3 brauchen dich", "2 arbeiten", "3 bereit"), or "Alle Spaces sind aus".
+- Medium: the same, and next to it the first 4 spaces of the menu's list, each with a
+  dot in the colour of its state, and "und <n> weitere".
+- Large: the counts in one line and the first 12 spaces, each with its state in a
+  word.
+- Every size says when the list is from ("Stand <time>"), and "Kelpie läuft nicht"
+  once the app has quit. Before the app ever wrote a list, the widget asks to start it.
+
+The widget runs in the App Sandbox, as every widget must, and reads a single file: the
+Mac app writes `board.json` into the container of an app group both belong to
+(`<team id>.<bundle prefix>.kelpie`, named in both Info.plists under `KelpieAppGroup`).
+The file holds the shown spaces in the menu's order with name, state and whether the
+state is an error, the app's language, the time and whether the app runs. It holds no
+text of an agent, so it changes only when a state, the order or the language does.
+The app writes it on such a change and when it quits, and then asks the system to draw
+the widget anew; the widget also reads the file again every 15 minutes. The system
+decides when it really redraws, so the widget can lag behind the menu. A build without
+a development team has no such container: it writes nothing and its widget stays
+empty. The demo mode writes nothing either. The widget's name and description in the
+gallery follow the system's language (`KelpieWidget/<language>.lproj`); what it shows
+follows the app's.
 
 ## 6. iPad app
 
