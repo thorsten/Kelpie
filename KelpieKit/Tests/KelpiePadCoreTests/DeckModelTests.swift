@@ -504,8 +504,10 @@ func space(_ name: String, _ state: SpaceState) -> SpaceStatus {
         model.accept(mac)
         mac.say(.hello(version: DeckProtocol.version, host: "Mac mini", language: .en))
         mac.say(.status(spaces: [space("A", .off)]))
-        await eventually("english") { model.language == .en }
+        // The status is a message of its own and may arrive a moment after the hello.
+        await eventually("english") { model.language == .en && model.spaces.count == 1 }
         #expect(remembered == [.en])
+        guard model.spaces.count == 1 else { return }
 
         // The timeout banner now comes in English.
         model.toggle(model.spaces[0])

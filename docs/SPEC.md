@@ -699,7 +699,7 @@ zuerst anzeigen", the rest is grouped by state (see section 6).
 ### 5.8 Actions for the Shortcuts app
 
 From 0.11.0 the Mac app offers three actions (App Intents) to the Shortcuts app, and
-with that to automations, Focus filters' shortcuts and Spotlight. The system starts
+with that to automations and Spotlight. The system starts
 the app for them when it does not run. All three act on the spaces Kelpie shows; a
 hidden space and one that is not in `hc ls` are unknown to them.
 
