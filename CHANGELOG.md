@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13.1 – 2026-12-02
+
+### Changed
+
+- **`hc` 0.1.23 counts as checked.** What Kelpie reads from `hc` (`ls`, `get`, `events`
+  and the version) was compared with 0.1.23 on the real Mac and is unchanged, so the
+  note "hc 0.1.23 was not checked with Kelpie" no longer appears. `send`, `wait` and
+  `interrupt` were tried on a shell tab; on a working agent they were compared in the
+  manual and the schema only (docs/findings.md).
+
+Only the Mac app changed; the app for iPad and iPhone of 0.9.0 or later works with it
+unchanged.
+
 ## 0.13.0 – 2026-11-30
 
 ### Added

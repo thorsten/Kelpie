@@ -3,9 +3,9 @@ import Foundation
 /// Which versions of `hc` Kelpie was built and checked against (docs/findings.md).
 /// Another version may work just as well; Kelpie only says that nobody looked.
 public enum HcVersion {
-    public static let tested: Set<String> = ["0.1.22"]
+    public static let tested: Set<String> = ["0.1.22", "0.1.23"]
 
-    /// The tested versions for a sentence: "0.1.22".
+    /// The tested versions for a sentence: "0.1.22, 0.1.23".
     public static var testedList: String {
         tested.sorted { $0.compare($1, options: .numeric) == .orderedAscending }.joined(separator: ", ")
     }

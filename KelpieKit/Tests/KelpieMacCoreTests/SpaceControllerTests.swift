@@ -470,8 +470,9 @@ struct Rig {
         #expect(HcVersion.parse("") == nil)
         #expect(HcVersion.parse("hc: unknown option\n") == nil)
         #expect(HcVersion.isTested("0.1.22"))
-        #expect(HcVersion.isTested("0.1.23") == false)
-        #expect(HcVersion.testedList == "0.1.22")
+        #expect(HcVersion.isTested("0.1.23"))
+        #expect(HcVersion.isTested("0.1.24") == false)
+        #expect(HcVersion.testedList == "0.1.22, 0.1.23")
 
         let rig = try Rig()
         #expect(HcVersion.isTested(try await rig.hc.version()))

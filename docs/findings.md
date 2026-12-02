@@ -497,3 +497,69 @@ and toggles the space. Until then only the request's reading and writing had bee
 tested, and the buttons had been seen as an image drawn outside of WidgetKit. Whether a
 start or a stop was tried, on which size, and whether the question before stopping a
 working space was seen was not recorded.
+
+## `hc` 0.1.23
+
+Checked on 2026-12-02, read-only, after the user had updated `hc` from 0.1.22 to 0.1.23
+(`hc --version` and `hc server status` both say 0.1.23; the binary of 0.1.22 is still
+under `~/.local/share/herdr-core/versions/`).
+
+Compared between the two binaries: `hc --help`, `hc --skill` and `--help` of `ls`, `get`,
+`send`, `interrupt`, `wait`, `events` and `keys`. `hc schema` could not be compared: both
+binaries print the schema of the running core (0.1.23).
+
+- **Nothing that Kelpie uses changed in the help or the manual.** The usage lines now say
+  `hc` instead of `herdr-core`. `hc ls` has a new option `--table`; `--json` is as before.
+- Changes elsewhere: the manual's advice on `hc wait --children`, the environment a
+  core gets when a command starts it, `TERM_PROGRAM_VERSION`, and **`keep`**: a lost
+  terminal now comes back "in place", with the program's OSC 7577 resume command when it
+  has one, and with a shell otherwise. Until 0.1.22 it was always a shell. `hc get`
+  shows `keep: true` on a tab of a space. Not observed: a lost tab whose agent comes
+  back by itself. Kelpie would list it as an agent again after the `restarted` event,
+  which already triggers a refresh.
+
+Observed live with 0.1.23:
+
+- `hc ls --json`: `{"hidden_finished": 0, "terminals": [...]}`, 30 terminals, each with
+  `address`, `agent`, `cwd`, `state`, `turn`, `where` and, for the three agents,
+  `status` as a plain string (`done`, `working`). Every `where` is
+  `"<space name> / <tab number>"`. Same shape as in point 1.
+- `hc get <t> --json` on an agent: `pid`, `foreground` with `pid` and `name`, `status`
+  as `{"app", "state"}` and `status_ms`, as before.
+- `hc events --json` for 20 s: the snapshot line with `channel`, `seq` and `terminals`,
+  then a `heartbeat`. No `event` line came by in that time.
+- An error still arrives as `{"error": {"kind", "message", "hint"}}` (`needs_target`).
+- The schema of 0.1.23 lists the same event types as point 2, the same status words,
+  and for `SendResult`, `WaitResult` and `InterruptResult` the fields Kelpie decodes
+  (`ended`, `reason`, `status`; `key`, `outcome`).
+
+### `send`, `wait` and `interrupt` on a shell tab
+
+Run on 2026-12-02 with the user's go-ahead on Voltopia's first tab (t9), a shell at its
+prompt in which an agent had run before (`reported: true`, `turn: 2`, `status: null`):
+
+| Step | Result |
+|---|---|
+| `hc send --json -- t9 "sleep 60"` | exit 0 after 5.2 s, `{"started":false,"status":null,"turn":2}` |
+| `hc get` while it ran | `foreground.name: "sleep"`, `foreground.pid` different from `pid`, `title: "sleep 60"` |
+| `hc ls` while it ran | `agent: "zsh"`, no `status` |
+| `hc wait --json --timeout 5 -- t9` | exit 0, `{"ended":false,"reason":"timeout","status":null,"terminal":"t9","turn":2,"children":[],…}` |
+| `hc interrupt --json -- t9` | exit 0, `{"key":"esc","outcome":"stopped"}` |
+
+`send`, `get`, `ls` and the JSON of all three results are as with 0.1.22 (point 6), and
+Kelpie's decoders fit them.
+
+**`hc interrupt` on such a tab does nothing and still says `stopped`.** It pressed
+`esc`, not `ctrl+c`: the screen shows `^[`, and `sleep` ran its full 60 s. So the key
+follows `reported` (a program in this terminal once reported a status), not whether
+something reports a status now, and `stopped` only says that the status is not
+`working`. Whether 0.1.22 did the same is not known; point 6 did not interrupt.
+Kelpie is not touched by it: it interrupts only terminals whose `status` is set and is
+neither `idle` nor `done` (SPEC.md 5.3), never a shell tab.
+
+`hc wait` on a shell that runs a plain program did not return at once but watched until
+its timeout. Kelpie calls it only after an interrupt of an agent.
+
+**Not run with 0.1.23:** `hc interrupt` and `hc wait` on a working agent, and `/exit`
+through `hc send` to an agent. For these only the manual, the help and the schema were
+compared.

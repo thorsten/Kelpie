@@ -27,7 +27,7 @@ the iPad.
 ### 2.1 Herdr and `hc`
 
 The Herdr Mac app runs on herdr-core; its command line tool is `hc` (not `herdr`, which
-is the older TUI). Kelpie was built and checked against `hc` 0.1.22. It uses:
+is the older TUI). Kelpie was built against `hc` 0.1.22 and checked against 0.1.22 and 0.1.23. It uses:
 
 | Command | Purpose |
 |---|---|
@@ -311,7 +311,7 @@ Rules:
   environment of every `hc` call (see 2.1).
 - `FakeHcClient` is the in-memory implementation the tests use.
 - The versions Kelpie was checked against are listed in the code (`HcVersion.tested`,
-  so far 0.1.22). The Mac app reads `hc --version` at its start, when the path changes
+  so far 0.1.22 and 0.1.23). The Mac app reads `hc --version` at its start, when the path changes
   and every 30 minutes, because `hc` may be updated while Kelpie runs. The version is
   the first word of the first line that starts with a digit. For any other version than
   a listed one the app shows a notice (see 5.6) and works as usual: nothing is switched
