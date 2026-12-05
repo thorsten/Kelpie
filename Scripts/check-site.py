@@ -40,6 +40,8 @@ CONTRAST_PAIRS = [
     ("--text", "--surface"),
     ("--muted", "--bg"),
     ("--muted", "--surface"),
+    ("--text", "--band"),
+    ("--muted", "--band"),
     ("--on-state", "--off"),
     ("--on-state", "--idle"),
     ("--on-state", "--busy"),

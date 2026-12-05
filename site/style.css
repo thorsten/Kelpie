@@ -11,6 +11,8 @@
   --muted: #595959;
   --border: #dadad5;
   --shadow: rgba(0, 0, 0, 0.14);
+  --band: #efefea;
+  --bezel: #1a1a1a;
   /* The state colors of KelpiePad/DeckView.swift, the same in both modes. Orange is a
      little darker than in the app, so white text on it reaches a contrast of 4.5:1. */
   --off: #383838;
@@ -29,6 +31,8 @@
     --muted: #a6a6a6;
     --border: #333333;
     --shadow: rgba(0, 0, 0, 0.5);
+    --band: #181818;
+    --bezel: #2a2a2a;
   }
 }
 
@@ -40,6 +44,8 @@
   --muted: #a6a6a6;
   --border: #333333;
   --shadow: rgba(0, 0, 0, 0.5);
+  --band: #181818;
+  --bezel: #2a2a2a;
 }
 
 *,
@@ -64,6 +70,20 @@ body {
   font: 1.0625rem/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
   overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "kern", "liga";
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
 }
 
 .wrap {
@@ -105,7 +125,8 @@ code {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 0;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--border);
 }
 
 .brand {
@@ -113,15 +134,15 @@ code {
   flex-shrink: 0;
   align-items: center;
   gap: 0.5rem;
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   text-decoration: none;
 }
 
 .brand img {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.25rem;
+  height: 2.25rem;
 }
 
 .tools {
@@ -143,29 +164,37 @@ code {
   border: 1px solid var(--border);
   border-radius: 50%;
   background: var(--surface);
-  color: var(--text);
+  color: var(--muted);
   cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.tools .icon:hover,
+#theme-toggle:hover {
+  border-color: var(--muted);
+  color: var(--text);
 }
 
 /* Hero */
 
 .hero {
-  padding: 3.5rem 0 4rem;
+  padding: 5.5rem 0 5rem;
 }
 
 h1 {
   margin: 0 0 1.25rem;
-  font-size: clamp(2.4rem, 7vw, 4.75rem);
+  font-size: clamp(2.5rem, 7vw, 5rem);
   font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -0.035em;
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
 .lead {
-  margin: 0 0 2rem;
-  max-width: 38rem;
+  margin: 0 0 2.25rem;
+  max-width: 36rem;
   color: var(--muted);
-  font-size: clamp(1.1rem, 2vw, 1.35rem);
+  font-size: clamp(1.1rem, 2vw, 1.3rem);
+  line-height: 1.5;
 }
 
 .actions {
@@ -176,16 +205,28 @@ h1 {
 
 .button {
   display: inline-block;
-  padding: 0.8rem 1.35rem;
-  border: 1px solid var(--text);
-  border-radius: 999px;
+  padding: 0.75rem 1.4rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  font-size: 0.98rem;
   font-weight: 600;
   text-decoration: none;
+  transition: border-color 0.15s, opacity 0.15s;
+}
+
+.button:hover {
+  border-color: var(--muted);
 }
 
 .button.primary {
+  border-color: var(--text);
   background: var(--text);
   color: var(--bg);
+}
+
+.button.primary:hover {
+  opacity: 0.85;
 }
 
 .fine {
@@ -195,47 +236,72 @@ h1 {
 }
 
 .shot {
-  margin: 3rem 0 0;
+  margin: 4rem 0 0;
 }
 
-.shot img {
+/* The iPad screenshot sits in a dark bezel, like the device it was taken on. */
+.device {
+  padding: clamp(0.5rem, 1.4vw, 1rem);
+  border-radius: clamp(1.25rem, 3vw, 2.25rem);
+  background: var(--bezel);
+  box-shadow: 0 0 0 1px var(--border), 0 2rem 4rem -1rem var(--shadow);
+}
+
+.device img {
   display: block;
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 1.25rem;
-  box-shadow: 0 1.5rem 3rem var(--shadow);
+  border-radius: clamp(0.75rem, 1.8vw, 1.35rem);
 }
 
 figcaption {
-  margin-top: 0.9rem;
+  margin-top: 1rem;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 /* Sections */
 
 main > section {
-  padding: 4rem 0;
-  border-top: 1px solid var(--border);
+  padding: 6rem 0;
+}
+
+/* Every other section lies on a band that reaches the edges of the window. */
+#colors,
+#mac,
+#start {
+  background: var(--band);
+  box-shadow: 0 0 0 100vmax var(--band);
+  clip-path: inset(0 -100vmax);
+}
+
+#colors code,
+#mac code,
+#start code,
+#mac .frame,
+#start .note {
+  background: var(--bg);
 }
 
 h2 {
-  margin: 0 0 2rem;
+  margin: 0 0 3rem;
   max-width: 22ch;
-  font-size: clamp(1.6rem, 3.5vw, 2.4rem);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
 }
 
 h3 {
-  margin: 0 0 0.4rem;
-  font-size: 1.15rem;
+  margin: 0 0 0.45rem;
+  font-size: 1.08rem;
+  letter-spacing: -0.01em;
 }
 
 section p {
   margin: 0;
   max-width: 40rem;
   color: var(--muted);
+  line-height: 1.6;
 }
 
 /* The four states, drawn like the buttons on the iPad */
@@ -254,9 +320,10 @@ section p {
   display: flex;
   flex-direction: column;
   min-height: 13rem;
-  padding: 1.25rem;
+  padding: 1.4rem;
   border-radius: 1.4rem;
   color: var(--on-state);
+  box-shadow: 0 1rem 2rem -1.25rem var(--shadow);
 }
 
 .tile strong {
@@ -319,13 +386,19 @@ section p {
 .features {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 2rem 3rem;
+  gap: 2.5rem 3rem;
+}
+
+/* Each feature opens with a short rule, so the grid reads in rows. */
+.features > div {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
 }
 
 .split {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3rem;
+  gap: 4rem;
   align-items: center;
 }
 
@@ -358,7 +431,7 @@ figure {
   margin: 0 auto;
   border: 1px solid var(--border);
   border-radius: 2rem;
-  box-shadow: 0 1.5rem 3rem var(--shadow);
+  box-shadow: 0 2rem 4rem -1rem var(--shadow);
 }
 
 .phone figcaption {
@@ -377,6 +450,7 @@ figure {
   border: 1px solid var(--border);
   border-radius: 1.25rem;
   background: var(--surface);
+  box-shadow: 0 2rem 4rem -1.5rem var(--shadow);
 }
 
 .features.stack {
@@ -385,7 +459,7 @@ figure {
 }
 
 .widgets {
-  margin: 3.5rem 0 0;
+  margin: 5rem 0 0;
 }
 
 .widgets img {
@@ -431,23 +505,46 @@ figure {
   color: var(--muted);
 }
 
+.steps li {
+  position: relative;
+  line-height: 1.6;
+}
+
 .steps li::before {
   counter-increment: step;
   content: counter(step);
-  display: block;
-  margin-bottom: 0.25rem;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
   color: var(--text);
-  font-size: 2.5rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* The line from one step's number to the next. */
+.steps li + li::after {
+  content: "";
+  position: absolute;
+  top: 1.375rem;
+  right: 100%;
+  width: 2rem;
+  border-top: 1px solid var(--border);
 }
 
 .note {
-  margin-top: 2.5rem;
+  margin-top: 3.5rem;
   max-width: 46rem;
-  padding: 1.25rem 1.5rem;
+  padding: 1.35rem 1.6rem;
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-left: 3px solid var(--text);
+  border-radius: 0.75rem;
   background: var(--surface);
 }
 
@@ -457,13 +554,19 @@ figure {
 
 .plain {
   margin: 0;
-  padding-left: 1.2rem;
-  max-width: 40rem;
+  padding: 0;
+  max-width: 46rem;
+  list-style: none;
   color: var(--muted);
 }
 
-.plain li + li {
-  margin-top: 0.4rem;
+.plain li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.plain li:last-child {
+  border-bottom: 1px solid var(--border);
 }
 
 /* Legal pages */
@@ -496,11 +599,25 @@ figure {
 .foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
-  padding: 2rem 0 3rem;
+  gap: 0.5rem 1.5rem;
+  padding: 2.5rem 0 3.5rem;
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.foot a {
+  text-decoration: none;
+}
+
+.foot a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* The links stand at the right end of the line. */
+.foot > a:first-of-type {
+  margin-left: auto;
 }
 
 .foot > * {
@@ -518,6 +635,14 @@ figure {
   .steps {
     grid-template-columns: 1fr;
   }
+
+  .steps li + li::after {
+    display: none;
+  }
+
+  main > section {
+    padding: 4.5rem 0;
+  }
 }
 
 @media (max-width: 34rem) {
@@ -531,10 +656,22 @@ figure {
   }
 
   .hero {
-    padding-top: 2rem;
+    padding: 2.5rem 0 3.5rem;
+  }
+
+  .shot {
+    margin-top: 2.5rem;
   }
 
   main > section {
-    padding: 3rem 0;
+    padding: 3.5rem 0;
+  }
+
+  h2 {
+    margin-bottom: 2rem;
+  }
+
+  .foot > a:first-of-type {
+    margin-left: 0;
   }
 }
