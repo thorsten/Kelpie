@@ -44,12 +44,28 @@ final class PadApp {
         do {
             let listener = try DeckListener(port: Self.port)
             let deck = deck
-            try await listener.start { connection in
-                Task { @MainActor in deck.accept(connection) }
-            }
+            try await listener.start(
+                // The port was lost later, or is open again (nil).
+                onProblem: { problem in Task { @MainActor in self.listenerProblem = problem } },
+                onConnection: { connection in Task { @MainActor in deck.accept(connection) } }
+            )
             self.listener = listener
         } catch {
             listenerProblem = error.localizedDescription
+        }
+    }
+
+    /// The app is in front again. Without a connection the port is opened anew: while
+    /// the app was suspended the system may have closed it, and then the Mac would
+    /// knock in vain until the app is restarted.
+    func didBecomeActive() {
+        guard !deck.isConnected else { return }
+        if let listener {
+            listener.reopen()
+        } else if listenerProblem != nil {
+            // The port could not be opened at launch; try again.
+            listenerProblem = nil
+            Task { await self.listen() }
         }
     }
 }
@@ -57,11 +73,15 @@ final class PadApp {
 @main
 struct KelpiePadApp: App {
     @State private var app = PadApp()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             DeckView(deck: app.deck, listenerProblem: app.listenerProblem)
                 .preferredColorScheme(.dark)
+                .onChange(of: scenePhase) {
+                    if scenePhase == .active { app.didBecomeActive() }
+                }
         }
     }
 }

@@ -250,6 +250,42 @@ private final class Line: @unchecked Sendable {
         deck.listener.stop()
     }
 
+    @Test func theIPadOpensItsPortAnewAndTheMacFindsIt() async throws {
+        let deck = try await Deck()
+        let port = try #require(deck.listener.port)
+        deck.link.start()
+        await eventually("connected") { deck.pad.isConnected && deck.link.isConnected }
+
+        // An open connection survives a new port.
+        deck.listener.reopen()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(deck.pad.isConnected && deck.link.isConnected)
+
+        // The cable is pulled; the iPad app comes back from the background later.
+        deck.link.stop()
+        await eventually("iPad sees the disconnect") { !deck.pad.isConnected }
+        deck.listener.reopen()
+        deck.listener.reopen()
+        #expect(deck.listener.port == port)
+
+        deck.link.start()
+        await eventually("reconnected") { deck.pad.isConnected && deck.link.isConnected }
+        deck.link.stop()
+        deck.listener.stop()
+    }
+
+    @Test func aStoppedListenerStaysClosed() async throws {
+        let listener = try DeckListener(port: 0, retryInterval: 0.05)
+        try await listener.start { $0.close() }
+        let port = try #require(listener.port)
+        listener.stop()
+        listener.reopen()
+        try await Task.sleep(for: .milliseconds(300))
+        await #expect(throws: (any Error).self) {
+            _ = try await TCPDeckTransport(port: port).connect()
+        }
+    }
+
     @Test func theLanguageSetOnTheMacReachesTheIPad() async throws {
         let deck = try await Deck()
         let port = try #require(deck.listener.port)

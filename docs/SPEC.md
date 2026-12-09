@@ -772,6 +772,13 @@ follows the app's.
 
 - `DeckListener`: `NWListener` on port 27042, **loopback only**. Exactly one connection;
   a new one replaces the old one.
+- From 0.13.2 the listener keeps its port open on its own. Without a connection the
+  screen is not kept awake, so the iPad locks and the app is suspended; the system may
+  then close the port. When the `NWListener` reports `failed` or `waiting`, it is
+  replaced by a new one on the same port, every 2 s until that works; the header shows
+  the reason meanwhile. And whenever the app becomes active without a connection, the
+  port is opened anew, because a port that was closed without notice cannot be told
+  from an open one. Open connections are not touched by either.
 - From 0.7.0 the same app runs on an iPhone on the cable (device families iPhone and
   iPad; on the iPhone portrait and both landscapes). Held upright (compact width,
   regular height) it shows one column of buttons as wide as the screen and 84 points

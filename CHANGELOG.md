@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.2 – 2026-12-09
+
+### Fixed
+
+- **The iPad and iPhone app finds the Mac again after the cable was out for a while.**
+  Without a connection the device may lock, and the system can then close the port the
+  app waits on. The app did not notice and had to be quit and started again. Now it
+  opens the port again when it is lost, and anew whenever it comes to the front without
+  a connection.
+
+Only the app for iPad and iPhone changed; it works with the Mac app as before.
+
 ## 0.13.1 – 2026-12-02
 
 ### Changed

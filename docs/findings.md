@@ -563,3 +563,24 @@ its timeout. Kelpie calls it only after an interrupt of an agent.
 **Not run with 0.1.23:** `hc interrupt` and `hc wait` on a working agent, and `/exit`
 through `hc send` to an agent. For these only the manual, the help and the schema were
 compared.
+
+### The iPad app did not reconnect after the cable had been pulled
+
+Reported by the user on 2026-12-09 (0.13.1, cable pulled at the MacBook Pro): after
+plugging in again the iPad app got no connection until it was force-quit and started
+again. Check 5 of the acceptance (above, 2026-11-29) had passed with the cable plugged
+back in at once.
+
+Found in the code, **not observed on the device**: `DeckListener` looked at the state
+of its `NWListener` only until the first `ready`. A later `failed` went unnoticed and
+nothing opened the port again. Without a connection the app does not keep the screen
+awake (`isIdleTimerDisabled` only while connected), so the iPad locks, the app is
+suspended, and the system can take the listening socket away. That fits the report (a
+restart of the app helps, a quick replug works) but the listener's state at the moment
+of the failure was not read from the device.
+
+From 0.13.2 the listener is replaced when it fails, and the port is opened anew
+whenever the app becomes active without a connection (SPEC.md 6). Whether this ends the
+problem on the device is for the user to confirm; if not, the next thing to read is the
+Mac's `Result` number for `Connect` (3 = nobody listens) while the iPad shows
+"disconnected".
